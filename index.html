@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071c29">
+<title>Wanders Studio</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    <h1>wanders<span>.</span></h1>
+    <p>CREATOR STUDIO</p>
+  </div>
+  <button class="profile" onclick="openSection('settings')">V</button>
+</header>
+
+<main>
+
+<section id="home" class="page active">
+
+  <div class="hero">
+    <div class="eyebrow">YOUR OCEAN. YOUR STORY.</div>
+    <h2>Explore.<br>Capture.<br>Create.</h2>
+    <p>Tu mundo, más allá de la superficie.</p>
+    <button class="primary" onclick="openSection('editor')">
+      ✦ Magic Edit
+    </button>
+  </div>
+
+  <div class="section-title">
+    <h2>Creator Studio</h2>
+    <span>WORKSPACE</span>
+  </div>
+
+  <div class="modules">
+
+    <button class="module" onclick="openSection('library')">
+      <span class="module-icon">▧</span>
+      <strong>Biblioteca</strong>
+      <small>Fotos y videos</small>
+    </button>
+
+    <button class="module" onclick="openSection('editor')">
+      <span class="module-icon">✦</span>
+      <strong>Magic Edit</strong>
+      <small>Edición subacuática</small>
+    </button>
+
+    <button class="module" onclick="openSection('reels')">
+      <span class="module-icon">▷</span>
+      <strong>Reel Maker</strong>
+      <small>Crea tus videos</small>
+    </button>
+
+    <button class="module" onclick="openSection('trips')">
+      <span class="module-icon">◎</span>
+      <strong>Expediciones</strong>
+      <small>Explora el mundo</small>
+    </button>
+
+    <button class="module" onclick="openSection('species')">
+      <span class="module-icon">♧</span>
+      <strong>Ocean ID</strong>
+      <small>Colección de especies</small>
+    </button>
+
+    <button class="module" onclick="openSection('social')">
+      <span class="module-icon">▣</span>
+      <strong>Social Studio</strong>
+      <small>Organiza tu contenido</small>
+    </button>
+
+    <button class="module" onclick="openSection('divelog')">
+      <span class="module-icon">≋</span>
+      <strong>Dive Log</strong>
+      <small>Mis inmersiones</small>
+    </button>
+
+    <button class="module" onclick="openSection('cloud')">
+      <span class="module-icon">☁</span>
+      <strong>Cloud Storage</strong>
+      <small>Google Drive</small>
+    </button>
+
+  </div>
+
+  <div class="section-title">
+    <h2>Mi océano</h2>
+  </div>
+
+  <div class="stats">
+    <div><strong id="photoCount">0</strong><small>Fotografías</small></div>
+    <div><strong id="videoCount">0</strong><small>Videos</small></div>
+    <div><strong id="speciesCount">0</strong><small>Especies</small></div>
+  </div>
+
+</section>
+
+<section id="editor" class="page">
+
+  <h2>Magic Edit ✦</h2>
+  <p>Underwater Photo Lab</p>
+
+  <label class="upload-area">
+    <span>＋</span>
+    <strong>Importar fotografía</strong>
+    <small>Selecciona una imagen de tu dispositivo</small>
+    <input type="file" id="photoInput" accept="image/*" hidden>
+  </label>
+
+  <div id="editorWorkspace" hidden>
+
+    <canvas id="photoCanvas"></canvas>
+
+    <h3>Ocean Presets</h3>
+
+    <div class="presets">
+      <button onclick="applyPreset('natural')">Ocean Natural</button>
+      <button onclick="applyPreset('shark')">Shark Cinematic</button>
+      <button onclick="applyPreset('deep')">Deep Blue</button>
+      <button onclick="applyPreset('macro')">Macro Life</button>
+      <button onclick="applyPreset('tropical')">Tropical Glow</button>
+      <button onclick="applyPreset('vale')">Vale Signature</button>
+    </div>
+
+    <div class="adjustments">
+
+      <label>Exposición
+        <input type="range" id="brightness" min="-50" max="50" value="0">
+      </label>
+
+      <label>Contraste
+        <input type="range" id="contrast" min="-50" max="80" value="0">
+      </label>
+
+      <label>Saturación
+        <input type="range" id="saturation" min="-100" max="100" value="0">
+      </label>
+
+      <label>Recuperación de rojos
+        <input type="range" id="red" min="0" max="100" value="0">
+      </label>
+
+      <label>Temperatura
+        <input type="range" id="warmth" min="-50" max="50" value="0">
+      </label>
+
+    </div>
+
+    <div class="actions">
+      <button onclick="autoEdit()">✦ Auto Edit</button>
+      <button onclick="toggleOriginal()">Antes / Después</button>
+      <button onclick="resetEditor()">Restablecer</button>
+      <button class="primary" onclick="exportPhoto()">Exportar foto</button>
+    </div>
+
+  </div>
+
+</section>
+
+<section id="library" class="page">
+  <h2>Biblioteca</h2>
+  <p>Tu colección de fotografías y videos.</p>
+  <div id="mediaGallery" class="gallery"></div>
+  <div class="empty-state">Tu biblioteca en la nube se conectará próximamente.</div>
+</section>
+
+<section id="reels" class="page">
+  <h2>Reel Maker</h2>
+  <p>Underwater Video Studio</p>
+  <div class="empty-state">Editor de video en desarrollo.</div>
+</section>
+
+<section id="trips" class="page">
+  <h2>Expediciones</h2>
+  <p>Every adventure has a story.</p>
+  <div class="empty-state">Aquí organizaremos tus viajes y álbumes.</div>
+</section>
+
+<section id="species" class="page">
+  <h2>Ocean ID</h2>
+  <p>Discover life beneath the surface.</p>
+  <div class="empty-state">Tu colección personal de especies marinas.</div>
+</section>
+
+<section id="social" class="page">
+  <h2>Social Studio</h2>
+  <p>Wanders by Vale</p>
+  <div class="empty-state">Calendario, captions y planificación de contenido.</div>
+</section>
+
+<section id="divelog" class="page">
+  <h2>Dive Log</h2>
+  <p>Every dive counts.</p>
+  <div class="empty-state">Tu bitácora personal de inmersiones.</div>
+</section>
+
+<section id="cloud" class="page">
+  <h2>Cloud Storage</h2>
+  <p>Google Drive</p>
+  <div class="empty-state">Google Drive todavía no está conectado.</div>
+</section>
+
+<section id="settings" class="page">
+  <h2>Mi perfil</h2>
+  <p>Wanders by Vale</p>
+  <div class="empty-state">Wanders Studio · V1.0</div>
+</section>
+
+</main>
+
+<nav class="bottom-nav">
+  <button onclick="openSection('home')">
+    <span>⌂</span>Inicio
+  </button>
+  <button onclick="openSection('library')">
+    <span>▧</span>Galería
+  </button>
+  <button onclick="openSection('editor')">
+    <span>＋</span>Importar
+  </button>
+  <button onclick="openSection('editor')">
+    <span>✦</span>Editar
+  </button>
+  <button onclick="openSection('settings')">
+    <span>◎</span>Perfil
+  </button>
+</nav>
+
+<script src="app.js"></script>
+
+</body>
+</html>
