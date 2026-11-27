@@ -1,0 +1,14 @@
+
+{
+  "id": "./",
+  "name": "Wanders Studio",
+  "short_name": "Wanders",
+  "description": "Underwater Photography & Adventure Creator Studio",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071c29",
+  "theme_color": "#071c29"
+}
