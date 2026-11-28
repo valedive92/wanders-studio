@@ -363,3 +363,171 @@ controls.forEach(id => {
 });
 
 console.log("Wanders Studio V1.0 — Ready");
+
+// GOOGLE DRIVE — WANDERS STUDIO
+
+const DRIVE_CLIENT_ID =
+  "540745541619-lchsoip891k6mp8qs5pc1g8hua331quq.apps.googleusercontent.com";
+
+let driveToken = null;
+let driveClient = null;
+
+function connectDrive() {
+  if (!window.google?.accounts?.oauth2) {
+    alert("Google todavía está cargando. Intenta nuevamente.");
+    return;
+  }
+
+  driveClient = google.accounts.oauth2.initTokenClient({
+    client_id: DRIVE_CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/drive.readonly",
+    callback: async (response) => {
+      if (response.error) {
+        alert("No se pudo conectar Google Drive.");
+        return;
+      }
+
+      driveToken = response.access_token;
+      document.getElementById("driveStatus").textContent =
+        "Google Drive conectado";
+
+      await loadDriveGallery();
+    }
+  });
+
+  driveClient.requestAccessToken({
+    prompt: "consent"
+  });
+}
+
+async function loadDriveGallery() {
+  if (!driveToken) return;
+
+  const gallery = document.getElementById("mediaGallery");
+  gallery.textContent = "Cargando biblioteca...";
+
+  try {
+    let files = [];
+    let pageToken = "";
+
+    do {
+      const params = new URLSearchParams({
+        q: "trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
+        fields: "nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
+        pageSize: "100",
+        orderBy: "createdTime desc"
+      });
+
+      if (pageToken) {
+        params.set("pageToken", pageToken);
+      }
+
+      const response = await fetch(
+        "https://www.googleapis.com/drive/v3/files?" + params,
+        {
+          headers: {
+            Authorization: "Bearer " + driveToken
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Error " + response.status);
+      }
+
+      const data = await response.json();
+      files.push(...(data.files || []));
+      pageToken = data.nextPageToken || "";
+
+    } while (pageToken);
+
+    gallery.replaceChildren();
+
+    let photos = 0;
+    let videos = 0;
+
+    files.forEach(file => {
+      const isPhoto = file.mimeType.startsWith("image/");
+
+      if (isPhoto) photos++;
+      else videos++;
+
+      const card = document.createElement("div");
+
+      card.style.cssText =
+        "padding:10px;border-radius:14px;background:#102d3d;overflow:hidden;";
+
+      if (file.thumbnailLink) {
+        const img = document.createElement("img");
+        img.src = file.thumbnailLink;
+        img.loading = "lazy";
+        img.alt = file.name;
+        img.style.cssText =
+          "width:100%;height:140px;object-fit:cover;border-radius:10px;";
+        card.appendChild(img);
+      }
+
+      const name = document.createElement("p");
+      name.textContent = (isPhoto ? "📷 " : "🎬 ") + file.name;
+      name.style.overflowWrap = "anywhere";
+      card.appendChild(name);
+
+      const button = document.createElement("button");
+      button.textContent = "Ver archivo";
+
+      button.onclick = () => {
+        window.open(
+          "https://drive.google.com/open?id=" +
+          encodeURIComponent(file.id),
+          "_blank",
+          "noopener"
+        );
+      };
+
+      card.appendChild(button);
+      gallery.appendChild(card);
+    });
+
+    document.getElementById("photoCount").textContent = photos;
+    document.getElementById("videoCount").textContent = videos;
+
+    if (!files.length) {
+      gallery.textContent = "Todavía no hay fotos o videos en Drive.";
+    }
+
+    openSection("library");
+
+  } catch (error) {
+    gallery.textContent =
+      "No se pudo cargar la biblioteca. Intenta reconectar Google Drive.";
+  }
+}
+
+function disconnectDrive() {
+  if (driveToken) {
+    google.accounts.oauth2.revoke(driveToken, () => {});
+  }
+
+  driveToken = null;
+
+  document.getElementById("driveStatus").textContent =
+    "Google Drive desconectado";
+
+  document.getElementById("mediaGallery").replaceChildren();
+  document.getElementById("photoCount").textContent = "0";
+  document.getElementById("videoCount").textContent = "0";
+}
+
+const cloudPanel = document.querySelector("#cloud .empty-state");
+
+cloudPanel.innerHTML = `
+  <p id="driveStatus">Google Drive no conectado</p>
+  <button class="primary" onclick="connectDrive()">
+    Conectar Google Drive
+  </button>
+  <button onclick="disconnectDrive()">
+    Desconectar
+  </button>
+`;
+
+document.querySelector("#library .empty-state").remove();
