@@ -1,6 +1,5 @@
-
-// WANDERS STUDIO
-// Underwater Photo Engine V1.0
+// WANDERS STUDIO V1.1
+// Underwater Photo Engine + Google Drive
 
 let originalImage = null;
 let originalPixels = null;
@@ -45,58 +44,69 @@ document.getElementById("photoInput")
 
   if (!file) return;
 
-  originalName = file.name.replace(/\.[^.]+$/, "");
-
   const url = URL.createObjectURL(file);
   const img = new Image();
 
   img.onload = function() {
-
-    originalImage = img;
-
-    const maxSize = 4000;
-
-    const scale = Math.min(
-      1,
-      maxSize / Math.max(img.width, img.height)
-    );
-
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-
-    ctx.drawImage(
-      img,
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
-
-    originalPixels = ctx.getImageData(
-      0,
-      0,
-      canvas.width,
-      canvas.height
-    );
-
-    document.getElementById(
-      "editorWorkspace"
-    ).hidden = false;
-
-    resetEditor();
-
-    URL.revokeObjectURL(url);
-
-    event.target.value = "";
+    try {
+      loadImageEditor(img, file.name);
+    } finally {
+      URL.revokeObjectURL(url);
+      event.target.value = "";
+    }
   };
 
   img.onerror = function() {
     URL.revokeObjectURL(url);
+    event.target.value = "";
     alert("Formato no compatible. Prueba con JPG o PNG.");
   };
 
   img.src = url;
 });
+
+function loadImageEditor(img, filename) {
+
+  originalImage = img;
+  originalName = filename.replace(/\.[^.]+$/, "");
+
+  const maxSize = 4000;
+
+  const scale = Math.min(
+    1,
+    maxSize / Math.max(img.width, img.height)
+  );
+
+  canvas.width = Math.max(
+    1, Math.round(img.width * scale)
+  );
+
+  canvas.height = Math.max(
+    1, Math.round(img.height * scale)
+  );
+
+  ctx.drawImage(
+    img,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  originalPixels = ctx.getImageData(
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
+
+  document.getElementById(
+    "editorWorkspace"
+  ).hidden = false;
+
+  resetEditor();
+  openSection("editor");
+}
 
 // AJUSTES
 
@@ -165,7 +175,6 @@ function renderPhoto() {
     let g = data[i + 1];
     let b = data[i + 2];
 
-    // Recuperación de rojos
     const missingRed = Math.max(
       0,
       (g + b) / 2 - r
@@ -173,21 +182,17 @@ function renderPhoto() {
 
     r += missingRed * redRecovery * 1.15;
 
-    // Temperatura
     r += warmth;
     b -= warmth * 0.7;
 
-    // Contraste
     r = factor * (r - 128) + 128;
     g = factor * (g - 128) + 128;
     b = factor * (b - 128) + 128;
 
-    // Exposición
     r += brightness;
     g += brightness;
     b += brightness;
 
-    // Saturación
     const gray =
       r * 0.299 +
       g * 0.587 +
@@ -205,7 +210,7 @@ function renderPhoto() {
   ctx.putImageData(edited, 0, 0);
 }
 
-// FILTROS EXCLUSIVOS
+// OCEAN PRESETS
 
 const presets = {
 
@@ -244,8 +249,6 @@ function autoEdit() {
   let green = 0;
   let blue = 0;
   let count = 0;
-
-  // Muestreo de colores
 
   for (let i = 0; i < data.length; i += 64) {
 
@@ -309,11 +312,10 @@ function toggleOriginal() {
 // RESTABLECER
 
 function resetEditor() {
-
   setAdjustments([0, 0, 0, 0, 0]);
 }
 
-// EXPORTAR
+// EXPORTAR FOTOGRAFÍA
 
 function exportPhoto() {
 
@@ -333,9 +335,7 @@ function exportPhoto() {
     const link = document.createElement("a");
 
     link.href = url;
-
-    link.download =
-      originalName + "-wanders.jpg";
+    link.download = originalName + "-wanders.jpg";
 
     document.body.appendChild(link);
     link.click();
@@ -362,32 +362,38 @@ controls.forEach(id => {
 
 });
 
-console.log("Wanders Studio V1.0 — Ready");
-
-// GOOGLE DRIVE — WANDERS STUDIO
+// GOOGLE DRIVE
 
 const DRIVE_CLIENT_ID =
   "540745541619-lchsoip891k6mp8qs5pc1g8hua331quq.apps.googleusercontent.com";
 
 let driveToken = null;
 let driveClient = null;
+let drivePhotoBusy = false;
+let closeDrivePreview = null;
 
 function connectDrive() {
+
   if (!window.google?.accounts?.oauth2) {
     alert("Google todavía está cargando. Intenta nuevamente.");
     return;
   }
 
   driveClient = google.accounts.oauth2.initTokenClient({
+
     client_id: DRIVE_CLIENT_ID,
+
     scope: "https://www.googleapis.com/auth/drive.readonly",
+
     callback: async (response) => {
+
       if (response.error) {
         alert("No se pudo conectar Google Drive.");
         return;
       }
 
       driveToken = response.access_token;
+
       document.getElementById("driveStatus").textContent =
         "Google Drive conectado";
 
@@ -400,22 +406,34 @@ function connectDrive() {
   });
 }
 
+// BIBLIOTECA
+
 async function loadDriveGallery() {
+
   if (!driveToken) return;
 
   const gallery = document.getElementById("mediaGallery");
+
   gallery.textContent = "Cargando biblioteca...";
 
   try {
+
     let files = [];
     let pageToken = "";
+    const token = driveToken;
 
     do {
+
       const params = new URLSearchParams({
+
         q: "trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
+
         fields: "nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
+
         pageSize: "100",
+
         orderBy: "createdTime desc"
+
       });
 
       if (pageToken) {
@@ -423,12 +441,15 @@ async function loadDriveGallery() {
       }
 
       const response = await fetch(
+
         "https://www.googleapis.com/drive/v3/files?" + params,
+
         {
           headers: {
-            Authorization: "Bearer " + driveToken
+            Authorization: "Bearer " + token
           }
         }
+
       );
 
       if (!response.ok) {
@@ -436,10 +457,14 @@ async function loadDriveGallery() {
       }
 
       const data = await response.json();
+
       files.push(...(data.files || []));
+
       pageToken = data.nextPageToken || "";
 
     } while (pageToken);
+
+    if (driveToken !== token) return;
 
     gallery.replaceChildren();
 
@@ -447,6 +472,7 @@ async function loadDriveGallery() {
     let videos = 0;
 
     files.forEach(file => {
+
       const isPhoto = file.mimeType.startsWith("image/");
 
       if (isPhoto) photos++;
@@ -455,57 +481,290 @@ async function loadDriveGallery() {
       const card = document.createElement("div");
 
       card.style.cssText =
-        "padding:10px;border-radius:14px;background:#102d3d;overflow:hidden;";
+        "padding:12px;border-radius:16px;background:#102d3d;overflow:hidden;";
 
       if (file.thumbnailLink) {
+
         const img = document.createElement("img");
+
         img.src = file.thumbnailLink;
         img.loading = "lazy";
         img.alt = file.name;
+
         img.style.cssText =
-          "width:100%;height:140px;object-fit:cover;border-radius:10px;";
+          "width:100%;height:180px;object-fit:cover;border-radius:12px;";
+
+        if (isPhoto) {
+          img.style.cursor = "pointer";
+          img.onclick = () => openDrivePhoto(file, false);
+        }
+
         card.appendChild(img);
       }
 
       const name = document.createElement("p");
-      name.textContent = (isPhoto ? "📷 " : "🎬 ") + file.name;
+
+      name.textContent =
+        (isPhoto ? "📷 " : "🎬 ") + file.name;
+
       name.style.overflowWrap = "anywhere";
+
       card.appendChild(name);
 
-      const button = document.createElement("button");
-      button.textContent = "Ver archivo";
+      const actions = document.createElement("div");
 
-      button.onclick = () => {
-        window.open(
-          "https://drive.google.com/open?id=" +
-          encodeURIComponent(file.id),
-          "_blank",
-          "noopener"
-        );
-      };
+      actions.style.cssText =
+        "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
 
-      card.appendChild(button);
+      if (isPhoto) {
+
+        const viewButton = document.createElement("button");
+
+        viewButton.textContent = "Ver foto";
+
+        viewButton.onclick = () =>
+          openDrivePhoto(file, false);
+
+        const editButton = document.createElement("button");
+
+        editButton.textContent = "✦ Editar foto";
+        editButton.className = "primary";
+
+        editButton.onclick = () =>
+          openDrivePhoto(file, true);
+
+        actions.appendChild(viewButton);
+        actions.appendChild(editButton);
+
+      } else {
+
+        const videoButton = document.createElement("button");
+
+        videoButton.textContent = "Ver video";
+
+        videoButton.onclick = () => {
+
+          window.open(
+            "https://drive.google.com/open?id=" +
+            encodeURIComponent(file.id),
+            "_blank",
+            "noopener"
+          );
+
+        };
+
+        actions.appendChild(videoButton);
+      }
+
+      card.appendChild(actions);
       gallery.appendChild(card);
+
     });
 
     document.getElementById("photoCount").textContent = photos;
+
     document.getElementById("videoCount").textContent = videos;
 
     if (!files.length) {
-      gallery.textContent = "Todavía no hay fotos o videos en Drive.";
+
+      gallery.textContent =
+        "Todavía no hay fotos o videos en Drive.";
+
     }
 
     openSection("library");
 
   } catch (error) {
+
     gallery.textContent =
       "No se pudo cargar la biblioteca. Intenta reconectar Google Drive.";
+
   }
 }
 
+// ABRIR FOTOGRAFÍAS DESDE DRIVE
+
+async function openDrivePhoto(file, edit) {
+
+  if (drivePhotoBusy) return;
+
+  if (!driveToken) {
+
+    alert("Conecta Google Drive primero.");
+
+    return;
+  }
+
+  drivePhotoBusy = true;
+
+  const token = driveToken;
+
+  let url = null;
+
+  try {
+
+    const response = await fetch(
+
+      "https://www.googleapis.com/drive/v3/files/" +
+      encodeURIComponent(file.id) +
+      "?alt=media",
+
+      {
+        headers: {
+          Authorization: "Bearer " + token
+        }
+      }
+
+    );
+
+    if (!response.ok) {
+
+      throw new Error("HTTP " + response.status);
+
+    }
+
+    const blob = await response.blob();
+
+    if (driveToken !== token) return;
+
+    url = URL.createObjectURL(blob);
+
+    const img = new Image();
+
+    await new Promise((resolve, reject) => {
+
+      img.onload = resolve;
+
+      img.onerror = () =>
+        reject(new Error("Formato no compatible"));
+
+      img.src = url;
+
+    });
+
+    if (driveToken !== token) return;
+
+    if (edit) {
+
+      loadImageEditor(img, file.name);
+
+    } else {
+
+      if (closeDrivePreview) {
+        closeDrivePreview();
+      }
+
+      const dialog = document.createElement("dialog");
+
+      dialog.style.cssText =
+        "width:min(92vw,900px);max-height:90vh;background:#102d3d;color:white;border:1px solid #427386;border-radius:20px;padding:20px;overflow:auto;";
+
+      const title = document.createElement("h3");
+
+      title.textContent = file.name;
+
+      img.style.cssText =
+        "display:block;width:100%;max-height:65vh;object-fit:contain;margin-bottom:16px;border-radius:12px;";
+
+      const buttons = document.createElement("div");
+
+      buttons.style.cssText =
+        "display:flex;gap:12px;justify-content:center;flex-wrap:wrap;";
+
+      const editButton = document.createElement("button");
+
+      editButton.textContent = "✦ Editar en Magic Edit";
+
+      editButton.className = "primary";
+
+      const closeButton = document.createElement("button");
+
+      closeButton.textContent = "Cerrar";
+
+      const previewUrl = url;
+
+      const closePreview = () => dialog.close();
+
+      closeButton.onclick = closePreview;
+
+      editButton.onclick = () => {
+
+        try {
+
+          loadImageEditor(img, file.name);
+
+          dialog.close();
+
+        } catch (error) {
+
+          alert("No se pudo abrir la fotografía en el editor.");
+
+        }
+
+      };
+
+      dialog.addEventListener("close", () => {
+
+        URL.revokeObjectURL(previewUrl);
+
+        dialog.remove();
+
+        if (closeDrivePreview === closePreview) {
+
+          closeDrivePreview = null;
+
+        }
+
+      }, {once: true});
+
+      buttons.appendChild(editButton);
+      buttons.appendChild(closeButton);
+
+      dialog.appendChild(title);
+      dialog.appendChild(img);
+      dialog.appendChild(buttons);
+
+      document.body.appendChild(dialog);
+
+      dialog.showModal();
+
+      closeDrivePreview = closePreview;
+
+      url = null;
+    }
+
+  } catch (error) {
+
+    alert(
+      "No se pudo abrir la fotografía. Intenta reconectar Google Drive. " +
+      error.message
+    );
+
+  } finally {
+
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
+
+    drivePhotoBusy = false;
+  }
+}
+
+// DESCONECTAR GOOGLE DRIVE
+
 function disconnectDrive() {
+
+  if (closeDrivePreview) {
+    closeDrivePreview();
+  }
+
   if (driveToken) {
-    google.accounts.oauth2.revoke(driveToken, () => {});
+
+    google.accounts.oauth2.revoke(
+      driveToken,
+      () => {}
+    );
+
   }
 
   driveToken = null;
@@ -514,20 +773,37 @@ function disconnectDrive() {
     "Google Drive desconectado";
 
   document.getElementById("mediaGallery").replaceChildren();
+
   document.getElementById("photoCount").textContent = "0";
+
   document.getElementById("videoCount").textContent = "0";
 }
 
-const cloudPanel = document.querySelector("#cloud .empty-state");
+// PANEL CLOUD STORAGE
+
+const cloudPanel =
+  document.querySelector("#cloud .empty-state");
 
 cloudPanel.innerHTML = `
-  <p id="driveStatus">Google Drive no conectado</p>
+
+  <p id="driveStatus">
+    Google Drive no conectado
+  </p>
+
   <button class="primary" onclick="connectDrive()">
     Conectar Google Drive
   </button>
+
+  <button onclick="loadDriveGallery()">
+    Actualizar biblioteca
+  </button>
+
   <button onclick="disconnectDrive()">
     Desconectar
   </button>
+
 `;
 
-document.querySelector("#library .empty-state").remove();
+document.querySelector("#library .empty-state")?.remove();
+
+console.log("Wanders Studio V1.1 — Ready 🌊");
