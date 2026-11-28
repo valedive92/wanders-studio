@@ -878,3 +878,278 @@ function applyPreset(name) {
 }
 
 console.log("Magic Edit 2.0 - Natural Color Ready");
+
+
+
+// ==========================================
+// WANDERS STUDIO - MAGIC EDIT PRO 2.1
+// ==========================================
+
+const proControls = [
+    "tint", "ambiance", "shadows",
+    "highlights", "structure",
+    "sharpness", "dehaze"
+];
+
+const baseRenderPhoto = renderPhoto;
+const baseResetEditor = resetEditor;
+const baseApplyPreset = applyPreset;
+
+renderPhoto = function () {
+
+    baseRenderPhoto();
+
+    if (!originalPixels || showingOriginal) return;
+
+    const tint = getValue("tint") * 0.45;
+    const ambiance = getValue("ambiance") / 100;
+    const shadows = getValue("shadows") / 100;
+    const highlights = getValue("highlights") / 100;
+    const structure = getValue("structure") / 100;
+    const sharpness = getValue("sharpness") / 100;
+    const dehaze = getValue("dehaze") / 100;
+
+    if (!tint && !ambiance && !shadows &&
+        !highlights && !structure &&
+        !sharpness && !dehaze) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+
+    const image = ctx.getImageData(0, 0, w, h);
+    const d = image.data;
+
+    const limit = v => Math.max(0, Math.min(255, v));
+
+    for (let i = 0; i < d.length; i += 4) {
+
+        let r = d[i];
+        let g = d[i + 1];
+        let b = d[i + 2];
+
+        // Matiz verde / magenta
+        r += tint * 0.5;
+        g -= tint;
+        b += tint * 0.5;
+
+        const lum = (
+            r * 0.299 +
+            g * 0.587 +
+            b * 0.114
+        );
+
+        const l = limit(lum) / 255;
+
+        // Sombras y altas luces
+        const shadowBoost =
+            shadows * 65 * Math.pow(1 - l, 2);
+
+        const highlightBoost =
+            highlights * 65 * Math.pow(l, 2);
+
+        // Ambiente
+        const ambientBoost =
+            ambiance * 45 * Math.sin(Math.PI * l);
+
+        const adjustment =
+            shadowBoost + highlightBoost + ambientBoost;
+
+        r += adjustment;
+        g += adjustment;
+        b += adjustment;
+
+        // Reduccion aproximada de neblina
+        const hazeFactor = 1 + dehaze * 0.25;
+
+        r = (r - 128) * hazeFactor + 128;
+        g = (g - 128) * hazeFactor + 128;
+        b = (b - 128) * hazeFactor + 128;
+
+        d[i] = limit(r);
+        d[i + 1] = limit(g);
+        d[i + 2] = limit(b);
+    }
+
+    // Estructura y nitidez local
+    if (structure > 0 || sharpness > 0) {
+
+        const source = new Uint8ClampedArray(d);
+        const stride = w * 4;
+        const radius = Math.max(
+            1, Math.round(Math.min(w, h) / 300)
+        );
+
+        const step = radius * 4;
+        const vertical = radius * stride;
+
+        for (let y = radius; y < h - radius; y++) {
+
+            for (let x = radius; x < w - radius; x++) {
+
+                const i = (y * w + x) * 4;
+
+                let detail = 0;
+
+                for (let c = 0; c < 3; c++) {
+
+                    const p = i + c;
+
+                    const near = (
+                        source[p - 4] +
+                        source[p + 4] +
+                        source[p - stride] +
+                        source[p + stride]
+                    ) / 4;
+
+                    const far = (
+                        source[p - step] +
+                        source[p + step] +
+                        source[p - vertical] +
+                        source[p + vertical]
+                    ) / 4;
+
+                    const weight = [0.299, 0.587, 0.114][c];
+
+                    detail += weight * (
+                        (source[p] - near) * sharpness * 0.8 +
+                        (source[p] - far) * structure * 0.65
+                    );
+                }
+
+                detail = Math.max(-35, Math.min(35, detail));
+
+                for (let c = 0; c < 3; c++) {
+                    d[i + c] = limit(source[i + c] + detail);
+                }
+            }
+        }
+    }
+
+    ctx.putImageData(image, 0, 0);
+};
+
+// Restablecer herramientas profesionales
+
+function clearProAdjustments() {
+    proControls.forEach(id => {
+        document.getElementById(id).value = 0;
+    });
+}
+
+resetEditor = function () {
+    clearProAdjustments();
+    document.getElementById("autoIntensity").value = 35;
+    baseResetEditor();
+    updateProValues();
+};
+
+applyPreset = function (name) {
+    clearProAdjustments();
+    baseApplyPreset(name);
+    updateProValues();
+};
+
+// Auto Edit adaptativo
+
+autoEdit = function () {
+
+    if (!originalPixels) return;
+
+    const d = originalPixels.data;
+
+    let r = 0, g = 0, b = 0, n = 0;
+
+    for (let i = 0; i < d.length; i += 64) {
+        r += d[i];
+        g += d[i + 1];
+        b += d[i + 2];
+        n++;
+    }
+
+    if (!n) return;
+
+    r /= n;
+    g /= n;
+    b /= n;
+
+    const s = getValue("autoIntensity") / 100;
+
+    const missingRed = Math.max(0, (g + b) / 2 - r);
+
+    clearProAdjustments();
+
+    setAdjustments([
+        Math.round(3 * s),
+        Math.round(12 * s),
+        Math.round(6 * s),
+        Math.round(Math.min(24, missingRed * 0.65) * s),
+        Math.round(Math.max(-4, Math.min(6, (b - g) * 0.12)) * s)
+    ]);
+
+    const automatic = {
+        tint: Math.max(0, Math.min(10, (g - b) * 0.15)),
+        ambiance: 8,
+        shadows: 10,
+        highlights: -8,
+        structure: 8,
+        sharpness: 6,
+        dehaze: 8
+    };
+
+    Object.keys(automatic).forEach(id => {
+        document.getElementById(id).value =
+            Math.round(automatic[id] * s);
+    });
+
+    showingOriginal = false;
+    scheduleRender();
+    updateProValues();
+};
+
+// Valores numericos de los controles
+
+const allProSliders = document.querySelectorAll(
+    "#editorWorkspace input[type='range']"
+);
+
+allProSliders.forEach(input => {
+
+    const value = document.createElement("span");
+
+    value.id = input.id + "Value";
+    value.style.cssText =
+        "float:right;color:#46d9cc;font-weight:600;";
+
+    input.parentElement.insertBefore(value, input);
+
+    input.addEventListener("input", () => {
+
+        if (input.id === "autoIntensity") {
+            autoEdit();
+        } else if (proControls.includes(input.id)) {
+            showingOriginal = false;
+            scheduleRender();
+        }
+
+        updateProValues();
+    });
+});
+
+function updateProValues() {
+
+    allProSliders.forEach(input => {
+
+        const value = document.getElementById(
+            input.id + "Value"
+        );
+
+        if (value) {
+            value.textContent = input.value +
+                (input.id === "autoIntensity" ? "%" : "");
+        }
+    });
+}
+
+updateProValues();
+
+console.log("Wanders Studio - Magic Edit Pro 2.1 Ready");
