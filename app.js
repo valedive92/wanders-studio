@@ -807,3 +807,74 @@ cloudPanel.innerHTML = `
 document.querySelector("#library .empty-state")?.remove();
 
 console.log("Wanders Studio V1.1 — Ready 🌊");
+
+
+
+// ==========================================
+// WANDERS STUDIO - MAGIC EDIT 2.0
+// Primera actualización de color natural
+// ==========================================
+
+function autoEdit() {
+    if (!originalPixels) return;
+
+    const pixels = originalPixels.data;
+
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let count = 0;
+
+    for (let i = 0; i < pixels.length; i += 64) {
+        r += pixels[i];
+        g += pixels[i + 1];
+        b += pixels[i + 2];
+        count++;
+    }
+
+    if (!count) return;
+
+    r /= count;
+    g /= count;
+    b /= count;
+
+    const missingRed = Math.max(
+        0, (g + b) / 2 - r
+    );
+
+    const intensity = 0.35;
+
+    const recovery = Math.min(
+        24, missingRed * 0.65
+    );
+
+    const warmth = Math.max(
+        -4, Math.min(6, (b - g) * 0.12)
+    );
+
+    setAdjustments([
+        3 * intensity,
+        12 * intensity,
+        6 * intensity,
+        recovery * intensity,
+        warmth * intensity
+    ]);
+}
+
+function applyPreset(name) {
+
+    const presets = {
+        natural: [2, 6, 3, 8, 1],
+        shark: [-2, 12, -5, 5, 0],
+        deep: [-3, 12, 5, 4, -2],
+        macro: [3, 12, 8, 10, 2],
+        tropical: [4, 8, 12, 12, 2],
+        vale: [2, 14, 6, 10, 1]
+    };
+
+    if (presets[name]) {
+        setAdjustments(presets[name]);
+    }
+}
+
+console.log("Magic Edit 2.0 - Natural Color Ready");
