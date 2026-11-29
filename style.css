@@ -560,3 +560,100 @@ input[type="range"] {
     }
 }
 
+/* OCEAN COMPARE 2.2 */
+
+.ocean-compare {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  overflow: hidden;
+  border-radius: 16px;
+  isolation: isolate;
+}
+
+.ocean-compare #photoCanvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.ocean-compare #originalCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  clip-path: inset(0 50% 0 0);
+  pointer-events: none;
+}
+
+.compare-label {
+  position: absolute;
+  top: 14px;
+  padding: 7px 12px;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.compare-before {
+  left: 14px;
+}
+
+.compare-after {
+  right: 14px;
+}
+
+.compare-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: white;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.compare-divider span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #64e6d5;
+  color: #081521;
+  font-size: 22px;
+  box-shadow: 0 2px 15px #0005;
+}
+
+#compareSlider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  z-index: 5;
+  touch-action: none;
+}
+
+#compareSlider:focus-visible {
+  opacity: 1;
+  height: 24px;
+  top: auto;
+  bottom: 0;
+}
