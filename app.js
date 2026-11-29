@@ -1243,6 +1243,11 @@ function resetState() {
     ratio = null;
 
     if (straighten) {
+        straighten.value = "0";
+    }
+}
+
+    if (straighten) {
         straighten.value = 0;
 
         const label = straighten.closest("label");
@@ -1392,14 +1397,20 @@ function resetState() {
       ?.classList.toggle("show-grid");
   };
 
-  window.resetComposition = function() {
+window.resetComposition = function() {
 
     if (!prepareSource()) return;
 
     resetState();
 
+    if (straighten) {
+        straighten.dispatchEvent(
+            new Event("input", { bubbles: true })
+        );
+    }
+
     applyComposition();
-  };
+};
 
   if (straighten) {
 
