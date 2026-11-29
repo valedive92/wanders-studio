@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#071c29">
 <title>Wanders Studio</title>
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=300">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
@@ -27,7 +27,7 @@
 
   <div class="hero">
     <div class="eyebrow">YOUR OCEAN. YOUR STORY.</div>
-    <h2>Explore.<br>Capture.<br>Create.</h2>
+    <h2>Explore. Capture. Create.</h2>
     <p>Tu mundo, más allá de la superficie.</p>
     <button class="primary" onclick="openSection('editor')">
       ✦ Magic Edit
@@ -36,72 +36,54 @@
 
   <div class="section-title">
     <h2>Creator Studio</h2>
-    <span>WORKSPACE</span>
   </div>
 
   <div class="modules">
 
     <button class="module" onclick="openSection('library')">
       <span class="module-icon">▧</span>
-      <strong>Biblioteca</strong>
-      <small>Fotos y videos</small>
+      <strong>Galería</strong>
+      <small>Google Drive · Fotos y videos</small>
     </button>
 
     <button class="module" onclick="openSection('editor')">
       <span class="module-icon">✦</span>
       <strong>Magic Edit</strong>
-      <small>Edición subacuática</small>
+      <small>Edición de fotografías</small>
+    </button>
+
+    <button class="module" onclick="openSection('video')">
+      <span class="module-icon">▷</span>
+      <strong>Video Studio</strong>
+      <small>Color y recorte</small>
     </button>
 
     <button class="module" onclick="openSection('reels')">
-      <span class="module-icon">▷</span>
-      <strong>Reel Maker</strong>
-      <small>Crea tus videos</small>
-    </button>
-
-    <button class="module" onclick="openSection('trips')">
-      <span class="module-icon">◎</span>
-      <strong>Expediciones</strong>
-      <small>Explora el mundo</small>
-    </button>
-
-    <button class="module" onclick="openSection('species')">
-      <span class="module-icon">♧</span>
-      <strong>Ocean ID</strong>
-      <small>Colección de especies</small>
-    </button>
-
-    <button class="module" onclick="openSection('social')">
       <span class="module-icon">▣</span>
-      <strong>Social Studio</strong>
-      <small>Organiza tu contenido</small>
-    </button>
-
-    <button class="module" onclick="openSection('divelog')">
-      <span class="module-icon">≋</span>
-      <strong>Dive Log</strong>
-      <small>Mis inmersiones</small>
-    </button>
-
-    <button class="module" onclick="openSection('cloud')">
-      <span class="module-icon">☁</span>
-      <strong>Cloud Storage</strong>
-      <small>Google Drive</small>
+      <strong>Reel Studio</strong>
+      <small>Formato vertical</small>
     </button>
 
   </div>
 
   <div class="section-title">
-    <h2>Mi océano</h2>
+    <h2>Mi colección</h2>
   </div>
 
   <div class="stats">
-    <div><strong id="photoCount">0</strong><small>Fotografías</small></div>
-    <div><strong id="videoCount">0</strong><small>Videos</small></div>
-    <div><strong id="speciesCount">0</strong><small>Especies</small></div>
+    <div>
+      <strong id="photoCount">0</strong>
+      <small>Fotografías</small>
+    </div>
+    <div>
+      <strong id="videoCount">0</strong>
+      <small>Videos</small>
+    </div>
   </div>
 
 </section>
+
+<!-- MAGIC EDIT -->
 
 <section id="editor" class="page">
 
@@ -111,232 +93,361 @@
   <label class="upload-area">
     <span>＋</span>
     <strong>Importar fotografía</strong>
-    <small>Selecciona una imagen de tu dispositivo</small>
     <input type="file" id="photoInput" accept="image/*" hidden>
   </label>
 
   <div id="editorWorkspace" hidden>
 
-    
-<div class="editor-preview">
-    <div class="ocean-compare" id="oceanCompare">
+    <div class="editor-preview">
 
-  <canvas id="photoCanvas"></canvas>
+      <div class="ocean-compare" id="oceanCompare">
 
-  <canvas id="originalCanvas"></canvas>
+        <canvas id="photoCanvas"></canvas>
+        <canvas id="originalCanvas"></canvas>
 
-  <div class="compare-label compare-before">
-    ORIGINAL
+        <div class="compare-label compare-before">
+          ORIGINAL
+        </div>
+
+        <div class="compare-label compare-after">
+          EDITADA
+        </div>
+
+        <div class="compare-divider" id="compareDivider">
+          <span>↔</span>
+        </div>
+
+        <input
+          type="range"
+          id="compareSlider"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Comparar"
+        >
+
+      </div>
+
+    </div>
+
+    <div class="editor-sidebar">
+
+      <h3>Composición</h3>
+
+      <div class="composition-tools">
+
+        <div class="presets">
+
+          <button onclick="rotatePhoto(-90)">↶ Rotar</button>
+          <button onclick="rotatePhoto(90)">↷ Rotar</button>
+          <button onclick="flipPhoto('horizontal')">Voltear H</button>
+          <button onclick="flipPhoto('vertical')">Voltear V</button>
+          <button onclick="openManualCrop()">✂ Recorte manual</button>
+
+        </div>
+
+        <h4>Formato de fotografía</h4>
+
+        <div class="presets">
+          <button onclick="cropPhoto('original')">Original</button>
+          <button onclick="cropPhoto('1:1')">1:1</button>
+          <button onclick="cropPhoto('4:5')">4:5</button>
+          <button onclick="cropPhoto('9:16')">9:16</button>
+          <button onclick="cropPhoto('16:9')">16:9</button>
+          <button onclick="cropPhoto('3:2')">3:2</button>
+        </div>
+
+        <label>Enderezar
+          <input type="range" id="straighten"
+            min="-45" max="45" step="0.5" value="0">
+        </label>
+
+        <div class="presets">
+          <button onclick="toggleGrid()">Cuadrícula</button>
+          <button onclick="resetComposition()">Restablecer composición</button>
+        </div>
+
+      </div>
+
+      <h3>Ocean Presets</h3>
+
+      <div class="presets">
+
+        <button onclick="applyPreset('natural')">Ocean Natural</button>
+        <button onclick="applyPreset('shark')">Shark Cinematic</button>
+        <button onclick="applyPreset('deep')">Deep Blue</button>
+        <button onclick="applyPreset('macro')">Macro Life</button>
+        <button onclick="applyPreset('tropical')">Tropical Glow</button>
+        <button onclick="applyPreset('vale')">Vale Signature</button>
+
+      </div>
+
+      <div class="adjustments">
+
+        <label>Exposición
+          <input type="range" id="brightness"
+            min="-50" max="50" value="0">
+        </label>
+
+        <label>Contraste
+          <input type="range" id="contrast"
+            min="-50" max="80" value="0">
+        </label>
+
+        <label>Saturación
+          <input type="range" id="saturation"
+            min="-100" max="100" value="0">
+        </label>
+
+        <label>Recuperación de rojos
+          <input type="range" id="red"
+            min="0" max="100" value="0">
+        </label>
+
+        <label>Temperatura
+          <input type="range" id="warmth"
+            min="-50" max="50" value="0">
+        </label>
+
+        <label>Matiz
+          <input type="range" id="tint"
+            min="-50" max="50" value="0">
+        </label>
+
+        <label>Ambiente
+          <input type="range" id="ambiance"
+            min="-50" max="50" value="0">
+        </label>
+
+        <label>Sombras
+          <input type="range" id="shadows"
+            min="-100" max="100" value="0">
+        </label>
+
+        <label>Altas luces
+          <input type="range" id="highlights"
+            min="-100" max="100" value="0">
+        </label>
+
+        <label>Estructura
+          <input type="range" id="structure"
+            min="0" max="100" value="0">
+        </label>
+
+        <label>Nitidez
+          <input type="range" id="sharpness"
+            min="0" max="100" value="0">
+        </label>
+
+        <label>Dehaze
+          <input type="range" id="dehaze"
+            min="0" max="100" value="0">
+        </label>
+
+        <label>Intensidad de Auto Edit
+          <input type="range" id="autoIntensity"
+            min="0" max="100" value="35">
+        </label>
+
+      </div>
+
+      <div class="actions">
+
+        <button onclick="autoEdit()">✦ Auto Edit</button>
+
+        <button onclick="toggleOriginal()">Antes / Después</button>
+
+        <button onclick="resetEditor()">Restablecer</button>
+
+        <button onclick="exportPhoto()">Exportar foto</button>
+
+        <button onclick="savePhotoDrive()">Guardar en Drive</button>
+
+      </div>
+
+    </div>
+
   </div>
 
-  <div class="compare-label compare-after">
-    EDITADA
+</section>
+
+<!-- GALERÍA INTELIGENTE -->
+
+<section id="library" class="page">
+
+  <h2>Galería</h2>
+  <p>Tu colección en Google Drive.</p>
+
+  <div id="drivePanel" class="empty-state"></div>
+
+  <div class="actions">
+
+    <input
+      id="gallerySearch"
+      placeholder="Buscar archivos"
+      type="search"
+    >
+
+    <select id="galleryType">
+      <option value="all">Todos</option>
+      <option value="image">Fotos</option>
+      <option value="video">Videos</option>
+    </select>
+
   </div>
 
-  <div class="compare-divider" id="compareDivider">
-    <span>↔</span>
-  </div>
+  <div id="mediaGallery" class="gallery"></div>
 
-  <input
-    type="range"
-    id="compareSlider"
-    min="0"
-    max="100"
-    value="50"
-    aria-label="Comparar original y editada"
-  >
+</section>
 
-</div>
-</div>
+<!-- VIDEO STUDIO -->
 
-<div class="editor-sidebar">
-<h3>Composición</h3>
+<section id="video" class="page">
 
-<div class="composition-tools">
+  <h2>Video Studio</h2>
+  <p>Color y recorte de clips</p>
 
-  <div class="presets">
-    <button onclick="rotatePhoto(-90)">↶ Rotar</button>
-    <button onclick="rotatePhoto(90)">↷ Rotar</button>
-    <button onclick="flipPhoto('horizontal')">↔ Voltear H</button>
-    <button onclick="flipPhoto('vertical')">↕ Voltear V</button>
-  </div>
+  <label class="upload-area">
 
-  <h4>Formato de fotografía</h4>
-<div class="presets">
-    <button onclick="openManualCrop()"
-        style="grid-column: 1 / -1;">
-        ✂ Recorte manual
-    </button>
-</div>
-  <div class="presets">
-    <button onclick="cropPhoto('original')">Original</button>
-    <button onclick="cropPhoto('1:1')">1:1</button>
-    <button onclick="cropPhoto('4:5')">4:5</button>
-    <button onclick="cropPhoto('9:16')">9:16</button>
-    <button onclick="cropPhoto('16:9')">16:9</button>
-    <button onclick="cropPhoto('3:2')">3:2</button>
-  </div>
+    Importar video
 
-  <label>Enderezar
-    <input type="range" id="straighten"
-      min="-45" max="45" step="0.5" value="0">
+    <input
+      type="file"
+      id="videoInput"
+      accept="video/*"
+    >
+
   </label>
 
-  <div class="presets">
-    <button onclick="toggleGrid()">▦ Cuadrícula</button>
-    <button onclick="resetComposition()">Restablecer</button>
-  </div>
+  <div id="videoWorkspace" hidden>
 
-</div>
+    <video id="videoSource" controls playsinline></video>
 
-    <h3>Ocean Presets</h3>
-
-    <div class="presets">
-      <button onclick="applyPreset('natural')">Ocean Natural</button>
-      <button onclick="applyPreset('shark')">Shark Cinematic</button>
-      <button onclick="applyPreset('deep')">Deep Blue</button>
-      <button onclick="applyPreset('macro')">Macro Life</button>
-      <button onclick="applyPreset('tropical')">Tropical Glow</button>
-      <button onclick="applyPreset('vale')">Vale Signature</button>
-    </div>
+    <canvas id="videoCanvas"></canvas>
 
     <div class="adjustments">
 
-      <label>Exposición
-        <input type="range" id="brightness" min="-50" max="50" value="0">
+      <label>Inicio (segundos)
+        <input
+          id="videoStart"
+          type="number"
+          min="0"
+          step="0.1"
+          value="0"
+        >
       </label>
 
-      <label>Contraste
-        <input type="range" id="contrast" min="-50" max="80" value="0">
-      </label>
-
-      <label>Saturación
-        <input type="range" id="saturation" min="-100" max="100" value="0">
+      <label>Fin (segundos)
+        <input
+          id="videoEnd"
+          type="number"
+          min="0"
+          step="0.1"
+        >
       </label>
 
       <label>Recuperación de rojos
-        <input type="range" id="red" min="0" max="100" value="0">
+        <input
+          id="videoRed"
+          type="range"
+          min="0"
+          max="100"
+          value="0"
+        >
       </label>
 
-      <label>Temperatura
-        <input type="range" id="warmth" min="-50" max="50" value="0">
+      <label>Saturación
+        <input
+          id="videoSat"
+          type="range"
+          min="-100"
+          max="100"
+          value="0"
+        >
       </label>
 
-<label>Matiz
-    <input type="range" id="tint" min="-50" max="50" value="0">
-</label>
-
-<label>Ambiente
-    <input type="range" id="ambiance" min="-50" max="50" value="0">
-</label>
-
-<label>Sombras
-    <input type="range" id="shadows" min="-100" max="100" value="0">
-</label>
-
-<label>Altas luces
-    <input type="range" id="highlights" min="-100" max="100" value="0">
-</label>
-
-<label>Estructura
-    <input type="range" id="structure" min="0" max="100" value="0">
-</label>
-
-<label>Nitidez
-    <input type="range" id="sharpness" min="0" max="100" value="0">
-</label>
-
-<label>Dehaze
-    <input type="range" id="dehaze" min="0" max="100" value="0">
-</label>
-
-<label>Intensidad de Auto Edit
-    <input type="range" id="autoIntensity" min="0" max="100" value="35">
-</label>
+      <label>Formato
+        <select id="videoRatio">
+          <option value="original">Original</option>
+          <option value="vertical">9:16</option>
+        </select>
+      </label>
 
     </div>
 
     <div class="actions">
-      <button onclick="autoEdit()">✦ Auto Edit</button>
-      <button onclick="toggleOriginal()">Antes / Después</button>
-      <button onclick="resetEditor()">Restablecer</button>
-      <button class="primary" onclick="exportPhoto()">Exportar foto</button>
+
+      <button onclick="previewClip()">
+        Previsualizar recorte
+      </button>
+
+      <button onclick="exportClip()">
+        Exportar clip
+      </button>
+
     </div>
-</div>
+
+    <p id="videoStatus"></p>
+
   </div>
 
 </section>
 
-<section id="library" class="page">
-  <h2>Biblioteca</h2>
-  <p>Tu colección de fotografías y videos.</p>
-  <div id="mediaGallery" class="gallery"></div>
-  <div class="empty-state">Tu biblioteca en la nube se conectará próximamente.</div>
-</section>
+<!-- REEL STUDIO -->
 
 <section id="reels" class="page">
-  <h2>Reel Maker</h2>
-  <p>Underwater Video Studio</p>
-  <div class="empty-state">Editor de video en desarrollo.</div>
+
+  <h2>Reel Studio</h2>
+
+  <p>Primera versión: prepara un clip vertical 9:16.</p>
+
+  <button
+    class="primary"
+    onclick="openSection('video');document.getElementById('videoRatio').value='vertical'"
+  >
+    Crear clip vertical
+  </button>
+
 </section>
 
-<section id="trips" class="page">
-  <h2>Expediciones</h2>
-  <p>Every adventure has a story.</p>
-  <div class="empty-state">Aquí organizaremos tus viajes y álbumes.</div>
-</section>
-
-<section id="species" class="page">
-  <h2>Ocean ID</h2>
-  <p>Discover life beneath the surface.</p>
-  <div class="empty-state">Tu colección personal de especies marinas.</div>
-</section>
-
-<section id="social" class="page">
-  <h2>Social Studio</h2>
-  <p>Wanders by Vale</p>
-  <div class="empty-state">Calendario, captions y planificación de contenido.</div>
-</section>
-
-<section id="divelog" class="page">
-  <h2>Dive Log</h2>
-  <p>Every dive counts.</p>
-  <div class="empty-state">Tu bitácora personal de inmersiones.</div>
-</section>
-
-<section id="cloud" class="page">
-  <h2>Cloud Storage</h2>
-  <p>Google Drive</p>
-  <div class="empty-state">Google Drive todavía no está conectado.</div>
-</section>
+<!-- PERFIL -->
 
 <section id="settings" class="page">
+
   <h2>Mi perfil</h2>
-  <p>Wanders by Vale</p>
-  <div class="empty-state">Wanders Studio · V1.0</div>
+  <p>Wanders by Vale · V3.0</p>
+
 </section>
 
 </main>
 
+<!-- NAVEGACIÓN -->
+
 <nav class="bottom-nav">
+
   <button onclick="openSection('home')">
     <span>⌂</span>Inicio
   </button>
+
   <button onclick="openSection('library')">
     <span>▧</span>Galería
   </button>
+
   <button onclick="openSection('editor')">
-    <span>＋</span>Importar
+    <span>✦</span>Foto
   </button>
-  <button onclick="openSection('editor')">
-    <span>✦</span>Editar
+
+  <button onclick="openSection('video')">
+    <span>▷</span>Video
   </button>
-  <button onclick="openSection('settings')">
-    <span>◎</span>Perfil
+
+  <button onclick="openSection('reels')">
+    <span>▣</span>Reels
   </button>
+
 </nav>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=300"></script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
