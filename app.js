@@ -1153,3 +1153,71 @@ function updateProValues() {
 updateProValues();
 
 console.log("Wanders Studio - Magic Edit Pro 2.1 Ready");
+// OCEAN COMPARE 2.2
+
+(() => {
+
+  const originalCanvas =
+    document.getElementById("originalCanvas");
+
+  const slider =
+    document.getElementById("compareSlider");
+
+  const divider =
+    document.getElementById("compareDivider");
+
+  if (!originalCanvas || !slider || !divider) return;
+
+  const originalCtx = originalCanvas.getContext("2d");
+
+  let lastOriginal = null;
+
+  function updateCompare() {
+
+    const value = Number(slider.value);
+
+    originalCanvas.style.clipPath =
+      `inset(0 ${100 - value}% 0 0)`;
+
+    divider.style.left = `${value}%`;
+
+  }
+
+  function syncOriginal() {
+
+    if (!originalPixels) return;
+
+    if (lastOriginal !== originalPixels) {
+
+      originalCanvas.width = originalPixels.width;
+      originalCanvas.height = originalPixels.height;
+
+      originalCtx.putImageData(originalPixels, 0, 0);
+
+      lastOriginal = originalPixels;
+
+      slider.value = 50;
+
+      updateCompare();
+
+    }
+
+  }
+
+  slider.addEventListener("input", updateCompare);
+
+  const previousRender = renderPhoto;
+
+  renderPhoto = function (...args) {
+
+    previousRender.apply(this, args);
+
+    syncOriginal();
+
+  };
+
+  updateCompare();
+
+  console.log("Ocean Compare 2.2 Ready");
+
+})();
