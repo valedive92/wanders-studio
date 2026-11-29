@@ -1235,16 +1235,27 @@ console.log("Wanders Studio - Magic Edit Pro 2.1 Ready");
 
   const straighten =
     document.getElementById("straighten");
-
-  function resetState() {
+function resetState() {
     rotation = 0;
     flipX = 1;
     flipY = 1;
     angle = 0;
     ratio = null;
 
-    if (straighten) straighten.value = 0;
-  }
+    if (straighten) {
+        straighten.value = 0;
+
+        const label = straighten.closest("label");
+
+        if (label) {
+            const output = label.querySelector(
+                "output, .range-value, .slider-value"
+            );
+
+            if (output) output.textContent = "0";
+        }
+    }
+}
 
   function prepareSource() {
 
