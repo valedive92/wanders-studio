@@ -1,169 +1,752 @@
-// ==========================================
+
 // WANDERS STUDIO 3.0
-// GALERÍA + DRIVE + CROP + VIDEO
+// Magic Edit Pro + Google Drive + Video Studio
+
+const $ = id => document.getElementById(id);
+
+const canvas = $("photoCanvas");
+const ctx = canvas.getContext("2d", {
+  willReadFrequently: true
+});
+
+const originalCanvas = $("originalCanvas");
+const originalCtx = originalCanvas.getContext("2d");
+
+let originalImage = null;
+let originalPixels = null;
+let originalName = "ocean";
+let showingOriginal = false;
+let renderFrame = null;
+
+let source = null;
+let rotation = 0;
+let flipX = 1;
+let flipY = 1;
+let angle = 0;
+let ratio = null;
+let manualCrop = null;
+
+const controls = [
+  "brightness", "contrast", "saturation",
+  "red", "warmth"
+];
+
+const proControls = [
+  "tint", "ambiance", "shadows",
+  "highlights", "structure",
+  "sharpness", "dehaze"
+];
+
+const getValue = id => Number($(id)?.value || 0);
+const clamp = value => Math.max(0, Math.min(255, value));
+
+// ==========================================
+// NAVEGACION
 // ==========================================
 
-function filterGallery() {
-  const q = document.getElementById("gallerySearch")
-    .value.toLowerCase();
+function openSection(section) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.toggle("active", page.id === section);
+  });
 
-  const type = document.getElementById("galleryType").value;
+  if (section !== "video" && !videoRecording) {
+    $("videoSource")?.pause();
+  }
 
-  document.querySelectorAll("#mediaGallery > div")
-    .forEach(card => {
-      const name = card.querySelector("p")?.textContent || "";
-      const video = name.startsWith("🎬");
-
-      card.hidden =
-        !name.toLowerCase().includes(q) ||
-        (type === "image" && video) ||
-        (type === "video" && !video);
-    });
+  window.scrollTo(0, 0);
 }
 
-document.getElementById("gallerySearch")
-  .addEventListener("input", filterGallery);
+// ==========================================
+// IMPORTAR FOTOGRAFIA
+// ==========================================
 
-document.getElementById("galleryType")
-  .addEventListener("change", filterGallery);
+$("photoInput").addEventListener("change", async event => {
 
-// GOOGLE DRIVE 3.0
+  const file = event.target.files[0];
 
-connectDrive = function() {
+  if (!file) return;
 
-  if (!window.google?.accounts?.oauth2) {
-    alert("Google todavía está cargando.");
-    return;
+  try {
+    await importPhoto(file, file.name);
+  } catch (error) {
+    alert("Formato no compatible. Prueba con JPG o PNG.");
+  } finally {
+    event.target.value = "";
   }
+});
 
-  driveClient = google.accounts.oauth2.initTokenClient({
+async function importPhoto(blob, filename) {
 
-    client_id: DRIVE_CLIENT_ID,
-
-    scope:
-      "https://www.googleapis.com/auth/drive.readonly " +
-      "https://www.googleapis.com/auth/drive.file",
-
-    callback: async response => {
-
-      if (response.error) {
-        alert("No se pudo conectar Google Drive.");
-        return;
-      }
-
-      driveToken = response.access_token;
-
-      document.getElementById("driveStatus")
-        .textContent = "Google Drive conectado ✓";
-
-      await loadDriveGallery();
-    }
-  });
-
-  driveClient.requestAccessToken({
-    prompt: "consent"
-  });
-};
-
-// GUARDAR FOTOGRAFÍAS EN DRIVE
-
-async function savePhotoDrive() {
-
-  if (!originalPixels) return;
-
-  if (!driveToken) {
-    alert("Conecta Google Drive desde Galería.");
-    return;
-  }
+  const url = URL.createObjectURL(blob);
 
   try {
 
-    showingOriginal = false;
-    renderPhoto();
+    const img = new Image();
 
-    const blob = await new Promise(resolve => {
-      canvas.toBlob(resolve, "image/jpeg", 0.96);
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
     });
 
-    if (!blob) {
-      throw new Error("No se pudo generar la fotografía.");
-    }
+    loadImageEditor(img, filename);
 
-    const metadata = {
-      name: originalName + "-wanders.jpg",
-      mimeType: "image/jpeg"
-    };
-
-    const boundary = "wanders_" + Date.now();
-
-    const body = new Blob([
-      "--" + boundary + "\r\n",
-      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
-      JSON.stringify(metadata),
-      "\r\n--" + boundary + "\r\n",
-      "Content-Type: image/jpeg\r\n\r\n",
-      blob,
-      "\r\n--" + boundary + "--"
-    ]);
-
-    const response = await fetch(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + driveToken,
-          "Content-Type":
-            "multipart/related; boundary=" + boundary
-        },
-        body
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("HTTP " + response.status);
-    }
-
-    alert("✓ Fotografía guardada en Google Drive.");
-
-  } catch (error) {
-
-    alert("No se pudo guardar: " + error.message);
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
-// RECORTE MANUAL
+function loadImageEditor(img, filename) {
 
-let manualCropBackup = null;
+  originalImage = img;
 
-const previousLoadImage = loadImageEditor;
+  originalName = filename.replace(/\.[^.]+$/, "");
 
-loadImageEditor = function(img, filename) {
-  manualCropBackup = null;
-  previousLoadImage(img, filename);
-};
+  const maxSize = 4000;
 
-const previousResetComposition = window.resetComposition;
+  const scale = Math.min(
+    1,
+    maxSize / Math.max(img.width, img.height)
+  );
 
-window.resetComposition = function() {
+  source = document.createElement("canvas");
 
-  if (manualCropBackup) {
+  source.width = Math.max(
+    1, Math.round(img.width * scale)
+  );
 
-    originalPixels = manualCropBackup;
+  source.height = Math.max(
+    1, Math.round(img.height * scale)
+  );
 
-    canvas.width = originalPixels.width;
-    canvas.height = originalPixels.height;
+  source.getContext("2d").drawImage(
+    img, 0, 0, source.width, source.height
+  );
 
-    manualCropBackup = null;
+  $("editorWorkspace").hidden = false;
+
+  resetCompositionState();
+
+  resetEditor();
+
+  openSection("editor");
+}
+
+// ==========================================
+// CONTROLES DE EDICION
+// ==========================================
+
+function setAdjustments(values) {
+
+  controls.forEach((id, index) => {
+    $(id).value = values[index] || 0;
+  });
+
+  showingOriginal = false;
+
+  updateProValues();
+
+  scheduleRender();
+}
+
+function clearProAdjustments() {
+
+  proControls.forEach(id => {
+    $(id).value = 0;
+  });
+}
+
+function scheduleRender() {
+
+  if (renderFrame !== null) {
+    cancelAnimationFrame(renderFrame);
   }
 
-  previousResetComposition();
+  renderFrame = requestAnimationFrame(() => {
+
+    renderFrame = null;
+
+    renderPhoto();
+  });
+}
+
+// ==========================================
+// MOTOR MAGIC EDIT PRO
+// ==========================================
+
+function renderPhoto() {
+
+  if (!originalPixels) return;
+
+  if (showingOriginal) {
+    ctx.putImageData(originalPixels, 0, 0);
+    return;
+  }
+
+  const brightness = getValue("brightness") * 1.8;
+  const contrast = getValue("contrast");
+  const saturation = 1 + getValue("saturation") / 100;
+  const redRecovery = getValue("red") / 100;
+  const warmth = getValue("warmth") * 0.7;
+
+  const tint = getValue("tint") * 0.45;
+  const ambiance = getValue("ambiance") / 100;
+  const shadows = getValue("shadows") / 100;
+  const highlights = getValue("highlights") / 100;
+  const structure = getValue("structure") / 100;
+  const sharpness = getValue("sharpness") / 100;
+  const dehaze = getValue("dehaze") / 100;
+
+  const factor =
+    (259 * (contrast + 255)) /
+    (255 * (259 - contrast));
+
+  const edited = new ImageData(
+    new Uint8ClampedArray(originalPixels.data),
+    originalPixels.width,
+    originalPixels.height
+  );
+
+  const data = edited.data;
+
+  for (let i = 0; i < data.length; i += 4) {
+
+    let r = data[i];
+    let g = data[i + 1];
+    let b = data[i + 2];
+
+    const missingRed = Math.max(
+      0, (g + b) / 2 - r
+    );
+
+    r += missingRed * redRecovery * 1.15;
+
+    r += warmth;
+    b -= warmth * 0.7;
+
+    r = factor * (r - 128) + 128;
+    g = factor * (g - 128) + 128;
+    b = factor * (b - 128) + 128;
+
+    r += brightness;
+    g += brightness;
+    b += brightness;
+
+    const gray =
+      r * 0.299 +
+      g * 0.587 +
+      b * 0.114;
+
+    r = gray + (r - gray) * saturation;
+    g = gray + (g - gray) * saturation;
+    b = gray + (b - gray) * saturation;
+
+    r = clamp(r);
+    g = clamp(g);
+    b = clamp(b);
+
+    r += tint * 0.5;
+    g -= tint;
+    b += tint * 0.5;
+
+    const lum = clamp(
+      r * 0.299 +
+      g * 0.587 +
+      b * 0.114
+    ) / 255;
+
+    const shadowBoost =
+      shadows * 65 * Math.pow(1 - lum, 2);
+
+    const highlightBoost =
+      highlights * 65 * Math.pow(lum, 2);
+
+    const ambientBoost =
+      ambiance * 45 * Math.sin(Math.PI * lum);
+
+    const adjustment =
+      shadowBoost + highlightBoost + ambientBoost;
+
+    r += adjustment;
+    g += adjustment;
+    b += adjustment;
+
+    const hazeFactor = 1 + dehaze * 0.25;
+
+    r = (r - 128) * hazeFactor + 128;
+    g = (g - 128) * hazeFactor + 128;
+    b = (b - 128) * hazeFactor + 128;
+
+    data[i] = clamp(r);
+    data[i + 1] = clamp(g);
+    data[i + 2] = clamp(b);
+  }
+
+  // Estructura y nitidez
+
+  if (structure > 0 || sharpness > 0) {
+
+    const w = edited.width;
+    const h = edited.height;
+
+    const pixels = new Uint8ClampedArray(data);
+
+    const stride = w * 4;
+
+    const radius = Math.max(
+      1, Math.round(Math.min(w, h) / 300)
+    );
+
+    const step = radius * 4;
+    const vertical = radius * stride;
+
+    for (let y = radius; y < h - radius; y++) {
+
+      for (let x = radius; x < w - radius; x++) {
+
+        const i = (y * w + x) * 4;
+
+        let detail = 0;
+
+        for (let c = 0; c < 3; c++) {
+
+          const p = i + c;
+
+          const near = (
+            pixels[p - 4] +
+            pixels[p + 4] +
+            pixels[p - stride] +
+            pixels[p + stride]
+          ) / 4;
+
+          const far = (
+            pixels[p - step] +
+            pixels[p + step] +
+            pixels[p - vertical] +
+            pixels[p + vertical]
+          ) / 4;
+
+          const weight = [0.299, 0.587, 0.114][c];
+
+          detail += weight * (
+            (pixels[p] - near) * sharpness * 0.8 +
+            (pixels[p] - far) * structure * 0.65
+          );
+        }
+
+        detail = Math.max(-35, Math.min(35, detail));
+
+        for (let c = 0; c < 3; c++) {
+
+          data[i + c] = clamp(
+            pixels[i + c] + detail
+          );
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(edited, 0, 0);
+}
+
+// ==========================================
+// OCEAN PRESETS
+// ==========================================
+
+const presets = {
+
+  natural: [2, 6, 3, 8, 1],
+
+  shark: [-2, 12, -5, 5, 0],
+
+  deep: [-3, 12, 5, 4, -2],
+
+  macro: [3, 12, 8, 10, 2],
+
+  tropical: [4, 8, 12, 12, 2],
+
+  vale: [2, 14, 6, 10, 1]
 };
+
+function applyPreset(name) {
+
+  if (!originalPixels || !presets[name]) return;
+
+  clearProAdjustments();
+
+  setAdjustments(presets[name]);
+}
+
+// ==========================================
+// AUTO EDIT ADAPTATIVO
+// ==========================================
+
+function autoEdit() {
+
+  if (!originalPixels) return;
+
+  const d = originalPixels.data;
+
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+
+  for (let i = 0; i < d.length; i += 64) {
+
+    if (d[i + 3] < 128) continue;
+
+    r += d[i];
+    g += d[i + 1];
+    b += d[i + 2];
+
+    n++;
+  }
+
+  if (!n) return;
+
+  r /= n;
+  g /= n;
+  b /= n;
+
+  const s = getValue("autoIntensity") / 100;
+
+  const missingRed = Math.max(
+    0, (g + b) / 2 - r
+  );
+
+  clearProAdjustments();
+
+  setAdjustments([
+    Math.round(3 * s),
+    Math.round(12 * s),
+    Math.round(6 * s),
+    Math.round(Math.min(24, missingRed * 0.65) * s),
+    Math.round(
+      Math.max(-4, Math.min(6, (b - g) * 0.12)) * s
+    )
+  ]);
+
+  const automatic = {
+
+    tint: Math.max(0, Math.min(10, (g - b) * 0.15)),
+
+    ambiance: 8,
+
+    shadows: 10,
+
+    highlights: -8,
+
+    structure: 8,
+
+    sharpness: 6,
+
+    dehaze: 8
+  };
+
+  Object.keys(automatic).forEach(id => {
+
+    $(id).value = Math.round(automatic[id] * s);
+  });
+
+  showingOriginal = false;
+
+  updateProValues();
+
+  scheduleRender();
+}
+
+// ==========================================
+// RESTABLECER Y COMPARAR
+// ==========================================
+
+function resetEditor() {
+
+  clearProAdjustments();
+
+  $("autoIntensity").value = 35;
+
+  controls.forEach(id => {
+    $(id).value = 0;
+  });
+
+  showingOriginal = false;
+
+  resetCompositionState();
+
+  updateProValues();
+
+  applyComposition();
+}
+
+function toggleOriginal() {
+
+  if (!originalPixels) return;
+
+  showingOriginal = !showingOriginal;
+
+  renderPhoto();
+}
+
+const allSliders = document.querySelectorAll(
+  "#editorWorkspace input[type='range']"
+);
+
+allSliders.forEach(input => {
+
+  if (input.id === "compareSlider") return;
+
+  const value = document.createElement("span");
+
+  value.id = input.id + "Value";
+
+  value.style.cssText =
+    "float:right;color:#46d9cc;font-weight:600;";
+
+  input.parentElement.insertBefore(value, input);
+
+  input.addEventListener("input", () => {
+
+    if (input.id === "autoIntensity") {
+
+      autoEdit();
+
+    } else if (input.id === "straighten") {
+
+      angle = Number(input.value);
+
+      applyComposition();
+
+    } else {
+
+      showingOriginal = false;
+
+      scheduleRender();
+    }
+
+    updateProValues();
+  });
+});
+
+function updateProValues() {
+
+  allSliders.forEach(input => {
+
+    const value = $(input.id + "Value");
+
+    if (value) {
+
+      value.textContent =
+        input.value +
+        (input.id === "autoIntensity" ? "%" : "") +
+        (input.id === "straighten" ? "°" : "");
+    }
+  });
+}
+
+function updateCompare() {
+
+  const value = getValue("compareSlider");
+
+  originalCanvas.style.clipPath =
+    `inset(0 ${100 - value}% 0 0)`;
+
+  $("compareDivider").style.left = value + "%";
+}
+
+$("compareSlider").addEventListener(
+  "input", updateCompare
+);
+
+function syncOriginal() {
+
+  if (!originalPixels) return;
+
+  originalCanvas.width = originalPixels.width;
+
+  originalCanvas.height = originalPixels.height;
+
+  originalCtx.putImageData(originalPixels, 0, 0);
+
+  updateCompare();
+}
+
+// ==========================================
+// COMPOSICION
+// ==========================================
+
+function resetCompositionState() {
+
+  rotation = 0;
+  flipX = 1;
+  flipY = 1;
+  angle = 0;
+  ratio = null;
+  manualCrop = null;
+
+  $("straighten").value = 0;
+
+  updateProValues();
+}
+
+function applyComposition() {
+
+  if (!source) return;
+
+  const radians =
+    (rotation + angle) * Math.PI / 180;
+
+  const sideways =
+    Math.abs(rotation % 180) === 90;
+
+  let w = sideways ? source.height : source.width;
+
+  let h = sideways ? source.width : source.height;
+
+  if (ratio) {
+
+    if (w / h > ratio) {
+      w = h * ratio;
+    } else {
+      h = w / ratio;
+    }
+  }
+
+  w = Math.max(1, Math.round(w));
+  h = Math.max(1, Math.round(h));
+
+  const temp = document.createElement("canvas");
+
+  temp.width = w;
+  temp.height = h;
+
+  const c = temp.getContext("2d");
+
+  const cos = Math.abs(Math.cos(radians));
+  const sin = Math.abs(Math.sin(radians));
+
+  const zoom = Math.max(
+    (w * cos + h * sin) / source.width,
+    (w * sin + h * cos) / source.height,
+    1
+  );
+
+  c.translate(w / 2, h / 2);
+
+  c.scale(flipX, flipY);
+
+  c.rotate(radians);
+
+  c.scale(zoom, zoom);
+
+  c.drawImage(
+    source,
+    -source.width / 2,
+    -source.height / 2
+  );
+
+  if (manualCrop) {
+
+    const x = Math.floor(manualCrop.x * w);
+    const y = Math.floor(manualCrop.y * h);
+
+    const cw = Math.max(
+      1, Math.min(w - x, Math.floor(manualCrop.w * w))
+    );
+
+    const ch = Math.max(
+      1, Math.min(h - y, Math.floor(manualCrop.h * h))
+    );
+
+    originalPixels = c.getImageData(x, y, cw, ch);
+
+  } else {
+
+    originalPixels = c.getImageData(0, 0, w, h);
+  }
+
+  canvas.width = originalPixels.width;
+
+  canvas.height = originalPixels.height;
+
+  showingOriginal = false;
+
+  renderPhoto();
+
+  syncOriginal();
+
+  updateProValues();
+}
+
+function rotatePhoto(degrees) {
+
+  if (!source) return;
+
+  manualCrop = null;
+
+  rotation = (rotation + degrees) % 360;
+
+  applyComposition();
+}
+
+function flipPhoto(direction) {
+
+  if (!source) return;
+
+  manualCrop = null;
+
+  if (direction === "horizontal") {
+    flipX *= -1;
+  } else {
+    flipY *= -1;
+  }
+
+  applyComposition();
+}
+
+function cropPhoto(format) {
+
+  if (!source) return;
+
+  manualCrop = null;
+
+  if (format === "original") {
+
+    ratio = null;
+
+  } else {
+
+    const parts = format.split(":").map(Number);
+
+    ratio = parts[0] / parts[1];
+  }
+
+  applyComposition();
+}
+
+function toggleGrid() {
+
+  document.querySelector(".ocean-compare")
+    ?.classList.toggle("show-grid");
+}
+
+function resetComposition() {
+
+  resetCompositionState();
+
+  applyComposition();
+}
+
+// ==========================================
+// RECORTE MANUAL
+// ==========================================
 
 function openManualCrop() {
 
   if (!originalPixels) return;
 
   showingOriginal = false;
+
   renderPhoto();
 
   const dialog = document.createElement("dialog");
@@ -180,6 +763,7 @@ function openManualCrop() {
   `;
 
   const title = document.createElement("h3");
+
   title.textContent = "Recorte manual";
 
   const wrap = document.createElement("div");
@@ -214,6 +798,7 @@ function openManualCrop() {
 
   frame.style.cssText = `
     position:absolute;
+    box-sizing:border-box;
     border:2px solid #62dad5;
     box-shadow:0 0 0 2000px rgba(0,0,0,.55);
     cursor:move;
@@ -237,7 +822,7 @@ function openManualCrop() {
     frame.style.height = rect.h * 100 + "%";
   }
 
-  ["nw","ne","sw","se"].forEach(corner => {
+  ["nw", "ne", "sw", "se"].forEach(corner => {
 
     const handle = document.createElement("span");
 
@@ -253,8 +838,13 @@ function openManualCrop() {
       cursor:crosshair;
     `;
 
-    handle.style[corner.includes("n") ? "top" : "bottom"] = "-10px";
-    handle.style[corner.includes("w") ? "left" : "right"] = "-10px";
+    handle.style[
+      corner.includes("n") ? "top" : "bottom"
+    ] = "-10px";
+
+    handle.style[
+      corner.includes("w") ? "left" : "right"
+    ] = "-10px";
 
     frame.appendChild(handle);
   });
@@ -283,18 +873,22 @@ function openManualCrop() {
 
     const bounds = wrap.getBoundingClientRect();
 
-    const dx = (event.clientX - drag.x) / bounds.width;
-    const dy = (event.clientY - drag.y) / bounds.height;
+    const dx =
+      (event.clientX - drag.x) / bounds.width;
+
+    const dy =
+      (event.clientY - drag.y) / bounds.height;
 
     const r = drag.rect;
 
-    const limit = (v,min,max) =>
-      Math.max(min,Math.min(max,v));
+    const limit = (v, min, max) =>
+      Math.max(min, Math.min(max, v));
 
     if (!drag.corner) {
 
-      rect.x = limit(r.x + dx,0,1-r.w);
-      rect.y = limit(r.y + dy,0,1-r.h);
+      rect.x = limit(r.x + dx, 0, 1 - r.w);
+
+      rect.y = limit(r.y + dy, 0, 1 - r.h);
 
     } else {
 
@@ -304,15 +898,21 @@ function openManualCrop() {
       let bottom = r.y + r.h;
 
       if (drag.corner.includes("w")) {
-        left = limit(left+dx,0,right-.05);
+
+        left = limit(left + dx, 0, right - .05);
+
       } else {
-        right = limit(right+dx,left+.05,1);
+
+        right = limit(right + dx, left + .05, 1);
       }
 
       if (drag.corner.includes("n")) {
-        top = limit(top+dy,0,bottom-.05);
+
+        top = limit(top + dy, 0, bottom - .05);
+
       } else {
-        bottom = limit(bottom+dy,top+.05,1);
+
+        bottom = limit(bottom + dy, top + .05, 1);
       }
 
       rect = {
@@ -338,37 +938,26 @@ function openManualCrop() {
   const apply = document.createElement("button");
 
   apply.textContent = "Aplicar recorte";
+
   apply.className = "primary";
 
   apply.onclick = () => {
 
-    if (!manualCropBackup) {
-      manualCropBackup = originalPixels;
+    if (manualCrop) {
+
+      manualCrop = {
+        x:manualCrop.x + rect.x * manualCrop.w,
+        y:manualCrop.y + rect.y * manualCrop.h,
+        w:rect.w * manualCrop.w,
+        h:rect.h * manualCrop.h
+      };
+
+    } else {
+
+      manualCrop = {...rect};
     }
 
-    const source = document.createElement("canvas");
-
-    source.width = originalPixels.width;
-    source.height = originalPixels.height;
-
-    const sourceCtx = source.getContext("2d");
-
-    sourceCtx.putImageData(originalPixels,0,0);
-
-    const x = Math.floor(rect.x * source.width);
-    const y = Math.floor(rect.y * source.height);
-
-    const w = Math.max(1,Math.floor(rect.w * source.width));
-    const h = Math.max(1,Math.floor(rect.h * source.height));
-
-    originalPixels = sourceCtx.getImageData(x,y,w,h);
-
-    canvas.width = w;
-    canvas.height = h;
-
-    showingOriginal = false;
-
-    renderPhoto();
+    applyComposition();
 
     dialog.close();
   };
@@ -379,9 +968,9 @@ function openManualCrop() {
 
   cancel.onclick = () => dialog.close();
 
-  actions.append(apply,cancel);
+  actions.append(apply, cancel);
 
-  dialog.append(title,wrap,actions);
+  dialog.append(title, wrap, actions);
 
   dialog.onclose = () => dialog.remove();
 
@@ -391,20 +980,652 @@ function openManualCrop() {
 }
 
 // ==========================================
-// VIDEO STUDIO 3.0
+// EXPORTAR FOTOGRAFIA
 // ==========================================
 
-const videoSource = document.getElementById("videoSource");
+function downloadBlob(blob, filename) {
 
-const videoCanvas = document.getElementById("videoCanvas");
+  const url = URL.createObjectURL(blob);
 
-const videoCtx = videoCanvas.getContext("2d",{
+  const link = document.createElement("a");
+
+  link.href = url;
+
+  link.download = filename;
+
+  document.body.appendChild(link);
+
+  link.click();
+
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 30000);
+}
+
+async function getPhotoBlob() {
+
+  if (!originalPixels) {
+
+    throw new Error("Importa una fotografía primero.");
+  }
+
+  showingOriginal = false;
+
+  renderPhoto();
+
+  const blob = await new Promise(resolve => {
+
+    canvas.toBlob(resolve, "image/jpeg", 0.96);
+  });
+
+  if (!blob) {
+
+    throw new Error("No se pudo generar la fotografía.");
+  }
+
+  return blob;
+}
+
+async function exportPhoto() {
+
+  try {
+
+    const blob = await getPhotoBlob();
+
+    downloadBlob(blob, originalName + "-wanders.jpg");
+
+  } catch (error) {
+
+    alert(error.message);
+  }
+}
+
+// ==========================================
+// GOOGLE DRIVE
+// ==========================================
+
+const DRIVE_CLIENT_ID =
+  "540745541619-lchsoip891k6mp8qs5pc1g8hua331quq.apps.googleusercontent.com";
+
+let driveToken = null;
+
+let driveClient = null;
+
+let drivePhotoBusy = false;
+
+let closeDrivePreview = null;
+
+const drivePanel = $("drivePanel");
+
+drivePanel.innerHTML = `
+
+  <p id="driveStatus">
+    Google Drive no conectado
+  </p>
+
+  <button class="primary" onclick="connectDrive()">
+    Conectar Google Drive
+  </button>
+
+  <button onclick="loadDriveGallery()">
+    Actualizar biblioteca
+  </button>
+
+  <button onclick="disconnectDrive()">
+    Desconectar
+  </button>
+
+`;
+
+function connectDrive() {
+
+  if (!window.google?.accounts?.oauth2) {
+
+    alert("Google todavía está cargando.");
+
+    return;
+  }
+
+  driveClient = google.accounts.oauth2.initTokenClient({
+
+    client_id: DRIVE_CLIENT_ID,
+
+    scope:
+      "https://www.googleapis.com/auth/drive.readonly " +
+      "https://www.googleapis.com/auth/drive.file",
+
+    callback: async response => {
+
+      if (response.error) {
+
+        alert("No se pudo conectar Google Drive.");
+
+        return;
+      }
+
+      driveToken = response.access_token;
+
+      $("driveStatus").textContent =
+        "Google Drive conectado ✓";
+
+      await loadDriveGallery();
+    }
+  });
+
+  driveClient.requestAccessToken({
+    prompt:"consent"
+  });
+}
+
+function disconnectDrive() {
+
+  if (closeDrivePreview) {
+
+    closeDrivePreview();
+  }
+
+  if (driveToken && window.google?.accounts?.oauth2) {
+
+    google.accounts.oauth2.revoke(
+      driveToken, () => {}
+    );
+  }
+
+  driveToken = null;
+
+  $("driveStatus").textContent =
+    "Google Drive desconectado";
+
+  $("mediaGallery").replaceChildren();
+
+  $("photoCount").textContent = "0";
+
+  $("videoCount").textContent = "0";
+}
+
+async function driveFetch(url, options = {}) {
+
+  if (!driveToken) {
+
+    throw new Error("Conecta Google Drive primero.");
+  }
+
+  const response = await fetch(url, {
+
+    ...options,
+
+    headers: {
+
+      ...(options.headers || {}),
+
+      Authorization:"Bearer " + driveToken
+    }
+  });
+
+  if (response.status === 401) {
+
+    throw new Error(
+      "La sesión de Drive expiró. Vuelve a conectar."
+    );
+  }
+
+  if (!response.ok) {
+
+    throw new Error("Google Drive: HTTP " + response.status);
+  }
+
+  return response;
+}
+
+// ==========================================
+// GALERIA INTELIGENTE
+// ==========================================
+
+async function loadDriveGallery() {
+
+  if (!driveToken) {
+
+    alert("Conecta Google Drive primero.");
+
+    return;
+  }
+
+  const gallery = $("mediaGallery");
+
+  gallery.textContent = "Cargando biblioteca...";
+
+  try {
+
+    let files = [];
+
+    let pageToken = "";
+
+    const token = driveToken;
+
+    do {
+
+      const params = new URLSearchParams({
+
+        q:"trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
+
+        fields:"nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
+
+        pageSize:"100",
+
+        orderBy:"createdTime desc"
+      });
+
+      if (pageToken) {
+
+        params.set("pageToken", pageToken);
+      }
+
+      const response = await driveFetch(
+
+        "https://www.googleapis.com/drive/v3/files?" +
+        params
+      );
+
+      const data = await response.json();
+
+      files.push(...(data.files || []));
+
+      pageToken = data.nextPageToken || "";
+
+    } while (pageToken);
+
+    if (driveToken !== token) return;
+
+    gallery.replaceChildren();
+
+    let photos = 0;
+
+    let videos = 0;
+
+    files.forEach(file => {
+
+      const isPhoto = file.mimeType.startsWith("image/");
+
+      if (isPhoto) photos++;
+
+      else videos++;
+
+      const card = document.createElement("div");
+
+      card.dataset.name = file.name.toLowerCase();
+
+      card.dataset.type = isPhoto ? "image" : "video";
+
+      card.dataset.fileId = file.id;
+
+      card.style.cssText =
+        "padding:12px;border-radius:16px;background:#102d3d;overflow:hidden;";
+
+      if (file.thumbnailLink) {
+
+        const img = document.createElement("img");
+
+        img.src = file.thumbnailLink;
+
+        img.loading = "lazy";
+
+        img.alt = file.name;
+
+        img.style.cssText =
+          "width:100%;height:180px;object-fit:cover;border-radius:12px;cursor:pointer;";
+
+        img.onclick = () => {
+
+          if (isPhoto) {
+
+            openDrivePhoto(file, false);
+
+          } else {
+
+            openDriveVideo(file.id);
+          }
+        };
+
+        card.appendChild(img);
+      }
+
+      const name = document.createElement("p");
+
+      name.textContent =
+        (isPhoto ? "📷 " : "🎬 ") + file.name;
+
+      name.style.overflowWrap = "anywhere";
+
+      card.appendChild(name);
+
+      const actions = document.createElement("div");
+
+      actions.style.cssText =
+        "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
+
+      const viewButton = document.createElement("button");
+
+      const editButton = document.createElement("button");
+
+      editButton.className = "primary";
+
+      if (isPhoto) {
+
+        viewButton.textContent = "Ver foto";
+
+        viewButton.onclick = () =>
+          openDrivePhoto(file, false);
+
+        editButton.textContent = "✦ Editar foto";
+
+        editButton.onclick = () =>
+          openDrivePhoto(file, true);
+
+      } else {
+
+        viewButton.textContent = "Ver video";
+
+        viewButton.onclick = () => {
+
+          window.open(
+            "https://drive.google.com/open?id=" +
+            encodeURIComponent(file.id),
+            "_blank",
+            "noopener"
+          );
+        };
+
+        editButton.textContent = "✦ Editar video";
+
+        editButton.onclick = () =>
+          openDriveVideo(file.id);
+      }
+
+      actions.append(viewButton, editButton);
+
+      card.appendChild(actions);
+
+      gallery.appendChild(card);
+    });
+
+    $("photoCount").textContent = photos;
+
+    $("videoCount").textContent = videos;
+
+    if (!files.length) {
+
+      gallery.textContent =
+        "Todavía no hay fotos o videos en Drive.";
+    }
+
+    filterGallery();
+
+    openSection("library");
+
+  } catch (error) {
+
+    gallery.textContent = error.message;
+  }
+}
+
+function filterGallery() {
+
+  const q = $("gallerySearch").value.toLowerCase();
+
+  const type = $("galleryType").value;
+
+  document.querySelectorAll(
+    "#mediaGallery > div[data-type]"
+  ).forEach(card => {
+
+    const matchesName = card.dataset.name.includes(q);
+
+    const matchesType =
+      type === "all" || card.dataset.type === type;
+
+    card.hidden = !(matchesName && matchesType);
+
+    card.style.display =
+      matchesName && matchesType ? "" : "none";
+  });
+}
+
+$("gallerySearch").addEventListener(
+  "input", filterGallery
+);
+
+$("galleryType").addEventListener(
+  "change", filterGallery
+);
+
+// ==========================================
+// ABRIR FOTOS DE DRIVE
+// ==========================================
+
+async function getDriveBlob(fileId) {
+
+  const response = await driveFetch(
+
+    "https://www.googleapis.com/drive/v3/files/" +
+    encodeURIComponent(fileId) +
+    "?alt=media"
+  );
+
+  return response.blob();
+}
+
+async function openDrivePhoto(file, edit) {
+
+  if (drivePhotoBusy) return;
+
+  drivePhotoBusy = true;
+
+  let url = null;
+
+  try {
+
+    const token = driveToken;
+
+    const blob = await getDriveBlob(file.id);
+
+    if (driveToken !== token) return;
+
+    if (edit) {
+
+      await importPhoto(blob, file.name);
+
+      return;
+    }
+
+    if (closeDrivePreview) {
+
+      closeDrivePreview();
+    }
+
+    url = URL.createObjectURL(blob);
+
+    const img = new Image();
+
+    await new Promise((resolve, reject) => {
+
+      img.onload = resolve;
+
+      img.onerror = () =>
+        reject(new Error("Formato no compatible"));
+
+      img.src = url;
+    });
+
+    if (driveToken !== token) return;
+
+    const dialog = document.createElement("dialog");
+
+    dialog.style.cssText =
+      "width:min(92vw,900px);max-height:90vh;background:#102d3d;color:white;border:1px solid #427386;border-radius:20px;padding:20px;overflow:auto;";
+
+    const title = document.createElement("h3");
+
+    title.textContent = file.name;
+
+    img.style.cssText =
+      "display:block;width:100%;max-height:65vh;object-fit:contain;margin-bottom:16px;border-radius:12px;";
+
+    const buttons = document.createElement("div");
+
+    buttons.style.cssText =
+      "display:flex;gap:12px;justify-content:center;flex-wrap:wrap;";
+
+    const editButton = document.createElement("button");
+
+    editButton.textContent = "✦ Editar en Magic Edit";
+
+    editButton.className = "primary";
+
+    const closeButton = document.createElement("button");
+
+    closeButton.textContent = "Cerrar";
+
+    const previewUrl = url;
+
+    const closePreview = () => dialog.close();
+
+    closeButton.onclick = closePreview;
+
+    editButton.onclick = () => {
+
+      loadImageEditor(img, file.name);
+
+      dialog.close();
+    };
+
+    dialog.addEventListener("close", () => {
+
+      URL.revokeObjectURL(previewUrl);
+
+      dialog.remove();
+
+      if (closeDrivePreview === closePreview) {
+
+        closeDrivePreview = null;
+      }
+
+    }, {once:true});
+
+    buttons.append(editButton, closeButton);
+
+    dialog.append(title, img, buttons);
+
+    document.body.appendChild(dialog);
+
+    dialog.showModal();
+
+    closeDrivePreview = closePreview;
+
+    url = null;
+
+  } catch (error) {
+
+    alert("No se pudo abrir la fotografía: " + error.message);
+
+  } finally {
+
+    if (url) URL.revokeObjectURL(url);
+
+    drivePhotoBusy = false;
+  }
+}
+
+// ==========================================
+// GUARDAR FOTOS EDITADAS EN DRIVE
+// ==========================================
+
+async function savePhotoDrive() {
+
+  if (!driveToken) {
+
+    alert("Conecta Google Drive desde Galería.");
+
+    return;
+  }
+
+  try {
+
+    const blob = await getPhotoBlob();
+
+    const metadata = {
+
+      name:originalName + "-wanders.jpg",
+
+      mimeType:"image/jpeg"
+    };
+
+    const boundary = "wanders_" + Date.now();
+
+    const body = new Blob([
+
+      "--" + boundary + "\r\n",
+
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+
+      JSON.stringify(metadata),
+
+      "\r\n--" + boundary + "\r\n",
+
+      "Content-Type: image/jpeg\r\n\r\n",
+
+      blob,
+
+      "\r\n--" + boundary + "--\r\n"
+    ]);
+
+    await driveFetch(
+
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+
+      {
+
+        method:"POST",
+
+        headers:{
+
+          "Content-Type":
+            "multipart/related; boundary=" + boundary
+        },
+
+        body
+      }
+    );
+
+    alert("✓ Fotografía guardada en Google Drive.");
+
+  } catch (error) {
+
+    alert("No se pudo guardar: " + error.message);
+  }
+}
+
+// ==========================================
+// VIDEO STUDIO
+// ==========================================
+
+const videoSource = $("videoSource");
+
+const videoCanvas = $("videoCanvas");
+
+const videoCtx = videoCanvas.getContext("2d", {
+
   willReadFrequently:true
 });
 
 let videoURL = null;
+
 let videoRecording = false;
+
 let videoPreviewEnd = null;
+
+let videoBusy = false;
 
 function loadVideo(blob) {
 
@@ -413,6 +1634,7 @@ function loadVideo(blob) {
   videoSource.pause();
 
   if (videoURL) {
+
     URL.revokeObjectURL(videoURL);
   }
 
@@ -420,105 +1642,180 @@ function loadVideo(blob) {
 
   videoSource.src = videoURL;
 
-  document.getElementById("videoWorkspace").hidden = false;
+  videoSource.playbackRate = 1;
+
+  $("videoWorkspace").hidden = false;
+
+  $("videoStatus").textContent = "";
 
   openSection("video");
 }
 
-document.getElementById("videoInput")
-  .addEventListener("change",event => {
+$("videoInput").addEventListener("change", event => {
 
-    const file = event.target.files[0];
+  const file = event.target.files[0];
 
-    if (file) loadVideo(file);
-  });
+  if (file) loadVideo(file);
 
-videoSource.addEventListener("loadedmetadata",() => {
-
-  document.getElementById("videoStart").value = 0;
-
-  document.getElementById("videoEnd").value =
-    videoSource.duration;
+  event.target.value = "";
 });
 
-videoSource.addEventListener("loadeddata",drawVideo);
+videoSource.addEventListener("loadedmetadata", () => {
+
+  $("videoStart").value = 0;
+
+  $("videoEnd").value = videoSource.duration;
+
+  $("videoStart").max = videoSource.duration;
+
+  $("videoEnd").max = videoSource.duration;
+});
+
+videoSource.addEventListener("loadeddata", drawVideo);
+
+videoSource.addEventListener("seeked", drawVideo);
+
+videoSource.addEventListener("error", () => {
+
+  $("videoStatus").textContent =
+    "Formato de video no compatible con este navegador.";
+});
+
+async function openDriveVideo(fileId) {
+
+  if (videoBusy || videoRecording) return;
+
+  videoBusy = true;
+
+  try {
+
+    const blob = await getDriveBlob(fileId);
+
+    loadVideo(blob);
+
+  } catch (error) {
+
+    alert("No se pudo abrir el video: " + error.message);
+
+  } finally {
+
+    videoBusy = false;
+  }
+}
+
+// ==========================================
+// MOTOR DE COLOR DE VIDEO
+// ==========================================
 
 function drawVideo() {
 
   if (videoSource.readyState < 2) return;
 
   let sw = videoSource.videoWidth;
+
   let sh = videoSource.videoHeight;
 
+  if (!sw || !sh) return;
+
   const vertical =
-    document.getElementById("videoRatio").value === "vertical";
+    $("videoRatio").value === "vertical";
 
   if (vertical) {
 
-    if (sw/sh > 9/16) {
-      sw = sh * 9/16;
+    if (sw / sh > 9 / 16) {
+
+      sw = sh * 9 / 16;
+
     } else {
-      sh = sw * 16/9;
+
+      sh = sw * 16 / 9;
     }
   }
 
-  const scale = Math.min(1,720/Math.max(sw,sh));
+  const scale = Math.min(
+    1, 720 / Math.max(sw, sh)
+  );
 
-  const width = Math.max(2,Math.floor(sw*scale/2)*2);
+  const width = Math.max(
+    2, Math.floor(sw * scale / 2) * 2
+  );
 
-  const height = Math.max(2,Math.floor(sh*scale/2)*2);
+  const height = Math.max(
+    2, Math.floor(sh * scale / 2) * 2
+  );
 
   if (!videoRecording) {
 
     if (videoCanvas.width !== width) {
+
       videoCanvas.width = width;
     }
 
     if (videoCanvas.height !== height) {
+
       videoCanvas.height = height;
     }
   }
 
   videoCtx.drawImage(
+
     videoSource,
-    (videoSource.videoWidth-sw)/2,
-    (videoSource.videoHeight-sh)/2,
+
+    (videoSource.videoWidth - sw) / 2,
+
+    (videoSource.videoHeight - sh) / 2,
+
     sw,
+
     sh,
+
     0,
+
     0,
+
     videoCanvas.width,
+
     videoCanvas.height
   );
 
-  const red = getValue("videoRed")/100;
+  const red = getValue("videoRed") / 100;
 
-  const sat = 1+getValue("videoSat")/100;
+  const sat = 1 + getValue("videoSat") / 100;
 
   if (!red && sat === 1) return;
 
   const image = videoCtx.getImageData(
-    0,0,videoCanvas.width,videoCanvas.height
+
+    0, 0,
+
+    videoCanvas.width,
+
+    videoCanvas.height
   );
 
   const data = image.data;
 
-  for (let i=0;i<data.length;i+=4) {
+  for (let i = 0; i < data.length; i += 4) {
 
     let r = data[i];
-    let g = data[i+1];
-    let b = data[i+2];
 
-    r += Math.max(0,(g+b)/2-r)*red;
+    let g = data[i + 1];
 
-    const gray = .299*r+.587*g+.114*b;
+    let b = data[i + 2];
 
-    data[i] = gray+(r-gray)*sat;
-    data[i+1] = gray+(g-gray)*sat;
-    data[i+2] = gray+(b-gray)*sat;
+    r += Math.max(0, (g + b) / 2 - r) * red;
+
+    const gray =
+      .299 * r + .587 * g + .114 * b;
+
+    data[i] = clamp(gray + (r - gray) * sat);
+
+    data[i + 1] = clamp(gray + (g - gray) * sat);
+
+    data[i + 2] = clamp(gray + (b - gray) * sat);
   }
 
-  videoCtx.putImageData(image,0,0);
+  videoCtx.putImageData(image, 0, 0);
 }
 
 function videoLoop() {
@@ -543,17 +1840,19 @@ function videoLoop() {
 
 videoLoop();
 
-videoSource.addEventListener("seeked",drawVideo);
+["videoRed", "videoSat", "videoRatio"].forEach(id => {
 
-["videoRed","videoSat","videoRatio"].forEach(id => {
-
-  document.getElementById(id)
-    .addEventListener("input",drawVideo);
+  $(id).addEventListener("input", drawVideo);
 });
+
+// ==========================================
+// RECORTE DE VIDEO
+// ==========================================
 
 function getClipBounds() {
 
   const start = getValue("videoStart");
+
   const end = getValue("videoEnd");
 
   if (
@@ -563,10 +1862,47 @@ function getClipBounds() {
     end > videoSource.duration + .01
   ) {
 
-    throw new Error("Revisa los tiempos de inicio y fin.");
+    throw new Error(
+      "Revisa los tiempos de inicio y fin."
+    );
   }
 
-  return [start,Math.min(end,videoSource.duration)];
+  return [
+    start,
+    Math.min(end, videoSource.duration)
+  ];
+}
+
+async function seekVideo(time) {
+
+  if (Math.abs(videoSource.currentTime - time) < .01) {
+
+    return;
+  }
+
+  await new Promise((resolve, reject) => {
+
+    const done = () => {
+
+      clearTimeout(timer);
+
+      resolve();
+    };
+
+    const timer = setTimeout(() => {
+
+      videoSource.removeEventListener("seeked", done);
+
+      reject(new Error("No se pudo posicionar el video."));
+
+    }, 5000);
+
+    videoSource.addEventListener(
+      "seeked", done, {once:true}
+    );
+
+    videoSource.currentTime = time;
+  });
 }
 
 async function previewClip() {
@@ -575,105 +1911,142 @@ async function previewClip() {
 
   try {
 
-    const [start,end] = getClipBounds();
+    const [start, end] = getClipBounds();
 
-    videoSource.currentTime = start;
+    videoSource.pause();
+
+    await seekVideo(start);
 
     videoPreviewEnd = end;
 
     await videoSource.play();
 
-  } catch(error) {
+  } catch (error) {
 
     alert(error.message);
   }
 }
 
+// ==========================================
 // EXPORTAR VIDEO
+// ==========================================
 
 async function exportClip() {
 
-  if (videoRecording) return;
+  if (videoRecording || videoBusy) return;
 
-  const status = document.getElementById("videoStatus");
+  const status = $("videoStatus");
 
-  let stream;
-  let recorder;
+  let stream = null;
+
+  let recorder = null;
+
+  videoBusy = true;
 
   try {
 
-    const [start,end] = getClipBounds();
+    const [start, end] = getClipBounds();
 
     if (
       !videoCanvas.captureStream ||
       !window.MediaRecorder
     ) {
 
-      throw new Error("Este navegador no admite exportación.");
+      throw new Error(
+        "Este navegador no admite exportación de video."
+      );
     }
 
     videoSource.pause();
 
     videoPreviewEnd = null;
 
-    if (Math.abs(videoSource.currentTime-start)>.01) {
-
-      await new Promise((resolve,reject) => {
-
-        const timer = setTimeout(() => {
-          reject(new Error("No se pudo posicionar el video."));
-        },5000);
-
-        videoSource.addEventListener("seeked",() => {
-
-          clearTimeout(timer);
-          resolve();
-
-        },{once:true});
-
-        videoSource.currentTime = start;
-      });
-    }
+    await seekVideo(start);
 
     drawVideo();
 
     stream = videoCanvas.captureStream(30);
 
-    recorder = new MediaRecorder(stream);
+    const formats = [
+
+      "video/mp4",
+
+      "video/webm;codecs=vp9",
+
+      "video/webm;codecs=vp8",
+
+      "video/webm"
+    ];
+
+    const format = formats.find(type =>
+
+      MediaRecorder.isTypeSupported(type)
+    );
+
+    const options = {
+
+      videoBitsPerSecond:6000000
+    };
+
+    if (format) options.mimeType = format;
+
+    recorder = new MediaRecorder(stream, options);
 
     const chunks = [];
 
     recorder.ondataavailable = event => {
 
       if (event.data.size) {
+
         chunks.push(event.data);
       }
     };
 
     videoRecording = true;
 
-    status.textContent = "Exportando video…";
+    status.textContent =
+      "Exportando video… No cierres esta ventana.";
 
     recorder.start();
 
     await videoSource.play();
 
-    await new Promise(resolve => {
+    const completed = await new Promise(resolve => {
 
       const timer = setInterval(() => {
 
-        if (
+        const finished =
           videoSource.currentTime >= end ||
-          videoSource.ended ||
-          videoSource.paused
-        ) {
+          videoSource.ended;
+
+        if (finished || videoSource.paused) {
 
           clearInterval(timer);
 
-          resolve();
+          resolve(finished);
         }
 
-      },50);
+        const progress = Math.max(
+
+          0,
+
+          Math.min(
+
+            100,
+
+            Math.round(
+
+              (videoSource.currentTime - start) /
+
+              (end - start) * 100
+            )
+          )
+        );
+
+        status.textContent =
+          "Exportando video… " + progress + "%";
+
+      }, 50);
     });
 
     videoSource.pause();
@@ -685,32 +2058,30 @@ async function exportClip() {
       recorder.stop();
     });
 
-    const blob = new Blob(chunks,{
+    if (!completed) {
+
+      throw new Error("Exportación interrumpida.");
+    }
+
+    const blob = new Blob(chunks, {
+
       type:recorder.mimeType
     });
 
-    const url = URL.createObjectURL(blob);
+    if (!blob.size) {
 
-    const link = document.createElement("a");
+      throw new Error("No se pudo generar el video.");
+    }
 
-    link.href = url;
+    const extension = recorder.mimeType.includes("mp4")
+      ? "mp4" : "webm";
 
-    link.download = "wanders-clip." +
-      (recorder.mimeType.includes("mp4") ? "mp4" : "webm");
+    downloadBlob(blob, "wanders-clip." + extension);
 
-    document.body.appendChild(link);
+    status.textContent =
+      "✓ Video exportado sin audio.";
 
-    link.click();
-
-    link.remove();
-
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    },30000);
-
-    status.textContent = "✓ Video exportado sin audio.";
-
-  } catch(error) {
+  } catch (error) {
 
     status.textContent = error.message;
 
@@ -719,68 +2090,38 @@ async function exportClip() {
     videoSource.pause();
 
     if (recorder && recorder.state !== "inactive") {
+
       recorder.stop();
     }
 
     stream?.getTracks().forEach(track => track.stop());
 
     videoRecording = false;
+
+    videoBusy = false;
   }
 }
 
-// ABRIR VIDEOS DESDE GOOGLE DRIVE
+// ==========================================
+// REEL STUDIO
+// ==========================================
 
-async function openDriveVideo(fileId) {
+document.querySelectorAll("#reels button").forEach(button => {
 
-  if (!driveToken) {
-    alert("Conecta Google Drive primero.");
-    return;
-  }
+  button.addEventListener("click", () => {
 
-  try {
+    $("videoRatio").value = "vertical";
 
-    const response = await fetch(
-      "https://www.googleapis.com/drive/v3/files/" +
-      encodeURIComponent(fileId) +
-      "?alt=media",
-      {
-        headers:{
-          Authorization:"Bearer "+driveToken
-        }
-      }
-    );
+    drawVideo();
+  });
+});
 
-    if (!response.ok) {
-      throw new Error("HTTP "+response.status);
-    }
+// ==========================================
+// INICIALIZACION
+// ==========================================
 
-    loadVideo(await response.blob());
+updateProValues();
 
-  } catch(error) {
+updateCompare();
 
-    alert("No se pudo abrir el video: "+error.message);
-  }
-}
-
-const previousLoadGallery = loadDriveGallery;
-
-loadDriveGallery = async function() {
-
-  await previousLoadGallery();
-
-  document.querySelectorAll("#mediaGallery button")
-    .forEach(button => {
-
-      if (button.textContent !== "Ver video") return;
-
-      const originalAction = button.onclick;
-
-      const match = originalAction?.toString();
-
-      // Se conserva el botón original de Drive.
-    });
-
-  filterGallery();
-};
-
-console.log("Wanders Studio 3.0 Ready 🌊");
+console.log("Wanders Studio 3.0 — Ready 🌊");
