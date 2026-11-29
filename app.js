@@ -1221,3 +1221,191 @@ console.log("Wanders Studio - Magic Edit Pro 2.1 Ready");
   console.log("Ocean Compare 2.2 Ready");
 
 })();
+// WANDERS STUDIO 2.3 - COMPOSITION
+
+(() => {
+
+  let source = null;
+  let lastComposition = null;
+  let rotation = 0;
+  let flipX = 1;
+  let flipY = 1;
+  let angle = 0;
+  let ratio = null;
+
+  const straighten =
+    document.getElementById("straighten");
+
+  function resetState() {
+    rotation = 0;
+    flipX = 1;
+    flipY = 1;
+    angle = 0;
+    ratio = null;
+
+    if (straighten) straighten.value = 0;
+  }
+
+  function prepareSource() {
+
+    if (!originalPixels) return false;
+
+    if (lastComposition !== originalPixels) {
+
+      source = document.createElement("canvas");
+
+      source.width = originalPixels.width;
+      source.height = originalPixels.height;
+
+      source.getContext("2d")
+        .putImageData(originalPixels, 0, 0);
+
+      lastComposition = originalPixels;
+
+      resetState();
+    }
+
+    return true;
+  }
+
+  function applyComposition() {
+
+    if (!source) return;
+
+    const radians =
+      (rotation + angle) * Math.PI / 180;
+
+    const sideways =
+      Math.abs(rotation % 180) === 90;
+
+    let w = sideways
+      ? source.height : source.width;
+
+    let h = sideways
+      ? source.width : source.height;
+
+    if (ratio) {
+
+      if (w / h > ratio) {
+        w = h * ratio;
+      } else {
+        h = w / ratio;
+      }
+    }
+
+    w = Math.max(1, Math.round(w));
+    h = Math.max(1, Math.round(h));
+
+    const temp = document.createElement("canvas");
+
+    temp.width = w;
+    temp.height = h;
+
+    const c = temp.getContext("2d");
+
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+
+    const zoom = Math.max(
+      (w * cos + h * sin) / source.width,
+      (w * sin + h * cos) / source.height,
+      1
+    );
+
+    c.translate(w / 2, h / 2);
+    c.scale(flipX, flipY);
+    c.rotate(radians);
+    c.scale(zoom, zoom);
+
+    c.drawImage(
+      source,
+      -source.width / 2,
+      -source.height / 2
+    );
+
+    originalPixels = c.getImageData(0, 0, w, h);
+
+    lastComposition = originalPixels;
+
+    canvas.width = w;
+    canvas.height = h;
+
+    showingOriginal = false;
+
+    renderPhoto();
+  }
+
+  window.rotatePhoto = function(degrees) {
+
+    if (!prepareSource()) return;
+
+    rotation = (rotation + degrees) % 360;
+
+    applyComposition();
+  };
+
+  window.flipPhoto = function(direction) {
+
+    if (!prepareSource()) return;
+
+    if (direction === "horizontal") {
+      flipX *= -1;
+    } else {
+      flipY *= -1;
+    }
+
+    applyComposition();
+  };
+
+  window.cropPhoto = function(format) {
+
+    if (!prepareSource()) return;
+
+    if (format === "original") {
+
+      ratio = null;
+
+    } else {
+
+      const parts = format.split(":").map(Number);
+
+      ratio = parts[0] / parts[1];
+    }
+
+    applyComposition();
+  };
+
+  window.toggleGrid = function() {
+
+    document.querySelector(".ocean-compare")
+      ?.classList.toggle("show-grid");
+  };
+
+  window.resetComposition = function() {
+
+    if (!prepareSource()) return;
+
+    resetState();
+
+    applyComposition();
+  };
+
+  if (straighten) {
+
+    straighten.addEventListener("input", () => {
+
+      const value = Number(straighten.value);
+
+      if (!prepareSource()) return;
+
+      angle = value;
+
+      straighten.value = value;
+
+      applyComposition();
+    });
+  }
+
+  console.log("Composition 2.3 Ready");
+
+})();
