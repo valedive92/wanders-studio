@@ -1244,11 +1244,6 @@ function resetState() {
 
     if (straighten) {
         straighten.value = "0";
-    }
-}
-
-    if (straighten) {
-        straighten.value = 0;
 
         const label = straighten.closest("label");
 
@@ -1257,7 +1252,9 @@ function resetState() {
                 "output, .range-value, .slider-value"
             );
 
-            if (output) output.textContent = "0";
+            if (output) {
+                output.textContent = "0";
+            }
         }
     }
 }
