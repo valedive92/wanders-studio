@@ -1,381 +1,38 @@
-// WANDERS STUDIO V1.1
-// Underwater Photo Engine + Google Drive
+// ==========================================
+// WANDERS STUDIO 3.0
+// GALERÍA + DRIVE + CROP + VIDEO
+// ==========================================
 
-let originalImage = null;
-let originalPixels = null;
-let showingOriginal = false;
-let originalName = "ocean";
-let renderFrame = null;
+function filterGallery() {
+  const q = document.getElementById("gallerySearch")
+    .value.toLowerCase();
 
-const canvas = document.getElementById("photoCanvas");
-const ctx = canvas.getContext("2d", {
-  willReadFrequently: true
-});
+  const type = document.getElementById("galleryType").value;
 
-const controls = [
-  "brightness",
-  "contrast",
-  "saturation",
-  "red",
-  "warmth"
-];
+  document.querySelectorAll("#mediaGallery > div")
+    .forEach(card => {
+      const name = card.querySelector("p")?.textContent || "";
+      const video = name.startsWith("🎬");
 
-// NAVEGACIÓN
-
-function openSection(section) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active");
-  });
-
-  const target = document.getElementById(section);
-
-  if (target) {
-    target.classList.add("active");
-    window.scrollTo(0, 0);
-  }
+      card.hidden =
+        !name.toLowerCase().includes(q) ||
+        (type === "image" && video) ||
+        (type === "video" && !video);
+    });
 }
 
-// IMPORTAR FOTOGRAFÍA
+document.getElementById("gallerySearch")
+  .addEventListener("input", filterGallery);
 
-document.getElementById("photoInput")
-.addEventListener("change", async function(event) {
+document.getElementById("galleryType")
+  .addEventListener("change", filterGallery);
 
-  const file = event.target.files[0];
+// GOOGLE DRIVE 3.0
 
-  if (!file) return;
-
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-
-  img.onload = function() {
-    try {
-      loadImageEditor(img, file.name);
-    } finally {
-      URL.revokeObjectURL(url);
-      event.target.value = "";
-    }
-  };
-
-  img.onerror = function() {
-    URL.revokeObjectURL(url);
-    event.target.value = "";
-    alert("Formato no compatible. Prueba con JPG o PNG.");
-  };
-
-  img.src = url;
-});
-
-function loadImageEditor(img, filename) {
-
-  originalImage = img;
-  originalName = filename.replace(/\.[^.]+$/, "");
-
-  const maxSize = 4000;
-
-  const scale = Math.min(
-    1,
-    maxSize / Math.max(img.width, img.height)
-  );
-
-  canvas.width = Math.max(
-    1, Math.round(img.width * scale)
-  );
-
-  canvas.height = Math.max(
-    1, Math.round(img.height * scale)
-  );
-
-  ctx.drawImage(
-    img,
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
-
-  originalPixels = ctx.getImageData(
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
-
-  document.getElementById(
-    "editorWorkspace"
-  ).hidden = false;
-
-  resetEditor();
-  openSection("editor");
-}
-
-// AJUSTES
-
-function getValue(id) {
-  return Number(document.getElementById(id).value);
-}
-
-function setAdjustments(values) {
-
-  controls.forEach((id, index) => {
-    document.getElementById(id).value = values[index];
-  });
-
-  showingOriginal = false;
-  scheduleRender();
-}
-
-function clamp(value) {
-  return Math.max(0, Math.min(255, value));
-}
-
-function scheduleRender() {
-
-  if (renderFrame !== null) {
-    cancelAnimationFrame(renderFrame);
-  }
-
-  renderFrame = requestAnimationFrame(() => {
-    renderFrame = null;
-    renderPhoto();
-  });
-}
-
-// MOTOR DE EDICIÓN
-
-function renderPhoto() {
-
-  if (!originalPixels) return;
-
-  if (showingOriginal) {
-    ctx.putImageData(originalPixels, 0, 0);
-    return;
-  }
-
-  const brightness = getValue("brightness") * 1.8;
-  const contrast = getValue("contrast");
-  const saturation = 1 + getValue("saturation") / 100;
-  const redRecovery = getValue("red") / 100;
-  const warmth = getValue("warmth") * 0.7;
-
-  const factor =
-    (259 * (contrast + 255)) /
-    (255 * (259 - contrast));
-
-  const edited = new ImageData(
-    new Uint8ClampedArray(originalPixels.data),
-    originalPixels.width,
-    originalPixels.height
-  );
-
-  const data = edited.data;
-
-  for (let i = 0; i < data.length; i += 4) {
-
-    let r = data[i];
-    let g = data[i + 1];
-    let b = data[i + 2];
-
-    const missingRed = Math.max(
-      0,
-      (g + b) / 2 - r
-    );
-
-    r += missingRed * redRecovery * 1.15;
-
-    r += warmth;
-    b -= warmth * 0.7;
-
-    r = factor * (r - 128) + 128;
-    g = factor * (g - 128) + 128;
-    b = factor * (b - 128) + 128;
-
-    r += brightness;
-    g += brightness;
-    b += brightness;
-
-    const gray =
-      r * 0.299 +
-      g * 0.587 +
-      b * 0.114;
-
-    r = gray + (r - gray) * saturation;
-    g = gray + (g - gray) * saturation;
-    b = gray + (b - gray) * saturation;
-
-    data[i] = clamp(r);
-    data[i + 1] = clamp(g);
-    data[i + 2] = clamp(b);
-  }
-
-  ctx.putImageData(edited, 0, 0);
-}
-
-// OCEAN PRESETS
-
-const presets = {
-
-  natural: [5, 10, 12, 55, 8],
-
-  shark: [-5, 28, -18, 30, -5],
-
-  deep: [-8, 30, 18, 15, -12],
-
-  macro: [8, 24, 28, 45, 10],
-
-  tropical: [10, 15, 35, 65, 12],
-
-  vale: [4, 25, 20, 60, 5]
-
-};
-
-function applyPreset(name) {
-
-  if (!originalPixels) return;
-
-  if (presets[name]) {
-    setAdjustments(presets[name]);
-  }
-}
-
-// MAGIC AUTO EDIT
-
-function autoEdit() {
-
-  if (!originalPixels) return;
-
-  const data = originalPixels.data;
-
-  let red = 0;
-  let green = 0;
-  let blue = 0;
-  let count = 0;
-
-  for (let i = 0; i < data.length; i += 64) {
-
-    if (data[i + 3] < 128) continue;
-
-    red += data[i];
-    green += data[i + 1];
-    blue += data[i + 2];
-
-    count++;
-  }
-
-  if (!count) return;
-
-  red /= count;
-  green /= count;
-  blue /= count;
-
-  const average =
-    (red + green + blue) / 3;
-
-  const missingRed = Math.max(
-    0,
-    (green + blue) / 2 - red
-  );
-
-  const recovery = Math.min(
-    90,
-    missingRed * 1.3
-  );
-
-  const brightness = Math.max(
-    -15,
-    Math.min(25, (115 - average) / 3)
-  );
-
-  const warmth = Math.max(
-    -10,
-    Math.min(20, (blue - red) / 5)
-  );
-
-  setAdjustments([
-    brightness,
-    14,
-    15,
-    recovery,
-    warmth
-  ]);
-}
-
-// ANTES Y DESPUÉS
-
-function toggleOriginal() {
-
-  if (!originalPixels) return;
-
-  showingOriginal = !showingOriginal;
-  renderPhoto();
-}
-
-// RESTABLECER
-
-function resetEditor() {
-  setAdjustments([0, 0, 0, 0, 0]);
-}
-
-// EXPORTAR FOTOGRAFÍA
-
-function exportPhoto() {
-
-  if (!originalPixels) return;
-
-  showingOriginal = false;
-  renderPhoto();
-
-  canvas.toBlob(function(blob) {
-
-    if (!blob) {
-      alert("No se pudo exportar la imagen.");
-      return;
-    }
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = originalName + "-wanders.jpg";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 30000);
-
-  }, "image/jpeg", 0.96);
-}
-
-// ACTIVAR CONTROLES
-
-controls.forEach(id => {
-
-  document.getElementById(id)
-  .addEventListener("input", function() {
-
-    showingOriginal = false;
-    scheduleRender();
-
-  });
-
-});
-
-// GOOGLE DRIVE
-
-const DRIVE_CLIENT_ID =
-  "540745541619-lchsoip891k6mp8qs5pc1g8hua331quq.apps.googleusercontent.com";
-
-let driveToken = null;
-let driveClient = null;
-let drivePhotoBusy = false;
-let closeDrivePreview = null;
-
-function connectDrive() {
+connectDrive = function() {
 
   if (!window.google?.accounts?.oauth2) {
-    alert("Google todavía está cargando. Intenta nuevamente.");
+    alert("Google todavía está cargando.");
     return;
   }
 
@@ -383,9 +40,11 @@ function connectDrive() {
 
     client_id: DRIVE_CLIENT_ID,
 
-    scope: "https://www.googleapis.com/auth/drive.readonly",
+    scope:
+      "https://www.googleapis.com/auth/drive.readonly " +
+      "https://www.googleapis.com/auth/drive.file",
 
-    callback: async (response) => {
+    callback: async response => {
 
       if (response.error) {
         alert("No se pudo conectar Google Drive.");
@@ -394,8 +53,8 @@ function connectDrive() {
 
       driveToken = response.access_token;
 
-      document.getElementById("driveStatus").textContent =
-        "Google Drive conectado";
+      document.getElementById("driveStatus")
+        .textContent = "Google Drive conectado ✓";
 
       await loadDriveGallery();
     }
@@ -404,941 +63,305 @@ function connectDrive() {
   driveClient.requestAccessToken({
     prompt: "consent"
   });
-}
+};
 
-// BIBLIOTECA
+// GUARDAR FOTOGRAFÍAS EN DRIVE
 
-async function loadDriveGallery() {
+async function savePhotoDrive() {
 
-  if (!driveToken) return;
-
-  const gallery = document.getElementById("mediaGallery");
-
-  gallery.textContent = "Cargando biblioteca...";
-
-  try {
-
-    let files = [];
-    let pageToken = "";
-    const token = driveToken;
-
-    do {
-
-      const params = new URLSearchParams({
-
-        q: "trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
-
-        fields: "nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
-
-        pageSize: "100",
-
-        orderBy: "createdTime desc"
-
-      });
-
-      if (pageToken) {
-        params.set("pageToken", pageToken);
-      }
-
-      const response = await fetch(
-
-        "https://www.googleapis.com/drive/v3/files?" + params,
-
-        {
-          headers: {
-            Authorization: "Bearer " + token
-          }
-        }
-
-      );
-
-      if (!response.ok) {
-        throw new Error("Error " + response.status);
-      }
-
-      const data = await response.json();
-
-      files.push(...(data.files || []));
-
-      pageToken = data.nextPageToken || "";
-
-    } while (pageToken);
-
-    if (driveToken !== token) return;
-
-    gallery.replaceChildren();
-
-    let photos = 0;
-    let videos = 0;
-
-    files.forEach(file => {
-
-      const isPhoto = file.mimeType.startsWith("image/");
-
-      if (isPhoto) photos++;
-      else videos++;
-
-      const card = document.createElement("div");
-
-      card.style.cssText =
-        "padding:12px;border-radius:16px;background:#102d3d;overflow:hidden;";
-
-      if (file.thumbnailLink) {
-
-        const img = document.createElement("img");
-
-        img.src = file.thumbnailLink;
-        img.loading = "lazy";
-        img.alt = file.name;
-
-        img.style.cssText =
-          "width:100%;height:180px;object-fit:cover;border-radius:12px;";
-
-        if (isPhoto) {
-          img.style.cursor = "pointer";
-          img.onclick = () => openDrivePhoto(file, false);
-        }
-
-        card.appendChild(img);
-      }
-
-      const name = document.createElement("p");
-
-      name.textContent =
-        (isPhoto ? "📷 " : "🎬 ") + file.name;
-
-      name.style.overflowWrap = "anywhere";
-
-      card.appendChild(name);
-
-      const actions = document.createElement("div");
-
-      actions.style.cssText =
-        "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
-
-      if (isPhoto) {
-
-        const viewButton = document.createElement("button");
-
-        viewButton.textContent = "Ver foto";
-
-        viewButton.onclick = () =>
-          openDrivePhoto(file, false);
-
-        const editButton = document.createElement("button");
-
-        editButton.textContent = "✦ Editar foto";
-        editButton.className = "primary";
-
-        editButton.onclick = () =>
-          openDrivePhoto(file, true);
-
-        actions.appendChild(viewButton);
-        actions.appendChild(editButton);
-
-      } else {
-
-        const videoButton = document.createElement("button");
-
-        videoButton.textContent = "Ver video";
-
-        videoButton.onclick = () => {
-
-          window.open(
-            "https://drive.google.com/open?id=" +
-            encodeURIComponent(file.id),
-            "_blank",
-            "noopener"
-          );
-
-        };
-
-        actions.appendChild(videoButton);
-      }
-
-      card.appendChild(actions);
-      gallery.appendChild(card);
-
-    });
-
-    document.getElementById("photoCount").textContent = photos;
-
-    document.getElementById("videoCount").textContent = videos;
-
-    if (!files.length) {
-
-      gallery.textContent =
-        "Todavía no hay fotos o videos en Drive.";
-
-    }
-
-    openSection("library");
-
-  } catch (error) {
-
-    gallery.textContent =
-      "No se pudo cargar la biblioteca. Intenta reconectar Google Drive.";
-
-  }
-}
-
-// ABRIR FOTOGRAFÍAS DESDE DRIVE
-
-async function openDrivePhoto(file, edit) {
-
-  if (drivePhotoBusy) return;
+  if (!originalPixels) return;
 
   if (!driveToken) {
-
-    alert("Conecta Google Drive primero.");
-
+    alert("Conecta Google Drive desde Galería.");
     return;
   }
 
-  drivePhotoBusy = true;
-
-  const token = driveToken;
-
-  let url = null;
-
   try {
 
+    showingOriginal = false;
+    renderPhoto();
+
+    const blob = await new Promise(resolve => {
+      canvas.toBlob(resolve, "image/jpeg", 0.96);
+    });
+
+    if (!blob) {
+      throw new Error("No se pudo generar la fotografía.");
+    }
+
+    const metadata = {
+      name: originalName + "-wanders.jpg",
+      mimeType: "image/jpeg"
+    };
+
+    const boundary = "wanders_" + Date.now();
+
+    const body = new Blob([
+      "--" + boundary + "\r\n",
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+      JSON.stringify(metadata),
+      "\r\n--" + boundary + "\r\n",
+      "Content-Type: image/jpeg\r\n\r\n",
+      blob,
+      "\r\n--" + boundary + "--"
+    ]);
+
     const response = await fetch(
-
-      "https://www.googleapis.com/drive/v3/files/" +
-      encodeURIComponent(file.id) +
-      "?alt=media",
-
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
       {
+        method: "POST",
         headers: {
-          Authorization: "Bearer " + token
-        }
+          Authorization: "Bearer " + driveToken,
+          "Content-Type":
+            "multipart/related; boundary=" + boundary
+        },
+        body
       }
-
     );
 
     if (!response.ok) {
-
       throw new Error("HTTP " + response.status);
-
     }
 
-    const blob = await response.blob();
-
-    if (driveToken !== token) return;
-
-    url = URL.createObjectURL(blob);
-
-    const img = new Image();
-
-    await new Promise((resolve, reject) => {
-
-      img.onload = resolve;
-
-      img.onerror = () =>
-        reject(new Error("Formato no compatible"));
-
-      img.src = url;
-
-    });
-
-    if (driveToken !== token) return;
-
-    if (edit) {
-
-      loadImageEditor(img, file.name);
-
-    } else {
-
-      if (closeDrivePreview) {
-        closeDrivePreview();
-      }
-
-      const dialog = document.createElement("dialog");
-
-      dialog.style.cssText =
-        "width:min(92vw,900px);max-height:90vh;background:#102d3d;color:white;border:1px solid #427386;border-radius:20px;padding:20px;overflow:auto;";
-
-      const title = document.createElement("h3");
-
-      title.textContent = file.name;
-
-      img.style.cssText =
-        "display:block;width:100%;max-height:65vh;object-fit:contain;margin-bottom:16px;border-radius:12px;";
-
-      const buttons = document.createElement("div");
-
-      buttons.style.cssText =
-        "display:flex;gap:12px;justify-content:center;flex-wrap:wrap;";
-
-      const editButton = document.createElement("button");
-
-      editButton.textContent = "✦ Editar en Magic Edit";
-
-      editButton.className = "primary";
-
-      const closeButton = document.createElement("button");
-
-      closeButton.textContent = "Cerrar";
-
-      const previewUrl = url;
-
-      const closePreview = () => dialog.close();
-
-      closeButton.onclick = closePreview;
-
-      editButton.onclick = () => {
-
-        try {
-
-          loadImageEditor(img, file.name);
-
-          dialog.close();
-
-        } catch (error) {
-
-          alert("No se pudo abrir la fotografía en el editor.");
-
-        }
-
-      };
-
-      dialog.addEventListener("close", () => {
-
-        URL.revokeObjectURL(previewUrl);
-
-        dialog.remove();
-
-        if (closeDrivePreview === closePreview) {
-
-          closeDrivePreview = null;
-
-        }
-
-      }, {once: true});
-
-      buttons.appendChild(editButton);
-      buttons.appendChild(closeButton);
-
-      dialog.appendChild(title);
-      dialog.appendChild(img);
-      dialog.appendChild(buttons);
-
-      document.body.appendChild(dialog);
-
-      dialog.showModal();
-
-      closeDrivePreview = closePreview;
-
-      url = null;
-    }
+    alert("✓ Fotografía guardada en Google Drive.");
 
   } catch (error) {
 
-    alert(
-      "No se pudo abrir la fotografía. Intenta reconectar Google Drive. " +
-      error.message
-    );
-
-  } finally {
-
-    if (url) {
-      URL.revokeObjectURL(url);
-    }
-
-    drivePhotoBusy = false;
+    alert("No se pudo guardar: " + error.message);
   }
 }
 
-// DESCONECTAR GOOGLE DRIVE
+// RECORTE MANUAL
 
-function disconnectDrive() {
+let manualCropBackup = null;
 
-  if (closeDrivePreview) {
-    closeDrivePreview();
-  }
+const previousLoadImage = loadImageEditor;
 
-  if (driveToken) {
-
-    google.accounts.oauth2.revoke(
-      driveToken,
-      () => {}
-    );
-
-  }
-
-  driveToken = null;
-
-  document.getElementById("driveStatus").textContent =
-    "Google Drive desconectado";
-
-  document.getElementById("mediaGallery").replaceChildren();
-
-  document.getElementById("photoCount").textContent = "0";
-
-  document.getElementById("videoCount").textContent = "0";
-}
-
-// PANEL CLOUD STORAGE
-
-const cloudPanel =
-  document.querySelector("#cloud .empty-state");
-
-cloudPanel.innerHTML = `
-
-  <p id="driveStatus">
-    Google Drive no conectado
-  </p>
-
-  <button class="primary" onclick="connectDrive()">
-    Conectar Google Drive
-  </button>
-
-  <button onclick="loadDriveGallery()">
-    Actualizar biblioteca
-  </button>
-
-  <button onclick="disconnectDrive()">
-    Desconectar
-  </button>
-
-`;
-
-document.querySelector("#library .empty-state")?.remove();
-
-console.log("Wanders Studio V1.1 — Ready 🌊");
-
-
-
-// ==========================================
-// WANDERS STUDIO - MAGIC EDIT 2.0
-// Primera actualización de color natural
-// ==========================================
-
-function autoEdit() {
-    if (!originalPixels) return;
-
-    const pixels = originalPixels.data;
-
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let count = 0;
-
-    for (let i = 0; i < pixels.length; i += 64) {
-        r += pixels[i];
-        g += pixels[i + 1];
-        b += pixels[i + 2];
-        count++;
-    }
-
-    if (!count) return;
-
-    r /= count;
-    g /= count;
-    b /= count;
-
-    const missingRed = Math.max(
-        0, (g + b) / 2 - r
-    );
-
-    const intensity = 0.35;
-
-    const recovery = Math.min(
-        24, missingRed * 0.65
-    );
-
-    const warmth = Math.max(
-        -4, Math.min(6, (b - g) * 0.12)
-    );
-
-    setAdjustments([
-        3 * intensity,
-        12 * intensity,
-        6 * intensity,
-        recovery * intensity,
-        warmth * intensity
-    ]);
-}
-
-function applyPreset(name) {
-
-    const presets = {
-        natural: [2, 6, 3, 8, 1],
-        shark: [-2, 12, -5, 5, 0],
-        deep: [-3, 12, 5, 4, -2],
-        macro: [3, 12, 8, 10, 2],
-        tropical: [4, 8, 12, 12, 2],
-        vale: [2, 14, 6, 10, 1]
-    };
-
-    if (presets[name]) {
-        setAdjustments(presets[name]);
-    }
-}
-
-console.log("Magic Edit 2.0 - Natural Color Ready");
-
-
-
-// ==========================================
-// WANDERS STUDIO - MAGIC EDIT PRO 2.1
-// ==========================================
-
-const proControls = [
-    "tint", "ambiance", "shadows",
-    "highlights", "structure",
-    "sharpness", "dehaze"
-];
-
-const baseRenderPhoto = renderPhoto;
-const baseResetEditor = resetEditor;
-const baseApplyPreset = applyPreset;
-
-renderPhoto = function () {
-
-    baseRenderPhoto();
-
-    if (!originalPixels || showingOriginal) return;
-
-    const tint = getValue("tint") * 0.45;
-    const ambiance = getValue("ambiance") / 100;
-    const shadows = getValue("shadows") / 100;
-    const highlights = getValue("highlights") / 100;
-    const structure = getValue("structure") / 100;
-    const sharpness = getValue("sharpness") / 100;
-    const dehaze = getValue("dehaze") / 100;
-
-    if (!tint && !ambiance && !shadows &&
-        !highlights && !structure &&
-        !sharpness && !dehaze) return;
-
-    const w = canvas.width;
-    const h = canvas.height;
-
-    const image = ctx.getImageData(0, 0, w, h);
-    const d = image.data;
-
-    const limit = v => Math.max(0, Math.min(255, v));
-
-    for (let i = 0; i < d.length; i += 4) {
-
-        let r = d[i];
-        let g = d[i + 1];
-        let b = d[i + 2];
-
-        // Matiz verde / magenta
-        r += tint * 0.5;
-        g -= tint;
-        b += tint * 0.5;
-
-        const lum = (
-            r * 0.299 +
-            g * 0.587 +
-            b * 0.114
-        );
-
-        const l = limit(lum) / 255;
-
-        // Sombras y altas luces
-        const shadowBoost =
-            shadows * 65 * Math.pow(1 - l, 2);
-
-        const highlightBoost =
-            highlights * 65 * Math.pow(l, 2);
-
-        // Ambiente
-        const ambientBoost =
-            ambiance * 45 * Math.sin(Math.PI * l);
-
-        const adjustment =
-            shadowBoost + highlightBoost + ambientBoost;
-
-        r += adjustment;
-        g += adjustment;
-        b += adjustment;
-
-        // Reduccion aproximada de neblina
-        const hazeFactor = 1 + dehaze * 0.25;
-
-        r = (r - 128) * hazeFactor + 128;
-        g = (g - 128) * hazeFactor + 128;
-        b = (b - 128) * hazeFactor + 128;
-
-        d[i] = limit(r);
-        d[i + 1] = limit(g);
-        d[i + 2] = limit(b);
-    }
-
-    // Estructura y nitidez local
-    if (structure > 0 || sharpness > 0) {
-
-        const source = new Uint8ClampedArray(d);
-        const stride = w * 4;
-        const radius = Math.max(
-            1, Math.round(Math.min(w, h) / 300)
-        );
-
-        const step = radius * 4;
-        const vertical = radius * stride;
-
-        for (let y = radius; y < h - radius; y++) {
-
-            for (let x = radius; x < w - radius; x++) {
-
-                const i = (y * w + x) * 4;
-
-                let detail = 0;
-
-                for (let c = 0; c < 3; c++) {
-
-                    const p = i + c;
-
-                    const near = (
-                        source[p - 4] +
-                        source[p + 4] +
-                        source[p - stride] +
-                        source[p + stride]
-                    ) / 4;
-
-                    const far = (
-                        source[p - step] +
-                        source[p + step] +
-                        source[p - vertical] +
-                        source[p + vertical]
-                    ) / 4;
-
-                    const weight = [0.299, 0.587, 0.114][c];
-
-                    detail += weight * (
-                        (source[p] - near) * sharpness * 0.8 +
-                        (source[p] - far) * structure * 0.65
-                    );
-                }
-
-                detail = Math.max(-35, Math.min(35, detail));
-
-                for (let c = 0; c < 3; c++) {
-                    d[i + c] = limit(source[i + c] + detail);
-                }
-            }
-        }
-    }
-
-    ctx.putImageData(image, 0, 0);
+loadImageEditor = function(img, filename) {
+  manualCropBackup = null;
+  previousLoadImage(img, filename);
 };
 
-// Restablecer herramientas profesionales
+const previousResetComposition = window.resetComposition;
 
-function clearProAdjustments() {
-    proControls.forEach(id => {
-        document.getElementById(id).value = 0;
-    });
-}
+window.resetComposition = function() {
 
-resetEditor = function () {
-    clearProAdjustments();
-    document.getElementById("autoIntensity").value = 35;
-    baseResetEditor();
-    updateProValues();
-};
+  if (manualCropBackup) {
 
-applyPreset = function (name) {
-    clearProAdjustments();
-    baseApplyPreset(name);
-    updateProValues();
-};
+    originalPixels = manualCropBackup;
 
-// Auto Edit adaptativo
+    canvas.width = originalPixels.width;
+    canvas.height = originalPixels.height;
 
-autoEdit = function () {
-
-    if (!originalPixels) return;
-
-    const d = originalPixels.data;
-
-    let r = 0, g = 0, b = 0, n = 0;
-
-    for (let i = 0; i < d.length; i += 64) {
-        r += d[i];
-        g += d[i + 1];
-        b += d[i + 2];
-        n++;
-    }
-
-    if (!n) return;
-
-    r /= n;
-    g /= n;
-    b /= n;
-
-    const s = getValue("autoIntensity") / 100;
-
-    const missingRed = Math.max(0, (g + b) / 2 - r);
-
-    clearProAdjustments();
-
-    setAdjustments([
-        Math.round(3 * s),
-        Math.round(12 * s),
-        Math.round(6 * s),
-        Math.round(Math.min(24, missingRed * 0.65) * s),
-        Math.round(Math.max(-4, Math.min(6, (b - g) * 0.12)) * s)
-    ]);
-
-    const automatic = {
-        tint: Math.max(0, Math.min(10, (g - b) * 0.15)),
-        ambiance: 8,
-        shadows: 10,
-        highlights: -8,
-        structure: 8,
-        sharpness: 6,
-        dehaze: 8
-    };
-
-    Object.keys(automatic).forEach(id => {
-        document.getElementById(id).value =
-            Math.round(automatic[id] * s);
-    });
-
-    showingOriginal = false;
-    scheduleRender();
-    updateProValues();
-};
-
-// Valores numericos de los controles
-
-const allProSliders = document.querySelectorAll(
-    "#editorWorkspace input[type='range']"
-);
-
-allProSliders.forEach(input => {
-
-    const value = document.createElement("span");
-
-    value.id = input.id + "Value";
-    value.style.cssText =
-        "float:right;color:#46d9cc;font-weight:600;";
-
-    input.parentElement.insertBefore(value, input);
-
-    input.addEventListener("input", () => {
-
-        if (input.id === "autoIntensity") {
-            autoEdit();
-        } else if (proControls.includes(input.id)) {
-            showingOriginal = false;
-            scheduleRender();
-        }
-
-        updateProValues();
-    });
-});
-
-function updateProValues() {
-
-    allProSliders.forEach(input => {
-
-        const value = document.getElementById(
-            input.id + "Value"
-        );
-
-        if (value) {
-            value.textContent = input.value +
-                (input.id === "autoIntensity" ? "%" : "");
-        }
-    });
-}
-
-updateProValues();
-
-console.log("Wanders Studio - Magic Edit Pro 2.1 Ready");
-// OCEAN COMPARE 2.2
-
-(() => {
-
-  const originalCanvas =
-    document.getElementById("originalCanvas");
-
-  const slider =
-    document.getElementById("compareSlider");
-
-  const divider =
-    document.getElementById("compareDivider");
-
-  if (!originalCanvas || !slider || !divider) return;
-
-  const originalCtx = originalCanvas.getContext("2d");
-
-  let lastOriginal = null;
-
-  function updateCompare() {
-
-    const value = Number(slider.value);
-
-    originalCanvas.style.clipPath =
-      `inset(0 ${100 - value}% 0 0)`;
-
-    divider.style.left = `${value}%`;
-
+    manualCropBackup = null;
   }
 
-  function syncOriginal() {
+  previousResetComposition();
+};
 
-    if (!originalPixels) return;
+function openManualCrop() {
 
-    if (lastOriginal !== originalPixels) {
+  if (!originalPixels) return;
 
-      originalCanvas.width = originalPixels.width;
-      originalCanvas.height = originalPixels.height;
+  showingOriginal = false;
+  renderPhoto();
 
-      originalCtx.putImageData(originalPixels, 0, 0);
+  const dialog = document.createElement("dialog");
 
-      lastOriginal = originalPixels;
+  dialog.style.cssText = `
+    width:min(94vw,950px);
+    max-height:95vh;
+    overflow:auto;
+    background:#102d3d;
+    color:white;
+    border:1px solid #62dad5;
+    border-radius:20px;
+    padding:20px;
+  `;
 
-      slider.value = 50;
+  const title = document.createElement("h3");
+  title.textContent = "Recorte manual";
 
-      updateCompare();
+  const wrap = document.createElement("div");
 
-    }
+  wrap.style.cssText = `
+    position:relative;
+    width:fit-content;
+    max-width:100%;
+    margin:auto;
+    overflow:hidden;
+    touch-action:none;
+  `;
 
-  }
+  const preview = document.createElement("canvas");
 
-  slider.addEventListener("input", updateCompare);
+  preview.width = canvas.width;
+  preview.height = canvas.height;
 
-  const previousRender = renderPhoto;
+  preview.style.cssText = `
+    display:block;
+    max-width:100%;
+    max-height:60vh;
+    width:auto;
+    height:auto;
+  `;
 
-  renderPhoto = function (...args) {
+  preview.getContext("2d").drawImage(canvas, 0, 0);
 
-    previousRender.apply(this, args);
+  wrap.appendChild(preview);
 
-    syncOriginal();
+  const frame = document.createElement("div");
 
+  frame.style.cssText = `
+    position:absolute;
+    border:2px solid #62dad5;
+    box-shadow:0 0 0 2000px rgba(0,0,0,.55);
+    cursor:move;
+    touch-action:none;
+  `;
+
+  wrap.appendChild(frame);
+
+  let rect = {
+    x:0.1,
+    y:0.1,
+    w:0.8,
+    h:0.8
   };
 
-  updateCompare();
+  function paint() {
 
-  console.log("Ocean Compare 2.2 Ready");
-
-})();
-// WANDERS STUDIO 2.3 - COMPOSITION
-
-(() => {
-
-  let source = null;
-  let lastComposition = null;
-  let rotation = 0;
-  let flipX = 1;
-  let flipY = 1;
-  let angle = 0;
-  let ratio = null;
-
-  const straighten =
-    document.getElementById("straighten");
-function resetState() {
-    rotation = 0;
-    flipX = 1;
-    flipY = 1;
-    angle = 0;
-    ratio = null;
-
-    if (straighten) {
-        straighten.value = "0";
-
-        const label = straighten.closest("label");
-
-        if (label) {
-            const output = label.querySelector(
-                "output, .range-value, .slider-value"
-            );
-
-            if (output) {
-                output.textContent = "0";
-            }
-        }
-    }
-}
-
-  function prepareSource() {
-
-    if (!originalPixels) return false;
-
-    if (lastComposition !== originalPixels) {
-
-      source = document.createElement("canvas");
-
-      source.width = originalPixels.width;
-      source.height = originalPixels.height;
-
-      source.getContext("2d")
-        .putImageData(originalPixels, 0, 0);
-
-      lastComposition = originalPixels;
-
-      resetState();
-    }
-
-    return true;
+    frame.style.left = rect.x * 100 + "%";
+    frame.style.top = rect.y * 100 + "%";
+    frame.style.width = rect.w * 100 + "%";
+    frame.style.height = rect.h * 100 + "%";
   }
 
-  function applyComposition() {
+  ["nw","ne","sw","se"].forEach(corner => {
 
-    if (!source) return;
+    const handle = document.createElement("span");
 
-    const radians =
-      (rotation + angle) * Math.PI / 180;
+    handle.dataset.corner = corner;
 
-    const sideways =
-      Math.abs(rotation % 180) === 90;
+    handle.style.cssText = `
+      position:absolute;
+      width:22px;
+      height:22px;
+      border-radius:50%;
+      background:#62dad5;
+      touch-action:none;
+      cursor:crosshair;
+    `;
 
-    let w = sideways
-      ? source.height : source.width;
+    handle.style[corner.includes("n") ? "top" : "bottom"] = "-10px";
+    handle.style[corner.includes("w") ? "left" : "right"] = "-10px";
 
-    let h = sideways
-      ? source.width : source.height;
+    frame.appendChild(handle);
+  });
 
-    if (ratio) {
+  paint();
 
-      if (w / h > ratio) {
-        w = h * ratio;
+  let drag = null;
+
+  frame.onpointerdown = event => {
+
+    event.preventDefault();
+
+    frame.setPointerCapture(event.pointerId);
+
+    drag = {
+      x:event.clientX,
+      y:event.clientY,
+      rect:{...rect},
+      corner:event.target.dataset.corner || ""
+    };
+  };
+
+  frame.onpointermove = event => {
+
+    if (!drag) return;
+
+    const bounds = wrap.getBoundingClientRect();
+
+    const dx = (event.clientX - drag.x) / bounds.width;
+    const dy = (event.clientY - drag.y) / bounds.height;
+
+    const r = drag.rect;
+
+    const limit = (v,min,max) =>
+      Math.max(min,Math.min(max,v));
+
+    if (!drag.corner) {
+
+      rect.x = limit(r.x + dx,0,1-r.w);
+      rect.y = limit(r.y + dy,0,1-r.h);
+
+    } else {
+
+      let left = r.x;
+      let top = r.y;
+      let right = r.x + r.w;
+      let bottom = r.y + r.h;
+
+      if (drag.corner.includes("w")) {
+        left = limit(left+dx,0,right-.05);
       } else {
-        h = w / ratio;
+        right = limit(right+dx,left+.05,1);
       }
+
+      if (drag.corner.includes("n")) {
+        top = limit(top+dy,0,bottom-.05);
+      } else {
+        bottom = limit(bottom+dy,top+.05,1);
+      }
+
+      rect = {
+        x:left,
+        y:top,
+        w:right-left,
+        h:bottom-top
+      };
     }
 
-    w = Math.max(1, Math.round(w));
-    h = Math.max(1, Math.round(h));
+    paint();
+  };
 
-    const temp = document.createElement("canvas");
+  frame.onpointerup =
+  frame.onpointercancel = () => {
+    drag = null;
+  };
 
-    temp.width = w;
-    temp.height = h;
+  const actions = document.createElement("div");
 
-    const c = temp.getContext("2d");
+  actions.className = "actions";
 
-    const cos = Math.abs(Math.cos(radians));
-    const sin = Math.abs(Math.sin(radians));
+  const apply = document.createElement("button");
 
-    const zoom = Math.max(
-      (w * cos + h * sin) / source.width,
-      (w * sin + h * cos) / source.height,
-      1
-    );
+  apply.textContent = "Aplicar recorte";
+  apply.className = "primary";
 
-    c.translate(w / 2, h / 2);
-    c.scale(flipX, flipY);
-    c.rotate(radians);
-    c.scale(zoom, zoom);
+  apply.onclick = () => {
 
-    c.drawImage(
-      source,
-      -source.width / 2,
-      -source.height / 2
-    );
+    if (!manualCropBackup) {
+      manualCropBackup = originalPixels;
+    }
 
-    originalPixels = c.getImageData(0, 0, w, h);
+    const source = document.createElement("canvas");
 
-    lastComposition = originalPixels;
+    source.width = originalPixels.width;
+    source.height = originalPixels.height;
+
+    const sourceCtx = source.getContext("2d");
+
+    sourceCtx.putImageData(originalPixels,0,0);
+
+    const x = Math.floor(rect.x * source.width);
+    const y = Math.floor(rect.y * source.height);
+
+    const w = Math.max(1,Math.floor(rect.w * source.width));
+    const h = Math.max(1,Math.floor(rect.h * source.height));
+
+    originalPixels = sourceCtx.getImageData(x,y,w,h);
 
     canvas.width = w;
     canvas.height = h;
@@ -1346,85 +369,418 @@ function resetState() {
     showingOriginal = false;
 
     renderPhoto();
+
+    dialog.close();
+  };
+
+  const cancel = document.createElement("button");
+
+  cancel.textContent = "Cancelar";
+
+  cancel.onclick = () => dialog.close();
+
+  actions.append(apply,cancel);
+
+  dialog.append(title,wrap,actions);
+
+  dialog.onclose = () => dialog.remove();
+
+  document.body.appendChild(dialog);
+
+  dialog.showModal();
+}
+
+// ==========================================
+// VIDEO STUDIO 3.0
+// ==========================================
+
+const videoSource = document.getElementById("videoSource");
+
+const videoCanvas = document.getElementById("videoCanvas");
+
+const videoCtx = videoCanvas.getContext("2d",{
+  willReadFrequently:true
+});
+
+let videoURL = null;
+let videoRecording = false;
+let videoPreviewEnd = null;
+
+function loadVideo(blob) {
+
+  if (videoRecording) return;
+
+  videoSource.pause();
+
+  if (videoURL) {
+    URL.revokeObjectURL(videoURL);
   }
 
-  window.rotatePhoto = function(degrees) {
+  videoURL = URL.createObjectURL(blob);
 
-    if (!prepareSource()) return;
+  videoSource.src = videoURL;
 
-    rotation = (rotation + degrees) % 360;
+  document.getElementById("videoWorkspace").hidden = false;
 
-    applyComposition();
-  };
+  openSection("video");
+}
 
-  window.flipPhoto = function(direction) {
+document.getElementById("videoInput")
+  .addEventListener("change",event => {
 
-    if (!prepareSource()) return;
+    const file = event.target.files[0];
 
-    if (direction === "horizontal") {
-      flipX *= -1;
+    if (file) loadVideo(file);
+  });
+
+videoSource.addEventListener("loadedmetadata",() => {
+
+  document.getElementById("videoStart").value = 0;
+
+  document.getElementById("videoEnd").value =
+    videoSource.duration;
+});
+
+videoSource.addEventListener("loadeddata",drawVideo);
+
+function drawVideo() {
+
+  if (videoSource.readyState < 2) return;
+
+  let sw = videoSource.videoWidth;
+  let sh = videoSource.videoHeight;
+
+  const vertical =
+    document.getElementById("videoRatio").value === "vertical";
+
+  if (vertical) {
+
+    if (sw/sh > 9/16) {
+      sw = sh * 9/16;
     } else {
-      flipY *= -1;
+      sh = sw * 16/9;
+    }
+  }
+
+  const scale = Math.min(1,720/Math.max(sw,sh));
+
+  const width = Math.max(2,Math.floor(sw*scale/2)*2);
+
+  const height = Math.max(2,Math.floor(sh*scale/2)*2);
+
+  if (!videoRecording) {
+
+    if (videoCanvas.width !== width) {
+      videoCanvas.width = width;
     }
 
-    applyComposition();
-  };
+    if (videoCanvas.height !== height) {
+      videoCanvas.height = height;
+    }
+  }
 
-  window.cropPhoto = function(format) {
+  videoCtx.drawImage(
+    videoSource,
+    (videoSource.videoWidth-sw)/2,
+    (videoSource.videoHeight-sh)/2,
+    sw,
+    sh,
+    0,
+    0,
+    videoCanvas.width,
+    videoCanvas.height
+  );
 
-    if (!prepareSource()) return;
+  const red = getValue("videoRed")/100;
 
-    if (format === "original") {
+  const sat = 1+getValue("videoSat")/100;
 
-      ratio = null;
+  if (!red && sat === 1) return;
 
-    } else {
+  const image = videoCtx.getImageData(
+    0,0,videoCanvas.width,videoCanvas.height
+  );
 
-      const parts = format.split(":").map(Number);
+  const data = image.data;
 
-      ratio = parts[0] / parts[1];
+  for (let i=0;i<data.length;i+=4) {
+
+    let r = data[i];
+    let g = data[i+1];
+    let b = data[i+2];
+
+    r += Math.max(0,(g+b)/2-r)*red;
+
+    const gray = .299*r+.587*g+.114*b;
+
+    data[i] = gray+(r-gray)*sat;
+    data[i+1] = gray+(g-gray)*sat;
+    data[i+2] = gray+(b-gray)*sat;
+  }
+
+  videoCtx.putImageData(image,0,0);
+}
+
+function videoLoop() {
+
+  if (!videoSource.paused) {
+
+    drawVideo();
+
+    if (
+      videoPreviewEnd !== null &&
+      videoSource.currentTime >= videoPreviewEnd
+    ) {
+
+      videoSource.pause();
+
+      videoPreviewEnd = null;
+    }
+  }
+
+  requestAnimationFrame(videoLoop);
+}
+
+videoLoop();
+
+videoSource.addEventListener("seeked",drawVideo);
+
+["videoRed","videoSat","videoRatio"].forEach(id => {
+
+  document.getElementById(id)
+    .addEventListener("input",drawVideo);
+});
+
+function getClipBounds() {
+
+  const start = getValue("videoStart");
+  const end = getValue("videoEnd");
+
+  if (
+    !Number.isFinite(videoSource.duration) ||
+    start < 0 ||
+    end <= start ||
+    end > videoSource.duration + .01
+  ) {
+
+    throw new Error("Revisa los tiempos de inicio y fin.");
+  }
+
+  return [start,Math.min(end,videoSource.duration)];
+}
+
+async function previewClip() {
+
+  if (videoRecording) return;
+
+  try {
+
+    const [start,end] = getClipBounds();
+
+    videoSource.currentTime = start;
+
+    videoPreviewEnd = end;
+
+    await videoSource.play();
+
+  } catch(error) {
+
+    alert(error.message);
+  }
+}
+
+// EXPORTAR VIDEO
+
+async function exportClip() {
+
+  if (videoRecording) return;
+
+  const status = document.getElementById("videoStatus");
+
+  let stream;
+  let recorder;
+
+  try {
+
+    const [start,end] = getClipBounds();
+
+    if (
+      !videoCanvas.captureStream ||
+      !window.MediaRecorder
+    ) {
+
+      throw new Error("Este navegador no admite exportación.");
     }
 
-    applyComposition();
-  };
+    videoSource.pause();
 
-  window.toggleGrid = function() {
+    videoPreviewEnd = null;
 
-    document.querySelector(".ocean-compare")
-      ?.classList.toggle("show-grid");
-  };
+    if (Math.abs(videoSource.currentTime-start)>.01) {
 
-window.resetComposition = function() {
+      await new Promise((resolve,reject) => {
 
-    if (!prepareSource()) return;
+        const timer = setTimeout(() => {
+          reject(new Error("No se pudo posicionar el video."));
+        },5000);
 
-    resetState();
+        videoSource.addEventListener("seeked",() => {
 
-    if (straighten) {
-        straighten.dispatchEvent(
-            new Event("input", { bubbles: true })
-        );
+          clearTimeout(timer);
+          resolve();
+
+        },{once:true});
+
+        videoSource.currentTime = start;
+      });
     }
 
-    applyComposition();
+    drawVideo();
+
+    stream = videoCanvas.captureStream(30);
+
+    recorder = new MediaRecorder(stream);
+
+    const chunks = [];
+
+    recorder.ondataavailable = event => {
+
+      if (event.data.size) {
+        chunks.push(event.data);
+      }
+    };
+
+    videoRecording = true;
+
+    status.textContent = "Exportando video…";
+
+    recorder.start();
+
+    await videoSource.play();
+
+    await new Promise(resolve => {
+
+      const timer = setInterval(() => {
+
+        if (
+          videoSource.currentTime >= end ||
+          videoSource.ended ||
+          videoSource.paused
+        ) {
+
+          clearInterval(timer);
+
+          resolve();
+        }
+
+      },50);
+    });
+
+    videoSource.pause();
+
+    await new Promise(resolve => {
+
+      recorder.onstop = resolve;
+
+      recorder.stop();
+    });
+
+    const blob = new Blob(chunks,{
+      type:recorder.mimeType
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download = "wanders-clip." +
+      (recorder.mimeType.includes("mp4") ? "mp4" : "webm");
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    },30000);
+
+    status.textContent = "✓ Video exportado sin audio.";
+
+  } catch(error) {
+
+    status.textContent = error.message;
+
+  } finally {
+
+    videoSource.pause();
+
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
+
+    stream?.getTracks().forEach(track => track.stop());
+
+    videoRecording = false;
+  }
+}
+
+// ABRIR VIDEOS DESDE GOOGLE DRIVE
+
+async function openDriveVideo(fileId) {
+
+  if (!driveToken) {
+    alert("Conecta Google Drive primero.");
+    return;
+  }
+
+  try {
+
+    const response = await fetch(
+      "https://www.googleapis.com/drive/v3/files/" +
+      encodeURIComponent(fileId) +
+      "?alt=media",
+      {
+        headers:{
+          Authorization:"Bearer "+driveToken
+        }
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("HTTP "+response.status);
+    }
+
+    loadVideo(await response.blob());
+
+  } catch(error) {
+
+    alert("No se pudo abrir el video: "+error.message);
+  }
+}
+
+const previousLoadGallery = loadDriveGallery;
+
+loadDriveGallery = async function() {
+
+  await previousLoadGallery();
+
+  document.querySelectorAll("#mediaGallery button")
+    .forEach(button => {
+
+      if (button.textContent !== "Ver video") return;
+
+      const originalAction = button.onclick;
+
+      const match = originalAction?.toString();
+
+      // Se conserva el botón original de Drive.
+    });
+
+  filterGallery();
 };
 
-  if (straighten) {
-
-    straighten.addEventListener("input", () => {
-
-      const value = Number(straighten.value);
-
-      if (!prepareSource()) return;
-
-      angle = value;
-
-      straighten.value = value;
-
-      applyComposition();
-    });
-  }
-
-  console.log("Composition 2.3 Ready");
-
-})();
+console.log("Wanders Studio 3.0 Ready 🌊");
