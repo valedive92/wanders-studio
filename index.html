@@ -119,7 +119,34 @@
 
     
 <div class="editor-preview">
-    <canvas id="photoCanvas"></canvas>
+    <div class="ocean-compare" id="oceanCompare">
+
+  <canvas id="photoCanvas"></canvas>
+
+  <canvas id="originalCanvas"></canvas>
+
+  <div class="compare-label compare-before">
+    ORIGINAL
+  </div>
+
+  <div class="compare-label compare-after">
+    EDITADA
+  </div>
+
+  <div class="compare-divider" id="compareDivider">
+    <span>↔</span>
+  </div>
+
+  <input
+    type="range"
+    id="compareSlider"
+    min="0"
+    max="100"
+    value="50"
+    aria-label="Comparar original y editada"
+  >
+
+</div>
 </div>
 
 <div class="editor-sidebar">
