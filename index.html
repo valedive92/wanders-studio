@@ -150,7 +150,39 @@
 </div>
 
 <div class="editor-sidebar">
+<h3>Composición</h3>
 
+<div class="composition-tools">
+
+  <div class="presets">
+    <button onclick="rotatePhoto(-90)">↶ Rotar</button>
+    <button onclick="rotatePhoto(90)">↷ Rotar</button>
+    <button onclick="flipPhoto('horizontal')">↔ Voltear H</button>
+    <button onclick="flipPhoto('vertical')">↕ Voltear V</button>
+  </div>
+
+  <h4>Formato de fotografía</h4>
+
+  <div class="presets">
+    <button onclick="cropPhoto('original')">Original</button>
+    <button onclick="cropPhoto('1:1')">1:1</button>
+    <button onclick="cropPhoto('4:5')">4:5</button>
+    <button onclick="cropPhoto('9:16')">9:16</button>
+    <button onclick="cropPhoto('16:9')">16:9</button>
+    <button onclick="cropPhoto('3:2')">3:2</button>
+  </div>
+
+  <label>Enderezar
+    <input type="range" id="straighten"
+      min="-45" max="45" step="0.5" value="0">
+  </label>
+
+  <div class="presets">
+    <button onclick="toggleGrid()">▦ Cuadrícula</button>
+    <button onclick="resetComposition()">Restablecer</button>
+  </div>
+
+</div>
 
     <h3>Ocean Presets</h3>
 
