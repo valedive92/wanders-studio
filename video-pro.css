@@ -1,0 +1,706 @@
+
+/* ==========================================
+   WANDERS STUDIO 3.1
+   OCEAN VIDEO LAB PRO
+========================================== */
+
+.ovl-studio {
+  --ovl-bg: #071c29;
+  --ovl-card: #102f40;
+  --ovl-accent: #62dad5;
+  --ovl-text: #f2f8fa;
+  --ovl-muted: #91b0bf;
+  --ovl-border: rgba(145,176,191,.18);
+
+  width: 100%;
+  min-width: 0;
+  color: var(--ovl-text);
+  font-family: "Outfit", sans-serif;
+}
+
+#videoWorkspace[data-pro-ready="true"] {
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.ovl-studio [hidden] {
+  display: none !important;
+}
+
+.ovl-studio * {
+  box-sizing: border-box;
+}
+
+/* ==========================================
+   ENCABEZADO
+========================================== */
+
+.ovl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.ovl-header h2 {
+  font-size: 28px;
+  letter-spacing: -1px;
+  margin: 5px 0;
+}
+
+.ovl-header p {
+  color: var(--ovl-muted);
+  font-size: 12px;
+  margin: 0;
+}
+
+.ovl-eyebrow {
+  color: var(--ovl-accent);
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+/* ==========================================
+   BOTONES
+========================================== */
+
+.ovl-studio button {
+  background: var(--ovl-card);
+  border: 1px solid var(--ovl-border);
+  color: var(--ovl-text);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+
+.ovl-studio button:hover {
+  border-color: var(--ovl-accent);
+}
+
+.ovl-studio button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.ovl-studio .ovl-primary {
+  background: var(--ovl-accent);
+  color: #071c29;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.ovl-wide {
+  width: 100%;
+}
+
+/* ==========================================
+   DISTRIBUCION PRINCIPAL
+========================================== */
+
+.ovl-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.8fr) minmax(270px,1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.ovl-main {
+  min-width: 0;
+}
+
+.ovl-sidebar {
+  min-width: 0;
+  padding: 18px;
+  background: #0c2635;
+  border: 1px solid var(--ovl-border);
+  border-radius: 20px;
+}
+
+/* ==========================================
+   VISTA PREVIA DOBLE
+========================================== */
+
+.ovl-previews {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+
+.ovl-preview {
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  background: #020e15;
+  border: 1px solid var(--ovl-border);
+  border-radius: 14px;
+}
+
+.ovl-preview > span {
+  display: block;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  color: white;
+  background: rgba(0,0,0,.6);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+#ovlOriginal,
+#ovlEdited {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: clamp(160px,28vw,360px);
+  overflow: hidden;
+  background: #020e15;
+}
+
+.ovl-studio #videoSource,
+.ovl-studio #videoCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  margin: 0;
+  background: transparent;
+}
+
+/* ==========================================
+   REPRODUCTOR
+========================================== */
+
+.ovl-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.ovl-player button {
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+}
+
+#ovlPlay {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--ovl-accent);
+  color: #071c29;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+#ovlTime {
+  font-size: 11px;
+  color: var(--ovl-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================
+   LINEA DE TIEMPO
+========================================== */
+
+.ovl-timeline {
+  padding: 15px;
+  background: #0c2635;
+  border: 1px solid var(--ovl-border);
+  border-radius: 16px;
+}
+
+.ovl-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+#ovlDuration {
+  color: var(--ovl-accent);
+  font-size: 11px;
+}
+
+#ovlFilmstrip {
+  display: grid;
+  grid-template-columns: repeat(8,minmax(0,1fr));
+  min-height: 44px;
+  overflow: hidden;
+  border: 2px solid var(--ovl-accent);
+  border-radius: 8px;
+  background: #071c29;
+  color: var(--ovl-muted);
+  font-size: 11px;
+}
+
+#ovlFilmstrip canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  object-fit: cover;
+  cursor: pointer;
+  border-right: 1px solid rgba(0,0,0,.2);
+}
+
+.ovl-trim {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 20px;
+  margin-top: 12px;
+}
+
+.ovl-trim label {
+  font-size: 11px;
+  color: var(--ovl-muted);
+}
+
+.ovl-trim output {
+  float: right;
+  color: var(--ovl-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.ovl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ovl-actions button {
+  flex: 1;
+  font-size: 11px;
+  padding: 9px;
+}
+
+/* ==========================================
+   MENU DE HERRAMIENTAS
+========================================== */
+
+.ovl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 4px;
+  background: #071c29;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+
+.ovl-tabs button {
+  padding: 10px 4px;
+  font-size: 11px;
+  color: var(--ovl-muted);
+  border: 0;
+  background: transparent;
+}
+
+.ovl-tabs button.active {
+  background: var(--ovl-card);
+  color: var(--ovl-accent);
+}
+
+.ovl-sidebar h3 {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 18px 0 10px;
+}
+
+.ovl-sidebar h3:first-child {
+  margin-top: 0;
+}
+
+.ovl-sidebar p {
+  color: var(--ovl-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   MAGIC EDIT Y FILTROS
+========================================== */
+
+#ovlAuto {
+  padding: 14px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.ovl-presets {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ovl-presets button {
+  min-height: 44px;
+  font-size: 12px;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(98,218,213,.08),
+      transparent
+    ),
+    var(--ovl-card);
+}
+
+/* ==========================================
+   CONTROLES DE COLOR
+========================================== */
+
+.ovl-control {
+  display: block;
+  font-size: 12px;
+  margin: 18px 0;
+  color: var(--ovl-text);
+}
+
+.ovl-control output {
+  float: right;
+  color: var(--ovl-accent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ovl-studio input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 14px 0 10px;
+  border-radius: 10px;
+  background: #244859;
+  appearance: none;
+  -webkit-appearance: none;
+  accent-color: var(--ovl-accent);
+  cursor: pointer;
+}
+
+.ovl-studio input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ovl-accent);
+  border: 2px solid #d6fffc;
+}
+
+.ovl-studio input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ovl-accent);
+  border: 2px solid #d6fffc;
+}
+
+#ovlSeek {
+  margin-top: 12px;
+  background: #315566;
+}
+
+/* ==========================================
+   FORMATOS Y VELOCIDAD
+========================================== */
+
+.ovl-formats {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+
+.ovl-formats button {
+  min-height: 45px;
+  padding: 9px;
+}
+
+.ovl-formats button.active {
+  color: var(--ovl-accent);
+  border-color: var(--ovl-accent);
+  background: rgba(98,218,213,.1);
+}
+
+.ovl-studio select {
+  width: 100%;
+  padding: 12px;
+  background: #071c29;
+  color: var(--ovl-text);
+  border: 1px solid var(--ovl-border);
+  border-radius: 10px;
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+
+/* ==========================================
+   CALIDAD Y AUDIO
+========================================== */
+
+.ovl-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  padding: 14px 0;
+}
+
+.ovl-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ovl-accent);
+}
+
+#ovlResolution {
+  color: var(--ovl-accent);
+}
+
+#ovlReset {
+  margin-top: 12px;
+  color: var(--ovl-muted);
+  background: transparent;
+}
+
+#ovlStatus {
+  color: var(--ovl-accent);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#ovlStatus:not(:empty) {
+  padding: 12px;
+  margin-top: 12px;
+  background: rgba(98,218,213,.07);
+  border-radius: 10px;
+}
+
+/* ==========================================
+   TABLETS
+========================================== */
+
+@media (max-width: 1000px) {
+
+  .ovl-layout {
+    grid-template-columns: minmax(0,1.4fr) minmax(250px,1fr);
+    gap: 12px;
+  }
+
+  .ovl-sidebar {
+    padding: 12px;
+  }
+
+}
+
+/* ==========================================
+   IPHONE
+========================================== */
+
+@media (max-width: 700px) {
+
+  #video:has(.ovl-studio) > h2,
+  #video:has(.ovl-studio) > p {
+    display: none;
+  }
+
+  #video > .upload-area {
+    min-height: 0;
+    padding: 12px;
+    margin: 0 0 15px;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  #videoWorkspace[data-pro-ready="true"] {
+    padding: 0;
+  }
+
+  .ovl-header {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .ovl-header h2 {
+    font-size: 21px;
+    letter-spacing: -.5px;
+  }
+
+  .ovl-header p {
+    font-size: 10px;
+  }
+
+  .ovl-eyebrow {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  .ovl-header .ovl-primary {
+    padding: 10px 14px;
+    font-size: 12px;
+  }
+
+  .ovl-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ovl-main {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    padding: 6px 0;
+    background: var(--ovl-bg);
+  }
+
+  .ovl-previews {
+    gap: 6px;
+  }
+
+  .ovl-preview {
+    border-radius: 10px;
+  }
+
+  #ovlOriginal,
+  #ovlEdited {
+    height: clamp(100px,38vw,165px);
+  }
+
+  .ovl-preview > span {
+    top: 6px;
+    left: 6px;
+    font-size: 7px;
+    padding: 5px 6px;
+  }
+
+  .ovl-player {
+    padding: 6px 0;
+    gap: 8px;
+  }
+
+  #ovlPlay {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+
+  #ovlTime {
+    font-size: 10px;
+  }
+
+  .ovl-timeline {
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .ovl-section-title {
+    margin-bottom: 7px;
+    font-size: 10px;
+  }
+
+  #ovlFilmstrip {
+    min-height: 30px;
+  }
+
+  #ovlFilmstrip canvas {
+    min-height: 30px;
+  }
+
+  .ovl-trim {
+    gap: 12px;
+    margin-top: 7px;
+  }
+
+  .ovl-trim label {
+    font-size: 10px;
+  }
+
+  .ovl-actions {
+    margin-top: 5px;
+  }
+
+  .ovl-actions button {
+    padding: 7px;
+    font-size: 10px;
+  }
+
+  .ovl-sidebar {
+    width: 100%;
+    padding: 12px;
+    border-radius: 15px;
+  }
+
+  .ovl-tabs {
+    margin-bottom: 12px;
+  }
+
+  .ovl-tabs button {
+    font-size: 11px;
+    padding: 11px 3px;
+  }
+
+  .ovl-sidebar h3 {
+    font-size: 14px;
+  }
+
+  .ovl-control {
+    margin: 16px 0;
+  }
+
+  .ovl-studio input[type="range"] {
+    margin: 12px 0 10px;
+  }
+
+  .ovl-studio input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .ovl-presets {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 6px;
+  }
+
+  .ovl-presets button {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+
+}
+
+/* Pantallas pequenas en horizontal */
+
+@media (max-height: 600px) {
+
+  .ovl-main {
+    position: static;
+  }
+
+  #ovlOriginal,
+  #ovlEdited {
+    max-height: 180px;
+  }
+
+}
+
+/* ==========================================
+   OCEAN VIDEO LAB 3.1
+========================================== */
