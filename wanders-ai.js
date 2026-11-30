@@ -1511,3 +1511,395 @@ if (document.readyState === "loading") {
 } else {
   init();
 }
+
+// ==========================================
+// WANDERS MARINE COLLECTION 10.0
+// Collection Upgrade
+// ==========================================
+
+function marineUpgrade() {
+  if (!$("waiCollection") || $("marineFilters")) return;
+
+  const filters = document.createElement("div");
+
+  filters.id = "marineFilters";
+
+  filters.innerHTML = `
+    <div class="marineStats">
+      <div>
+        <strong id="marineTotal">0</strong>
+        <small>Avistamientos</small>
+      </div>
+      <div>
+        <strong id="marineSpecies">0</strong>
+        <small>Especies registradas</small>
+      </div>
+      <div>
+        <strong id="marineFavorites">0</strong>
+        <small>Favoritos</small>
+      </div>
+    </div>
+
+    <div class="marineFiltersRow">
+      <select id="marineCategory">
+        <option value="">Todas las categorías</option>
+      </select>
+
+      <select id="marineDestination">
+        <option value="">Todos los destinos</option>
+      </select>
+
+      <select id="marineOrder">
+        <option value="recent">Más recientes</option>
+        <option value="name">Nombre A-Z</option>
+        <option value="favorite">Solo favoritos</option>
+      </select>
+    </div>
+
+    <p id="marineStatus" role="status"></p>
+  `;
+
+  $("waiSearch").after(filters);
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    .marineStats {
+      display: grid;
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .marineStats > div {
+      background: #A4C3AD;
+      color: #183B40;
+      border-radius: 16px;
+      padding: 16px 8px;
+      text-align: center;
+    }
+
+    .marineStats strong {
+      display: block;
+      font-size: 26px;
+      margin-bottom: 6px;
+    }
+
+    .marineStats small {
+      font-size: 11px;
+    }
+
+    .marineFiltersRow {
+      display: grid;
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .marineFiltersRow select {
+      width: 100%;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #A4C3AD;
+      border-radius: 12px;
+      background: #F4F3EE;
+      color: #183B40;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .marineFavorite {
+      background: #A4C3AD !important;
+      color: #183B40 !important;
+    }
+
+    #marineStatus {
+      font-size: 12px;
+    }
+
+    @media(max-width:600px) {
+      .marineFiltersRow {
+        grid-template-columns: 1fr;
+      }
+
+      .marineStats strong {
+        font-size: 22px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  function normalize(text) {
+    return String(text || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function updateOptions(id, values, title) {
+    const select = $(id);
+    const previous = select.value;
+
+    select.replaceChildren(new Option(title, ""));
+
+    [...new Set(values.filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, "es"))
+      .forEach(v => select.add(new Option(v, v)));
+
+    if ([...select.options].some(o => o.value === previous)) {
+      select.value = previous;
+    }
+  }
+
+  renderCollection = function () {
+    const container = $("waiCollectionList");
+
+    container.replaceChildren();
+
+    $("waiCollectionDetail").hidden = true;
+    $("waiCollectionDetailBody").replaceChildren();
+
+    $("marineTotal").textContent = "0";
+    $("marineSpecies").textContent = "0";
+    $("marineFavorites").textContent = "0";
+    $("waiCollectionCount").textContent = "";
+    $("marineStatus").textContent = "";
+
+    if (!auth?.currentUser) {
+      updateOptions(
+        "marineCategory", [], "Todas las categorías"
+      );
+
+      updateOptions(
+        "marineDestination", [], "Todos los destinos"
+      );
+
+      container.appendChild(
+        element("p", "Inicia sesión en Wanders Cloud.")
+      );
+
+      return;
+    }
+
+    let collection;
+
+    try {
+      collection = readCollection()
+        .filter(item =>
+          item &&
+          item.data &&
+          item.owner === auth.currentUser.uid
+        );
+    } catch (error) {
+      $("marineStatus").textContent = error.message;
+      return;
+    }
+
+    const uniqueSpecies = new Set(
+      collection
+        .map(item => normalize(item.data.scientificName))
+        .filter(name =>
+          name &&
+          ![
+            "no determinado",
+            "no identificada",
+            "desconocido"
+          ].includes(name)
+        )
+    );
+
+    $("marineTotal").textContent = collection.length;
+    $("marineSpecies").textContent = uniqueSpecies.size;
+
+    $("marineFavorites").textContent =
+      collection.filter(item => item.favorite).length;
+
+    updateOptions(
+      "marineCategory",
+      collection.map(item => item.data.category),
+      "Todas las categorías"
+    );
+
+    updateOptions(
+      "marineDestination",
+      collection.map(item => item.data.location),
+      "Todos los destinos"
+    );
+
+    const search = normalize($("waiSearch").value);
+    const category = $("marineCategory").value;
+    const destination = $("marineDestination").value;
+    const order = $("marineOrder").value;
+
+    const filtered = collection.filter(item => {
+      const data = item.data;
+
+      const searchable = normalize([
+        data.commonName,
+        data.scientificName,
+        data.family,
+        data.category,
+        data.location,
+        item.context,
+        ...(Array.isArray(data.tags) ? data.tags : [])
+      ].join(" "));
+
+      return searchable.includes(search) &&
+        (!category || data.category === category) &&
+        (!destination || data.location === destination) &&
+        (order !== "favorite" || item.favorite);
+    });
+
+    filtered.sort((a,b) => {
+      if (order === "name") {
+        return value(a.data, "commonName")
+          .localeCompare(
+            value(b.data, "commonName"), "es"
+          );
+      }
+
+      return new Date(b.date) - new Date(a.date);
+    });
+
+    $("marineStatus").textContent =
+      filtered.length + " resultados";
+
+    if (!filtered.length) {
+      container.appendChild(
+        element("p", collection.length
+          ? "No se encontraron coincidencias."
+          : "Tu colección comienza con tu primer avistamiento."
+        )
+      );
+
+      return;
+    }
+
+    filtered.forEach(item => {
+      const card = element(
+        "article", undefined, "waiMarineCard"
+      );
+
+      if (
+        typeof item.image === "string" &&
+        item.image.startsWith("data:image/jpeg;base64,")
+      ) {
+        const img = element("img");
+
+        img.src = item.image;
+        img.alt = value(item.data, "commonName");
+        img.loading = "lazy";
+
+        card.appendChild(img);
+      }
+
+      const body = element(
+        "div", undefined, "waiMarineBody"
+      );
+
+      body.append(
+        element("h3", value(item.data, "commonName")),
+        element("em", value(item.data, "scientificName")),
+        element("p", value(item.data, "location")),
+        element("small", value(item.data, "category")),
+        element(
+          "p",
+          new Date(item.date).toLocaleDateString("es-MX")
+        )
+      );
+
+      const actions = element(
+        "div", undefined, "waiActions"
+      );
+
+      const favorite = element(
+        "button",
+        item.favorite ? "★ Favorito" : "☆ Favorito"
+      );
+
+      favorite.classList.toggle(
+        "marineFavorite", Boolean(item.favorite)
+      );
+
+      favorite.onclick = () => {
+        try {
+          if (auth?.currentUser?.uid !== item.owner) return;
+
+          const updated = readCollection().map(entry =>
+            entry.id === item.id
+              ? {...entry, favorite: !entry.favorite}
+              : entry
+          );
+
+          writeCollection(updated);
+          renderCollection();
+
+        } catch (error) {
+          $("marineStatus").textContent = error.message;
+        }
+      };
+
+      const view = element("button", "Ver ficha");
+
+      view.onclick = () => {
+        $("waiCollectionDetail").hidden = false;
+
+        renderSpecies(
+          item.data,
+          typeof item.image === "string" &&
+          item.image.startsWith("data:image/jpeg;base64,")
+            ? item.image : null,
+          $("waiCollectionDetailBody")
+        );
+
+        $("waiCollectionDetail").scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      };
+
+      const remove = element("button", "Eliminar");
+
+      remove.onclick = () => {
+        if (!confirm("¿Eliminar este avistamiento?")) return;
+
+        try {
+          if (auth?.currentUser?.uid !== item.owner) return;
+
+          writeCollection(
+            readCollection().filter(
+              entry => entry.id !== item.id
+            )
+          );
+
+          renderCollection();
+
+        } catch (error) {
+          $("marineStatus").textContent = error.message;
+        }
+      };
+
+      actions.append(favorite, view, remove);
+      body.appendChild(actions);
+      card.appendChild(body);
+      container.appendChild(card);
+    });
+  };
+
+  $("waiSearch").oninput = renderCollection;
+  $("marineCategory").onchange = renderCollection;
+  $("marineDestination").onchange = renderCollection;
+  $("marineOrder").onchange = renderCollection;
+
+  if (mode === "collection") renderCollection();
+
+  console.log("Wanders Marine Collection 10.0 — Ready");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", marineUpgrade);
+} else {
+  marineUpgrade();
+}
