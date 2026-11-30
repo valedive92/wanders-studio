@@ -180,7 +180,7 @@ async function getModel() {
   });
 
   model = getGenerativeModel(ai, {
-    gemini-3.8-flash
+  model: "gemini-3.8-flash",
   });
 
   return model;
