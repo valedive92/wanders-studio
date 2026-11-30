@@ -1,0 +1,187 @@
+
+/* ==========================================
+   WANDERS STUDIO 4.0
+   OFFICIAL BRAND EDITION
+   ========================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --ocean-black: #101D20;
+  --deep-ocean: #183B40;
+  --forest-green: #648C76;
+  --sea-green: #A4C3AD;
+  --pearl-white: #F4F3EE;
+
+  --bg: var(--ocean-black);
+  --surface: var(--deep-ocean);
+  --accent: var(--sea-green);
+  --primary: var(--forest-green);
+  --text: var(--pearl-white);
+  --muted: var(--sea-green);
+  --border: var(--forest-green);
+
+  color-scheme: dark;
+}
+
+/* TIPOGRAFÍA */
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: 'Montserrat', sans-serif !important;
+}
+
+body {
+  background: var(--ocean-black) !important;
+  color: var(--pearl-white) !important;
+}
+
+h1, h2, h3, h4 {
+  color: var(--pearl-white) !important;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+p, label {
+  color: var(--sea-green);
+}
+
+/* NAVEGACIÓN */
+
+header,
+nav,
+.topbar,
+.bottom-nav,
+.sidebar {
+  background: var(--ocean-black) !important;
+  border-color: var(--forest-green) !important;
+  color: var(--pearl-white) !important;
+}
+
+/* TARJETAS Y PANELES */
+
+.card,
+.panel,
+.hero,
+.hero-card,
+.feature-card,
+.stat-card,
+.tool-card,
+#drivePanel,
+#wcsPanel {
+  background: var(--deep-ocean) !important;
+  background-image: none !important;
+  border-color: var(--forest-green) !important;
+  color: var(--pearl-white) !important;
+  box-shadow: none !important;
+  border-radius: 18px;
+}
+
+/* BOTONES */
+
+button {
+  font-weight: 600 !important;
+  border-color: var(--forest-green) !important;
+  background-color: var(--deep-ocean) !important;
+  background-image: none !important;
+  color: var(--pearl-white) !important;
+  box-shadow: none !important;
+  transition:
+    background-color .2s ease,
+    color .2s ease,
+    border-color .2s ease;
+}
+
+button:hover:not(:disabled) {
+  background-color: var(--sea-green) !important;
+  color: var(--ocean-black) !important;
+}
+
+button.primary,
+button.btn-primary,
+button.active,
+button[aria-selected="true"] {
+  background-color: var(--forest-green) !important;
+  color: var(--ocean-black) !important;
+  border-color: var(--sea-green) !important;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* CAMPOS DE TEXTO */
+
+input:not([type="range"]):not([type="color"]),
+select,
+textarea {
+  background: var(--ocean-black) !important;
+  color: var(--pearl-white) !important;
+  border-color: var(--forest-green) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--sea-green) !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 1px solid var(--sea-green);
+}
+
+/* CONTROLES DE EDICIÓN */
+
+input[type="range"],
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--sea-green) !important;
+}
+
+/* ENLACES Y ESTADOS */
+
+a,
+#wcsStatus,
+.status,
+.accent {
+  color: var(--sea-green) !important;
+}
+
+/* VENTANAS */
+
+dialog,
+.modal,
+.modal-content {
+  background: var(--deep-ocean) !important;
+  color: var(--pearl-white) !important;
+  border-color: var(--forest-green) !important;
+}
+
+/* SCROLL */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ocean-black);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--forest-green);
+  border-radius: 10px;
+}
+
+::selection {
+  background: var(--sea-green);
+  color: var(--ocean-black);
+}
+
+/* FIN - WANDERS BRAND 4.0 */
