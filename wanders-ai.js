@@ -1903,3 +1903,194 @@ if (document.readyState === "loading") {
 } else {
   marineUpgrade();
 }
+// ==========================================
+// WANDERS MARINE CLOUD 10.1
+// ==========================================
+
+import {
+  getFirestore,
+  collection as marineCollection,
+  doc as marineDoc,
+  getDocsFromServer,
+  runTransaction
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+let marineCloudBusy = false;
+
+async function syncMarineCloud() {
+
+  if (marineCloudBusy) return;
+
+  const user = auth?.currentUser;
+
+  if (!user) {
+    alert("Inicia sesión en Wanders Cloud.");
+    return;
+  }
+
+  const uid = user.uid;
+  const button = $("marineCloudSync");
+  const info = $("marineCloudStatus");
+
+  marineCloudBusy = true;
+  button.disabled = true;
+
+  info.textContent = "Sincronizando colección...";
+
+  try {
+
+    const db = getFirestore(getApp());
+
+    const ref = marineCollection(
+      db, "users", uid, "marine"
+    );
+
+    const local = readCollection();
+
+    for (const item of local) {
+
+      if (auth?.currentUser?.uid !== uid) {
+        throw new Error("La sesión cambió.");
+      }
+
+      if (
+        item.owner !== uid ||
+        typeof item.id !== "string" ||
+        !/^[a-zA-Z0-9_-]+$/.test(item.id)
+      ) {
+        continue;
+      }
+
+      const target = marineDoc(ref, item.id);
+
+      await runTransaction(db, async tx => {
+
+        const existing = await tx.get(target);
+
+        if (!existing.exists()) {
+          tx.set(target, item);
+        }
+
+      });
+
+    }
+
+    const snapshot = await getDocsFromServer(ref);
+
+    if (auth?.currentUser?.uid !== uid) {
+      throw new Error("La sesión cambió.");
+    }
+
+    const merged = new Map();
+
+    readCollection().forEach(item => {
+      if (item.owner === uid) {
+        merged.set(item.id, item);
+      }
+    });
+
+    snapshot.forEach(entry => {
+
+      const item = entry.data();
+
+      if (item.owner === uid) {
+        merged.set(entry.id, item);
+      }
+
+    });
+
+    const result = [...merged.values()].sort(
+      (a, b) => new Date(b.date) - new Date(a.date)
+    );
+
+    writeCollection(result);
+
+    renderCollection();
+
+    info.textContent =
+      "✓ Colección sincronizada · " +
+      result.length + " avistamientos";
+
+  } catch (error) {
+
+    console.error("Marine Cloud:", error);
+
+    info.textContent =
+      "No se completó la sincronización. " +
+      "Intenta nuevamente.";
+
+  } finally {
+
+    marineCloudBusy = false;
+    button.disabled = false;
+
+  }
+
+}
+
+function installMarineCloud() {
+
+  if ($("marineCloudSync")) return true;
+
+  const list = $("waiCollectionList");
+
+  if (!list) return false;
+
+  const panel = document.createElement("div");
+
+  panel.style.cssText = `
+    background:#F4F3EE;
+    border:1px solid #A4C3AD;
+    border-radius:18px;
+    padding:18px;
+    margin:16px 0;
+    color:#183B40;
+  `;
+
+  panel.innerHTML = `
+    <strong>Marine Cloud</strong>
+
+    <p>
+      Sincroniza tus avistamientos
+      entre tus dispositivos.
+    </p>
+
+    <button id="marineCloudSync"
+      style="
+        background:#648C76;
+        color:#101D20;
+        width:100%;
+        padding:12px;
+        border-radius:12px;
+      ">
+      ☁ Sincronizar colección
+    </button>
+
+    <p id="marineCloudStatus"
+       style="font-size:12px;">
+      Tus avistamientos, contigo.
+    </p>
+  `;
+
+  list.before(panel);
+
+  $("marineCloudSync").onclick =
+    syncMarineCloud;
+
+  console.log("Marine Cloud 10.1 — Ready");
+
+  return true;
+
+}
+
+const marineCloudTimer = setInterval(() => {
+
+  if (installMarineCloud()) {
+    clearInterval(marineCloudTimer);
+  }
+
+}, 500);
+
+setTimeout(() => {
+  clearInterval(marineCloudTimer);
+}, 20000);
