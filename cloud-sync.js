@@ -1,8 +1,8 @@
 
-// ==========================================
-// WANDERS STUDIO 3.6
-// WANDERS CLOUD - FIRESTORE
-// ==========================================
+/* ==========================================
+   WANDERS STUDIO 3.6.2
+   WANDERS CLOUD - LIVE RESTORE
+   ========================================== */
 
 import {
   getApp
@@ -30,6 +30,9 @@ const STORAGE = "wanders-gallery-pro-v1";
 let activeUid = null;
 let revision = 0;
 let busy = false;
+let canSave = false;
+let hasBackup = false;
+let sessionVersion = 0;
 
 const $ = id => document.getElementById(id);
 
@@ -41,41 +44,87 @@ function status(message) {
   }
 }
 
+function updateButtons() {
+  const save = $("wcsSave");
+  const load = $("wcsLoad");
+
+  if (save) {
+    save.disabled = busy || !activeUid || !canSave;
+  }
+
+  if (load) {
+    load.disabled = busy || !activeUid || !hasBackup;
+  }
+}
+
+function normalizeGallery(saved = {}) {
+  return {
+    albums: Array.isArray(saved.albums)
+      ? saved.albums : [],
+
+    favorites: Array.isArray(saved.favorites)
+      ? saved.favorites : [],
+
+    tags: saved.tags &&
+      typeof saved.tags === "object" &&
+      !Array.isArray(saved.tags)
+      ? saved.tags : {}
+  };
+}
+
 function readGallery() {
   const saved = JSON.parse(
     localStorage.getItem(STORAGE) || "{}"
   );
 
-  return {
-    albums: saved.albums || [],
-    favorites: saved.favorites || [],
-    tags: saved.tags || {}
-  };
+  return normalizeGallery(saved);
 }
 
 function galleryRef(uid) {
-  return doc(
-    db,
-    "users",
-    uid,
-    "studio",
-    "gallery"
-  );
+  return doc(db, "users", uid, "studio", "gallery");
 }
 
-function validSession(uid) {
-  return auth.currentUser?.uid === uid;
+function validSession(uid, version) {
+  return auth.currentUser?.uid === uid &&
+    activeUid === uid &&
+    sessionVersion === version;
 }
+
+function canonical(value) {
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value).sort().map(key => [
+        key,
+        canonical(value[key])
+      ])
+    );
+  }
+
+  return value;
+}
+
+function sameGallery(a, b) {
+  return JSON.stringify(canonical(normalizeGallery(a))) ===
+    JSON.stringify(canonical(normalizeGallery(b)));
+}
+
+// ==========================================
+// GUARDAR EN CLOUD
+// ==========================================
 
 async function saveGallery() {
-
   const user = auth.currentUser;
 
-  if (!user || busy) return;
+  if (!user || busy || !canSave) return;
 
   const uid = user.uid;
+  const version = sessionVersion;
 
-  if (uid !== activeUid) return;
+  if (!validSession(uid, version)) return;
 
   if (!confirm(
     "¿Guardar la organización de esta galería " +
@@ -83,11 +132,11 @@ async function saveGallery() {
   )) return;
 
   busy = true;
+  updateButtons();
 
   status("Guardando en Wanders Cloud...");
 
   try {
-
     const gallery = readGallery();
     const expectedRevision = revision;
 
@@ -100,29 +149,28 @@ async function saveGallery() {
         ? snapshot.data().revision || 0
         : 0;
 
-      if (!validSession(uid)) {
+      if (!validSession(uid, version)) {
         throw new Error("La sesión cambió.");
       }
 
       if (remoteRevision !== expectedRevision) {
-        throw new Error(
-          "Hay cambios en otro dispositivo. " +
-          "Revisa la copia de la nube antes de guardar."
-        );
+        throw new Error("REVISION_CONFLICT");
       }
 
       transaction.set(ref, {
         gallery,
         revision: remoteRevision + 1,
         updatedAt: serverTimestamp(),
-        version: "3.6"
+        version: "3.6.2"
       });
 
     });
 
-    if (!validSession(uid)) return;
+    if (!validSession(uid, version)) return;
 
-    revision++;
+    revision = expectedRevision + 1;
+    hasBackup = true;
+    canSave = true;
 
     status("✓ Galería guardada en Wanders Cloud.");
 
@@ -130,14 +178,34 @@ async function saveGallery() {
 
     console.error("Wanders Cloud:", error);
 
-    if (validSession(uid)) {
-      status("Error: " + error.message);
+    if (validSession(uid, version)) {
+
+      if (error.message === "REVISION_CONFLICT") {
+        canSave = false;
+        hasBackup = true;
+
+        status(
+          "Hay cambios en otro dispositivo. " +
+          "Restaura la copia antes de guardar."
+        );
+
+      } else {
+        status("Error: " + error.message);
+      }
     }
 
   } finally {
-    busy = false;
+
+    if (validSession(uid, version)) {
+      busy = false;
+      updateButtons();
+    }
   }
 }
+
+// ==========================================
+// RESTAURAR SIN RECARGAR LA APP
+// ==========================================
 
 async function loadGallery() {
 
@@ -146,8 +214,12 @@ async function loadGallery() {
   if (!user || busy) return;
 
   const uid = user.uid;
+  const version = sessionVersion;
+
+  if (!validSession(uid, version)) return;
 
   busy = true;
+  updateButtons();
 
   status("Consultando Wanders Cloud...");
 
@@ -156,14 +228,15 @@ async function loadGallery() {
     const snapshot =
       await getDocFromServer(galleryRef(uid));
 
-    if (!validSession(uid)) return;
+    if (!validSession(uid, version)) return;
 
     if (!snapshot.exists()) {
 
       revision = 0;
+      hasBackup = false;
+      canSave = true;
 
       status("Todavía no existe una copia en la nube.");
-
       return;
     }
 
@@ -173,37 +246,81 @@ async function loadGallery() {
       throw new Error("Copia no válida.");
     }
 
+    hasBackup = true;
+
     if (!confirm(
       "¿Restaurar tus álbumes y favoritos de la nube? " +
       "Se conservará una copia local de seguridad."
-    )) return;
+    )) {
+      status("Restauración cancelada.");
+      return;
+    }
+
+    if (typeof window.wandersRefreshGallery !== "function") {
+
+      throw new Error(
+        "Actualiza Smart Gallery antes de restaurar."
+      );
+    }
+
+    const previous = readGallery();
+    const restored = normalizeGallery(remote.gallery);
 
     localStorage.setItem(
       "wanders-gallery-backup-" + uid,
-      JSON.stringify(readGallery())
+      JSON.stringify(previous)
     );
 
-    localStorage.setItem(
-      STORAGE,
-      JSON.stringify(remote.gallery)
-    );
+    try {
+
+      localStorage.setItem(
+        STORAGE,
+        JSON.stringify(restored)
+      );
+
+      window.wandersRefreshGallery();
+
+    } catch (error) {
+
+      localStorage.setItem(
+        STORAGE,
+        JSON.stringify(previous)
+      );
+
+      window.wandersRefreshGallery();
+
+      throw error;
+    }
 
     revision = remote.revision || 0;
+    canSave = true;
 
-    location.reload();
+    status(
+      "✓ Restauración completada. " +
+      restored.albums.length + " álbumes y " +
+      restored.favorites.length + " favoritos."
+    );
 
   } catch (error) {
 
     console.error("Wanders Cloud:", error);
 
-    if (validSession(uid)) {
+    if (validSession(uid, version)) {
       status("Error: " + error.message);
     }
 
   } finally {
-    busy = false;
+
+    if (validSession(uid, version)) {
+      busy = false;
+      updateButtons();
+    }
   }
 }
+
+// ==========================================
+// INTERFAZ
+// ==========================================
 
 function installInterface() {
 
@@ -218,11 +335,11 @@ function installInterface() {
   panel.id = "wcsPanel";
 
   panel.style.cssText = `
-    margin: 18px 0;
-    padding: 18px;
-    background: #102f40;
-    border: 1px solid #315566;
-    border-radius: 16px;
+    margin:18px 0;
+    padding:18px;
+    background:#102f40;
+    border:1px solid #315566;
+    border-radius:16px;
   `;
 
   panel.innerHTML = `
@@ -231,7 +348,7 @@ function installInterface() {
       font-size:10px;
       letter-spacing:2px;
     ">
-      WANDERS STUDIO 3.6
+      WANDERS STUDIO 3.6.2
     </div>
 
     <h3 style="margin:8px 0">
@@ -248,7 +365,6 @@ function installInterface() {
       flex-wrap:wrap;
       margin:12px 0;
     ">
-
       <button id="wcsSave" disabled>
         Guardar en Cloud
       </button>
@@ -256,7 +372,6 @@ function installInterface() {
       <button id="wcsLoad" disabled>
         Restaurar desde Cloud
       </button>
-
     </div>
 
     <div id="wcsStatus" style="
@@ -273,11 +388,18 @@ function installInterface() {
   $("wcsLoad").onclick = loadGallery;
 }
 
+// ==========================================
+// ESPERAR SMART GALLERY
+// ==========================================
+
 await new Promise((resolve, reject) => {
+
   const start = Date.now();
 
   function waitForGallery() {
+
     if ($("sgStudio")) {
+
       installInterface();
 
       if ($("wcsSave") && $("wcsLoad")) {
@@ -287,7 +409,9 @@ await new Promise((resolve, reject) => {
     }
 
     if (Date.now() - start > 10000) {
-      reject(new Error("Cloud Sync: Smart Gallery no disponible"));
+      reject(new Error(
+        "Cloud Sync: Smart Gallery no disponible"
+      ));
       return;
     }
 
@@ -297,20 +421,33 @@ await new Promise((resolve, reject) => {
   waitForGallery();
 });
 
+// ==========================================
+// SESIÓN FIREBASE
+// ==========================================
+
 onAuthStateChanged(auth, async user => {
 
-  activeUid = user?.uid || null;
-  revision = 0;
+  const version = ++sessionVersion;
 
-  $("wcsSave").disabled = true;
-  $("wcsLoad").disabled = true;
+  activeUid = user?.uid || null;
+
+  revision = 0;
+  busy = false;
+  canSave = false;
+  hasBackup = false;
+
+  updateButtons();
 
   if (!user) {
+
     status("Inicia sesión para utilizar Wanders Cloud.");
     return;
   }
 
   const uid = user.uid;
+
+  busy = true;
+  updateButtons();
 
   status("Conectando con Firestore...");
 
@@ -319,48 +456,54 @@ onAuthStateChanged(auth, async user => {
     const snapshot =
       await getDocFromServer(galleryRef(uid));
 
-    if (!validSession(uid)) return;
+    if (!validSession(uid, version)) return;
 
-    revision = snapshot.exists()
+    hasBackup = snapshot.exists();
+
+    revision = hasBackup
       ? snapshot.data().revision || 0
       : 0;
 
-    $("wcsLoad").disabled = !snapshot.exists();
+    if (hasBackup) {
 
-    // Si ya existe una copia, restaurarla primero
-    // evita sobrescribir datos por accidente.
-
-    $("wcsSave").disabled = snapshot.exists();
-
-    if (snapshot.exists()) {
-
-      const sameGallery =
-        JSON.stringify(readGallery()) ===
-        JSON.stringify(snapshot.data().gallery);
-
-      $("wcsSave").disabled = !sameGallery;
+      canSave = sameGallery(
+        readGallery(),
+        snapshot.data().gallery
+      );
 
       status(
-        sameGallery
+        canSave
           ? "✓ Wanders Cloud conectado."
           : "Existe una copia Cloud. Restáurala antes de guardar."
       );
 
     } else {
 
-      status("✓ Cloud conectado. Guarda tu primera copia.");
+      canSave = true;
 
+      status(
+        "✓ Cloud conectado. Guarda tu primera copia."
+      );
     }
 
   } catch (error) {
 
-    if (validSession(uid)) {
+    if (validSession(uid, version)) {
       status("Error de conexión: " + error.message);
     }
 
     console.error("Wanders Cloud:", error);
+
+  } finally {
+
+    if (validSession(uid, version)) {
+      busy = false;
+      updateButtons();
+    }
   }
 
 });
 
-console.log("Wanders Cloud 3.6 — Ready");
+console.log(
+  "Wanders Cloud 3.6.2 — Live Restore Ready ☁"
+);
