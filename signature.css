@@ -1,0 +1,333 @@
+
+/* WANDERS STUDIO 4.2
+   SIGNATURE EDITION */
+
+:root {
+  --ocean-black: #101D20;
+  --deep-ocean: #183B40;
+  --forest-green: #648C76;
+  --sea-green: #A4C3AD;
+  --pearl-white: #F4F3EE;
+}
+
+/* LOGOTIPO */
+
+body > header {
+  min-height: 90px;
+  padding: 16px 5% !important;
+  box-sizing: border-box;
+  background: var(--pearl-white) !important;
+  border-bottom: 1px solid var(--sea-green);
+}
+
+.brand {
+  display: block !important;
+  width: 210px;
+  height: 74px;
+  background: url('logo-studio.png')
+    center left / contain no-repeat;
+}
+
+.brand h1,
+.brand p {
+  display: none !important;
+}
+
+/* PERFIL */
+
+body > header button,
+body > header .profile {
+  background: var(--sea-green) !important;
+  color: var(--deep-ocean) !important;
+  border: 1px solid var(--forest-green) !important;
+  box-shadow: none !important;
+  border-radius: 50% !important;
+}
+
+/* ESPACIO PRINCIPAL */
+
+#home {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-top: 22px;
+}
+
+/* PORTADA EDITORIAL */
+
+#home .hero {
+  min-height: 340px;
+  padding: 44px;
+  border-radius: 32px;
+  background: var(--sea-green) !important;
+}
+
+#home .hero h2 {
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 500 !important;
+  letter-spacing: -2px;
+  line-height: 1.15;
+  max-width: 48%;
+}
+
+#home .hero .eyebrow {
+  font-size: 10px;
+  letter-spacing: 3px;
+  font-weight: 600;
+  margin-bottom: 22px;
+}
+
+#home .hero p {
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+#home .hero::after {
+  right: 3%;
+  width: 49%;
+  height: 90%;
+  opacity: 1;
+  animation: signatureFloat 8s ease-in-out infinite;
+}
+
+#home .hero .primary {
+  padding: 15px 25px;
+  font-size: 12px;
+  letter-spacing: .4px;
+  font-weight: 600;
+  background: var(--deep-ocean) !important;
+  color: var(--pearl-white) !important;
+}
+
+#home .hero .primary:hover {
+  background: var(--ocean-black) !important;
+  transform: translateY(-2px);
+}
+
+/* TITULOS */
+
+#home .section-title {
+  margin-top: 36px;
+  margin-bottom: 18px;
+}
+
+#home .section-title h2 {
+  font-weight: 500;
+  font-size: 23px;
+  letter-spacing: -.8px;
+}
+
+/* TARJETAS */
+
+#home .modules {
+  gap: 18px;
+}
+
+#home .module {
+  min-height: 245px;
+  padding: 24px;
+  border-radius: 26px !important;
+  border: 1px solid var(--sea-green) !important;
+  transition: transform .35s ease,
+              background .35s ease;
+}
+
+#home .module:nth-child(1),
+#home .module:nth-child(4) {
+  background: var(--pearl-white) !important;
+}
+
+#home .module:nth-child(2),
+#home .module:nth-child(3) {
+  background: var(--sea-green) !important;
+}
+
+#home .module::before {
+  height: 135px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+#home .module::after {
+  content: "↗";
+  position: absolute;
+  top: 17px;
+  right: 18px;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--deep-ocean);
+  transition: transform .25s ease;
+}
+
+#home .module:hover::after {
+  transform: translate(2px, -2px);
+}
+
+#home .module:hover {
+  transform: translateY(-5px);
+  border-color: var(--forest-green) !important;
+}
+
+#home .module strong {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+}
+
+#home .module small {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* COLECCION */
+
+#home .stats > div {
+  border-radius: 22px;
+  padding: 24px;
+}
+
+#home .stats strong {
+  font-weight: 500;
+  font-size: 34px;
+}
+
+/* NAVEGACION */
+
+.bottom-nav {
+  padding: 10px 12px !important;
+  background: var(--pearl-white) !important;
+}
+
+.bottom-nav button {
+  min-height: 58px;
+  font-size: 10px;
+  letter-spacing: .3px;
+  font-weight: 500;
+}
+
+.bottom-nav button span {
+  display: none !important;
+}
+
+.bottom-nav button svg {
+  width: 23px;
+  height: 23px;
+  stroke: var(--deep-ocean);
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+  margin: 0 auto 5px;
+}
+
+.bottom-nav button.active {
+  background: var(--sea-green) !important;
+}
+
+/* ANIMACION */
+
+@keyframes signatureFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+
+  50% {
+    transform: translateY(-8px) rotate(1deg);
+  }
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  #home .hero {
+    padding: 30px;
+  }
+
+  #home .modules {
+    gap: 14px;
+  }
+}
+
+/* IPHONE */
+
+@media (max-width: 600px) {
+  body > header {
+    min-height: 72px;
+    padding: 10px 20px !important;
+  }
+
+  .brand {
+    width: 165px;
+    height: 55px;
+  }
+
+  #home {
+    padding-top: 10px;
+  }
+
+  #home .hero {
+    min-height: 405px;
+    padding: 25px;
+    border-radius: 26px;
+    justify-content: flex-end;
+  }
+
+  #home .hero::after {
+    width: 86%;
+    height: 44%;
+    right: 7%;
+    top: 5px;
+  }
+
+  #home .hero h2 {
+    max-width: 100%;
+    font-size: 34px;
+    letter-spacing: -1.5px;
+  }
+
+  #home .hero p {
+    max-width: 100%;
+    font-size: 12px;
+  }
+
+  #home .hero .eyebrow {
+    font-size: 9px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  #home .module {
+    min-height: 195px;
+    padding: 16px;
+    border-radius: 22px !important;
+  }
+
+  #home .module::before {
+    height: 100px;
+    margin-bottom: 8px;
+  }
+
+  #home .module strong {
+    font-size: 14px;
+  }
+
+  #home .module small {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #home .hero::after {
+    animation: none;
+  }
+
+  #home .module,
+  #home .module::before,
+  #home .module::after {
+    transition: none;
+  }
+}
+
+/* END SIGNATURE EDITION */
