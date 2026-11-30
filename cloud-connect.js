@@ -29,7 +29,31 @@ const firebaseConfig = {
   appId: "1:540745541619:web:2de3bace96110ed8111486"
 };
 
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  getToken
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
+
 const app = initializeApp(firebaseConfig);
+
+// WANDERS APP CHECK 3.5.1
+
+const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(
+    "6LfmnzouAAAAADrzeBsSQZG_UYUitw6f04RzFKXn"
+  ),
+  isTokenAutoRefreshEnabled: true
+});
+
+getToken(appCheck, false)
+  .then(() => {
+    console.log("Wanders App Check — Ready");
+  })
+  .catch(error => {
+    console.error("Wanders App Check:", error);
+  });
+
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 
