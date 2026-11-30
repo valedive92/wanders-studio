@@ -1,449 +1,279 @@
 
-/* ==========================================
-   WANDERS PHOTOGRAPHY 5.2
-   Mobile Editor
-========================================== */
+/* WANDERS STUDIO 5.3
+   MOBILE PHOTO WORKSPACE */
 
-(() => {
-  "use strict";
+(function () {
 
-  const mobile = window.matchMedia("(max-width: 767px)");
-  const $ = id => document.getElementById(id);
-
-  let active = false;
-  let workspace = null;
-  let preview = null;
-  let marker = null;
-  let shell = null;
-  let previousOverflow = "";
-
-  const css = document.createElement("style");
-
-  css.textContent = `
-    #wmOpen {
-      display: none;
-    }
-
+  const css = `
     @media (max-width: 767px) {
 
-      #wmOpen {
-        display: block;
-        width: 100%;
-        margin: 12px 0;
-        padding: 14px;
-        border: 0;
-        border-radius: 14px;
-        background: #183B40;
-        color: #F4F3EE;
-        font-family: Montserrat, sans-serif;
-        font-weight: 600;
+      #editor.active #editorWorkspace:not([hidden]) {
+        position: fixed !important;
+        top: env(safe-area-inset-top, 0px) !important;
+        bottom: calc(85px + env(safe-area-inset-bottom, 0px)) !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 10px !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+        overflow: hidden !important;
+        background: #F4F3EE !important;
+        z-index: 40;
       }
 
-      #editorWorkspace.wm-active {
-        position: fixed !important;
-        inset: 0 !important;
-        z-index: 99999 !important;
-        display: block !important;
+      #editorWorkspace .editor-preview {
+        position: relative !important;
+        top: auto !important;
+        flex: 0 0 43% !important;
         width: 100% !important;
-        height: 100dvh !important;
-        max-width: none !important;
+        min-height: 0 !important;
+        height: auto !important;
         margin: 0 !important;
-        padding: 0 12px 24px !important;
+        padding: 5px !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        background: #101D20 !important;
+        border-radius: 16px !important;
+      }
+
+      #editorWorkspace #oceanCompare {
+        position: relative !important;
+        flex: none !important;
+        width: var(--mobile-photo-width, 100%) !important;
+        height: var(--mobile-photo-height, 100%) !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+      }
+
+      #editorWorkspace #photoCanvas,
+      #editorWorkspace #originalCanvas {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: contain !important;
+      }
+
+      #editorWorkspace .editor-sidebar {
+        position: relative !important;
+        top: auto !important;
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 12px !important;
         box-sizing: border-box !important;
         overflow-y: auto !important;
         overflow-x: hidden !important;
         overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
         background: #F4F3EE !important;
-        color: #183B40;
+        border-radius: 16px !important;
       }
 
-      .wm-active #wmOpen {
-        display: none;
+      #editorWorkspace .editor-sidebar h3 {
+        margin: 12px 0 !important;
+        font-size: 17px !important;
       }
 
-      #wmShell {
-        position: sticky;
-        top: 0;
-        z-index: 100;
-        background: #F4F3EE;
-        padding-top: env(safe-area-inset-top, 0px);
-        padding-bottom: 8px;
+      #editorWorkspace .editor-sidebar button {
+        min-height: 38px !important;
+        font-size: 12px !important;
+        padding: 8px 10px !important;
       }
 
-      #wmHeader {
-        display: flex;
-        justify-content: space-between;
+      #editorWorkspace .editor-sidebar label {
+        margin-bottom: 8px !important;
+        font-size: 13px !important;
+      }
+
+      #editorWorkspace .presets {
+        gap: 6px !important;
+      }
+
+      #editorWorkspace .adjustments {
+        gap: 8px !important;
+      }
+
+      #mobilePhotoToolbar {
+        display: flex !important;
+        flex: 0 0 auto !important;
         align-items: center;
+        justify-content: space-between;
         gap: 8px;
-        min-height: 48px;
+        padding: 4px 0;
       }
 
-      #wmHeader strong {
-        font-size: 15px;
-        color: #183B40;
-      }
-
-      #wmShell button {
-        font-family: Montserrat, sans-serif;
+      #mobilePhotoToolbar button {
         border: 1px solid #A4C3AD;
-        border-radius: 10px;
+        border-radius: 12px;
         background: #F4F3EE;
         color: #183B40;
         padding: 9px 12px;
-        font-size: 11px;
-        font-weight: 600;
+        font: inherit;
+        font-size: 12px;
       }
 
-      #wmShell #wmExport {
+      #mobilePhotoToolbar strong {
+        color: #183B40;
+        font-size: 14px;
+      }
+
+      #mobilePhotoToolbar .mobile-export {
         background: #183B40;
         color: #F4F3EE;
-        border-color: #183B40;
       }
 
-      #wmPreview {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 34dvh;
-        min-height: 120px;
-        max-height: 340px;
-        background: #101D20;
-        border-radius: 16px;
-        overflow: hidden;
+      body:has(#editor.active #editorWorkspace:not([hidden]))
+      .bottom-nav {
+        z-index: 60 !important;
       }
 
-      #wmPreview > * {
-        max-width: 100% !important;
-        max-height: 100% !important;
-        margin: 0 !important;
+      body:has(#editor.active #editorWorkspace:not([hidden])) {
+        overflow: hidden !important;
       }
 
-      #wmPreview canvas,
-      #wmPreview img {
-        max-width: 100% !important;
-        max-height: 34dvh !important;
-        object-fit: contain !important;
+      #compareDivider span {
+        font-size: 0 !important;
       }
 
-      #wmTools {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        padding: 8px 0 2px;
-        scrollbar-width: none;
+      #compareDivider span::after {
+        content: "\\2194\\FE0E";
+        font-size: 20px;
+        color: #183B40;
       }
 
-      #wmTools button {
-        flex: 1 0 auto;
-        white-space: nowrap;
-      }
+    }
 
-      .wm-active #wpStudio {
-        margin-top: 10px !important;
-        padding: 12px !important;
-      }
-
-      .wm-active #wpStudio .wp-heading {
-        gap: 6px;
-      }
-
-      .wm-active #wpStudio h3 {
-        font-size: 17px;
-      }
-
-      .wm-active #wpStudio .wp-export > * {
-        flex: 1 1 40%;
-      }
-
-      .wm-active input[type="range"] {
-        width: 100%;
-        min-height: 28px;
-        accent-color: #648C76;
-      }
-
-      .wm-active input,
-      .wm-active select {
-        font-size: 16px;
-      }
-
-      .wm-active > * {
-        min-width: 0;
-      }
-
-      body.wm-editing .bottom-nav {
-        visibility: hidden !important;
+    @media (min-width: 768px) {
+      #mobilePhotoToolbar {
+        display: none !important;
       }
     }
   `;
 
-  document.head.appendChild(css);
-
-  function findPreview() {
-
-    const photoCanvas =
-      typeof canvas !== "undefined"
-        ? canvas
-        : workspace.querySelector("canvas");
-
-    if (!photoCanvas ||
-        !workspace.contains(photoCanvas)) {
-      return null;
-    }
-
-    let node = photoCanvas;
-
-    const controlSelector = [
-      "#brightness",
-      "#contrast",
-      "#saturation",
-      "#red",
-      "#warmth",
-      "#wpStudio",
-      "input[type=file]",
-      "select"
-    ].join(",");
-
-    while (
-      node.parentElement &&
-      node.parentElement !== workspace
-    ) {
-
-      const parent = node.parentElement;
-
-      if (parent.querySelector(controlSelector)) {
-        break;
-      }
-
-      if (parent.querySelectorAll("button").length > 3) {
-        break;
-      }
-
-      node = parent;
-    }
-
-    return node;
-  }
-
-  function jumpTo(target) {
-
-    if (!target || !active || !shell) return;
-
-    const top =
-      target.getBoundingClientRect().top -
-      workspace.getBoundingClientRect().top +
-      workspace.scrollTop -
-      shell.offsetHeight - 12;
-
-    workspace.scrollTo({
-      top: Math.max(0, top),
-      behavior: "smooth"
-    });
-  }
-
-  function findHeading(word) {
-
-    return Array.from(
-      workspace.querySelectorAll("h2,h3,h4")
-    ).find(node =>
-      node.textContent
-        .toLowerCase()
-        .includes(word.toLowerCase())
-    );
-  }
-
-  function openEditor() {
-
-    if (active || !mobile.matches) return;
-
-    if (
-      typeof originalPixels !== "undefined" &&
-      !originalPixels
-    ) {
-      alert("Importa una fotografía primero.");
-      return;
-    }
-
-    preview = findPreview();
-
-    if (!preview) {
-      alert("No se encontró la vista de fotografía.");
-      return;
-    }
-
-    marker = document.createComment(
-      "Wanders original preview"
-    );
-
-    preview.parentNode.insertBefore(marker, preview);
-
-    shell = document.createElement("section");
-    shell.id = "wmShell";
-
-    shell.innerHTML = `
-      <div id="wmHeader">
-        <button id="wmClose" type="button">
-          Volver
-        </button>
-
-        <strong>Magic Edit</strong>
-
-        <button id="wmExport" type="button">
-          Exportar
-        </button>
-      </div>
-
-      <div id="wmPreview"></div>
-
-      <div id="wmTools">
-
-        <button id="wmMagic" type="button">
-          Magic
-        </button>
-
-        <button id="wmAdjust" type="button">
-          Ajustes
-        </button>
-
-        <button id="wmCrop" type="button">
-          Composición
-        </button>
-
-        <button id="wmLogo" type="button">
-          Logo
-        </button>
-
-      </div>
-    `;
-
-    workspace.prepend(shell);
-
-    $("wmPreview").appendChild(preview);
-
-    previousOverflow = document.body.style.overflow;
-
-    document.body.style.overflow = "hidden";
-
-    document.body.classList.add("wm-editing");
-    workspace.classList.add("wm-active");
-
-    active = true;
-    workspace.scrollTop = 0;
-
-    $("wmClose").onclick = closeEditor;
-
-    $("wmExport").onclick = () => {
-      $("wpExport")?.click();
-    };
-
-    $("wmMagic").onclick = () => {
-      jumpTo($("wpStudio"));
-    };
-
-    $("wmAdjust").onclick = () => {
-      jumpTo($("brightness"));
-    };
-
-    $("wmCrop").onclick = () => {
-      jumpTo(findHeading("composición"));
-    };
-
-    $("wmLogo").onclick = () => {
-      const target =
-        findHeading("marca de agua") ||
-        findHeading("watermark") ||
-        findHeading("logo");
-
-      if (target) {
-        jumpTo(target);
-      } else {
-        alert("Busca la marca de agua en los controles.");
-      }
-    };
-
-    console.log("Wanders Mobile Editor — Open");
-  }
-
-  function closeEditor() {
-
-    if (!active) return;
-
-    if (marker && marker.parentNode && preview) {
-      marker.parentNode.insertBefore(preview, marker);
-      marker.remove();
-    }
-
-    shell?.remove();
-
-    workspace.classList.remove("wm-active");
-
-    document.body.classList.remove("wm-editing");
-    document.body.style.overflow = previousOverflow;
-
-    active = false;
-    shell = null;
-    marker = null;
-    preview = null;
-
-    console.log("Wanders Mobile Editor — Closed");
-  }
-
   function init() {
 
-    workspace = $("editorWorkspace");
+    const workspace =
+      document.getElementById("editorWorkspace");
 
-    const studio = $("wpStudio");
+    const preview =
+      workspace?.querySelector(".editor-preview");
 
-    if (!workspace || !studio || $("wmOpen")) {
+    const compare =
+      document.getElementById("oceanCompare");
+
+    const canvas =
+      document.getElementById("photoCanvas");
+
+    if (!workspace || !preview || !compare || !canvas) {
       return;
     }
 
-    const button = document.createElement("button");
+    const style = document.createElement("style");
+    style.id = "wandersMobilePhoto53";
+    style.textContent = css;
+    document.head.appendChild(style);
 
-    button.id = "wmOpen";
-    button.type = "button";
-    button.textContent = "Abrir editor móvil";
+    if (!document.getElementById("mobilePhotoToolbar")) {
 
-    button.onclick = openEditor;
+      const toolbar = document.createElement("div");
+      toolbar.id = "mobilePhotoToolbar";
 
-    studio.prepend(button);
+      toolbar.innerHTML = `
+        <button id="mobileChangePhoto">
+          Cambiar foto
+        </button>
+        <strong>Magic Edit</strong>
+        <button class="mobile-export"
+          id="mobileExportPhoto">
+          Exportar
+        </button>
+      `;
 
-    mobile.addEventListener("change", event => {
-      if (!event.matches) closeEditor();
+      workspace.prepend(toolbar);
+
+      document.getElementById("mobileChangePhoto")
+        .addEventListener("click", () => {
+          document.getElementById("photoInput").click();
+        });
+
+      document.getElementById("mobileExportPhoto")
+        .addEventListener("click", () => {
+          exportPhoto();
+        });
+
+    }
+
+    function fitPhoto() {
+
+      if (!window.matchMedia(
+        "(max-width: 767px)"
+      ).matches) return;
+
+      const availableWidth = preview.clientWidth - 10;
+      const availableHeight = preview.clientHeight - 10;
+
+      if (
+        availableWidth <= 0 ||
+        availableHeight <= 0 ||
+        !canvas.width ||
+        !canvas.height
+      ) return;
+
+      const scale = Math.min(
+        availableWidth / canvas.width,
+        availableHeight / canvas.height
+      );
+
+      compare.style.setProperty(
+        "--mobile-photo-width",
+        Math.floor(canvas.width * scale) + "px"
+      );
+
+      compare.style.setProperty(
+        "--mobile-photo-height",
+        Math.floor(canvas.height * scale) + "px"
+      );
+
+    }
+
+    const observer = new ResizeObserver(fitPhoto);
+    observer.observe(preview);
+
+    const canvasObserver = new MutationObserver(fitPhoto);
+
+    canvasObserver.observe(canvas, {
+      attributes: true,
+      attributeFilter: ["width", "height"]
     });
 
+    window.addEventListener("resize", fitPhoto);
+
+    fitPhoto();
+
     console.log(
-      "Wanders Photography Mobile 5.2 — Ready"
+      "Wanders Mobile Photo 5.3 - Ready"
     );
-  }
 
-  function start() {
-
-    let attempts = 0;
-
-    const timer = setInterval(() => {
-
-      attempts++;
-
-      if ($("wpStudio") && $("editorWorkspace")) {
-        clearInterval(timer);
-        init();
-      }
-
-      if (attempts >= 80) {
-        clearInterval(timer);
-      }
-
-    }, 150);
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener(
-      "DOMContentLoaded",
-      start
-    );
+    document.addEventListener("DOMContentLoaded", init);
   } else {
-    start();
+    init();
   }
 
 })();
-
