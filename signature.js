@@ -1,5 +1,4 @@
-
-/* WANDERS STUDIO 4.2
+/* WANDERS STUDIO 4.2.2
    SIGNATURE INTERFACE */
 
 (function () {
@@ -55,6 +54,57 @@
     return svg;
   }
 
+  function cleanArrows() {
+
+    const heroButton = document.querySelector(
+      "#home .hero .primary"
+    );
+
+    if (heroButton) {
+      heroButton.textContent = "Comienza a crear";
+    }
+
+    document.querySelectorAll(
+      "#home .module"
+    ).forEach(module => {
+
+      const walker = document.createTreeWalker(
+        module,
+        NodeFilter.SHOW_TEXT
+      );
+
+      let node;
+
+      while ((node = walker.nextNode())) {
+
+        node.nodeValue = node.nodeValue
+          .replace(/\u2197[\uFE0E\uFE0F]?/g, "")
+          .replace(/&#xFE0E;/gi, "");
+
+      }
+
+    });
+
+    if (!document.getElementById("signatureArrowFix")) {
+
+      const style = document.createElement("style");
+
+      style.id = "signatureArrowFix";
+
+      style.textContent = `
+        #home .module::after,
+        #home .hero .primary::after {
+          content: none !important;
+          display: none !important;
+        }
+      `;
+
+      document.head.appendChild(style);
+
+    }
+
+  }
+
   function initSignature() {
 
     const navButtons = document.querySelectorAll(
@@ -94,17 +144,6 @@
 
     }
 
-    const heroButton = document.querySelector(
-      "#home .hero .primary"
-    );
-
-    if (heroButton) {
-
-      heroButton.textContent =
-        "Comienza a crear ↗&#xFE0E;";
-
-    }
-
     const profileText = document.querySelector(
       "#settings > p"
     );
@@ -136,8 +175,14 @@
 
     });
 
+    cleanArrows();
+
+    setTimeout(cleanArrows, 500);
+    setTimeout(cleanArrows, 1500);
+    setTimeout(cleanArrows, 3000);
+
     console.log(
-      "Wanders Signature Edition 4.2 Ready"
+      "Wanders Signature Edition 4.2.2 Ready"
     );
 
   }
