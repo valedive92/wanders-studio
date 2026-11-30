@@ -1,20 +1,19 @@
 
-// WANDERS AI 9.0
-// Ocean Intelligence
+ // WANDERS AI 9.1
+ // Ocean Intelligence - Marine Collection
 
-import {
-  getApp
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getApp } from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
-import {
-  getAuth
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getAuth, onAuthStateChanged } from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
 import {
   getAI,
   getGenerativeModel,
   GoogleAIBackend
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
+} from
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
 const $ = id => document.getElementById(id);
 
@@ -23,83 +22,134 @@ let photo = null;
 let previewURL = null;
 let busy = false;
 let model = null;
+let lastResult = null;
+let lastText = "";
+let auth = null;
+let session = 0;
 
 const tools = {
   species: {
     name: "Ocean ID",
     icon: "🐠",
-    description: "Identifica especies marinas",
-    placeholder: "Lugar de avistamiento, profundidad u otros detalles...",
+    description: "Descubre las especies que encuentras bajo el agua.",
+    placeholder: "Lugar, profundidad y detalles del avistamiento...",
     image: true,
     prompt: `
-      Actúa como especialista en biología marina.
-      Analiza la fotografía proporcionada.
-      Indica nombre común, nombre científico,
-      familia, distribución, hábitat,
-      alimentación y comportamiento.
-      Explica los rasgos visibles que sustentan
-      la identificación.
-      Indica el nivel de confianza cualitativo
-      y posibles especies similares.
-      Si no puedes identificarla, dilo.
-      No inventes información.
-    `
+Actúa como especialista en biología marina.
+Analiza la fotografía y utiliza el contexto geográfico
+y la profundidad proporcionados por el usuario.
+No inventes datos ni asegures una especie si no
+hay evidencia suficiente.
+
+Devuelve exclusivamente un objeto JSON válido:
+{
+  "commonName": "",
+  "scientificName": "",
+  "family": "",
+  "category": "",
+  "confidence": "Alta, Media, Baja o No identificada",
+  "location": "",
+  "depth": "",
+  "habitat": "",
+  "distribution": "",
+  "diet": "",
+  "behavior": "",
+  "identification": "",
+  "similarSpecies": "",
+  "conservation": "",
+  "curiosity": "",
+  "tags": []
+}
+
+Si un dato no puede determinarse, indica
+"No determinado". No inventes porcentajes
+de confianza ni estados de conservación.
+`
+  },
+
+  collection: {
+    name: "Marine Collection",
+    icon: "🐚",
+    description: "Tu colección personal de encuentros marinos."
   },
 
   caption: {
     name: "Creator AI",
-    icon: "✍",
-    description: "Crea captions para tus publicaciones",
+    icon: "✦",
+    description: "Transforma tus experiencias en publicaciones.",
     placeholder: "Describe tu experiencia, destino o publicación...",
     image: false,
     prompt: `
-      Actúa como creador de contenido especializado
-      en viajes, buceo y naturaleza.
-      Escribe tres opciones de caption para Instagram:
-      una breve, una educativa y una divertida.
-      Usa un tono auténtico, ligero y positivo.
-      Evita frases dramáticas y clichés.
-      Agrega cinco hashtags relevantes.
-      No inventes experiencias personales.
-    `
+Actúa como creador de contenido de viajes,
+buceo, aventura y naturaleza.
+Escribe tres captions para Instagram:
+uno breve, uno educativo y uno divertido.
+Usa un tono natural, positivo y auténtico.
+Evita dramatismo, clichés y frases motivacionales
+genéricas. No inventes experiencias personales.
+Agrega cinco hashtags relevantes.
+Usa títulos y párrafos breves.
+`
   },
 
   editing: {
-    name: "Magic Advisor",
+    name: "Photo Advisor",
     icon: "📸",
-    description: "Mejora tus fotografías",
-    placeholder: "Describe el resultado que buscas...",
+    description: "Descubre cómo mejorar tus fotografías.",
+    placeholder: "¿Qué resultado te gustaría conseguir?",
     image: true,
     prompt: `
-      Actúa como fotógrafo submarino profesional.
-      Analiza la iluminación, balance de blancos,
-      dominante de color, contraste y composición.
-      Recomienda ajustes conservadores para
-      brillo, contraste, saturación, recuperación
-      de rojo, temperatura, sombras, altas luces,
-      nitidez y reducción de neblina.
-      Explica qué ajustes son prioritarios.
-      Busca un resultado natural, no exagerado.
-      No afirmes haber modificado la fotografía.
-    `
+Actúa como fotógrafo submarino profesional.
+Analiza exposición, balance de blancos,
+dominantes de color, contraste y composición.
+Recomienda ajustes conservadores de brillo,
+contraste, saturación, recuperación de rojo,
+temperatura, sombras, altas luces, nitidez
+y reducción de neblina.
+Prioriza un resultado natural.
+Explica qué ajustes realizar primero.
+No afirmes haber editado la fotografía.
+No supongas que todos los editores usan
+la misma escala de ajustes.
+`
   },
 
   facts: {
     name: "Ocean Facts",
     icon: "🌊",
-    description: "Explora el mundo marino",
-    placeholder: "Ej. Tiburón toro, mantarraya, pez payaso...",
+    description: "Aprende sobre el mundo marino.",
+    placeholder: "Ej. Tiburón toro, mantarrayas, arrecifes...",
     image: false,
     prompt: `
-      Actúa como divulgador de biología marina.
-      Explica el animal o tema solicitado.
-      Incluye nombre científico cuando corresponda,
-      distribución, características, comportamiento,
-      alimentación, conservación y curiosidades.
-      Distingue hechos de información incierta.
-      No inventes datos ni referencias.
-      Utiliza un lenguaje claro y educativo.
-    `
+Actúa como divulgador de biología marina.
+Explica el tema solicitado incluyendo,
+cuando corresponda, nombre científico,
+distribución, hábitat, alimentación,
+comportamiento, conservación y curiosidades.
+Distingue hechos de información incierta.
+No inventes referencias ni datos.
+Utiliza lenguaje claro y educativo.
+`
+  },
+
+  tags: {
+    name: "Smart Tags",
+    icon: "🏷",
+    description: "Genera etiquetas para organizar tus imágenes.",
+    placeholder: "Destino, actividad o contexto adicional...",
+    image: true,
+    prompt: `
+Analiza la fotografía y su contexto.
+Genera etiquetas útiles para una biblioteca
+de fotografía de viajes y naturaleza.
+Organízalas en:
+Especies, ubicación, ambiente, actividad,
+tipo de fotografía y colores predominantes.
+No inventes ubicaciones ni identificaciones.
+Marca las especies inciertas como probables.
+Incluye una lista final de etiquetas
+separadas por comas, lista para copiar.
+`
   }
 };
 
@@ -122,9 +172,7 @@ async function getModel() {
   }
 
   if (!app) {
-    throw new Error(
-      "Firebase no está conectado."
-    );
+    throw new Error("Firebase no está conectado.");
   }
 
   const ai = getAI(app, {
@@ -138,33 +186,106 @@ async function getModel() {
   return model;
 }
 
-function selectMode(value) {
-  if (busy) return;
+function element(tag, text, className) {
+  const el = document.createElement(tag);
 
-  mode = value;
+  if (text !== undefined) {
+    el.textContent = String(text);
+  }
 
-  const tool = tools[value];
+  if (className) {
+    el.className = className;
+  }
 
-  document.querySelectorAll(
-    "[data-wai-mode]"
-  ).forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.waiMode === value
-    );
-  });
+  return el;
+}
+
+function value(data, key) {
+  const v = data[key];
+
+  return typeof v === "string" && v.trim()
+    ? v.trim()
+    : "No determinado";
+}
+
+function storageKey() {
+  const user = auth?.currentUser;
+
+  return user
+    ? "wanders-marine-v1-" + user.uid
+    : null;
+}
+
+function readCollection() {
+  const key = storageKey();
+
+  if (!key) return [];
+
+  const raw = localStorage.getItem(key);
+
+  if (!raw) return [];
+
+  const data = JSON.parse(raw);
+
+  if (!Array.isArray(data)) {
+    throw new Error("Colección local inválida.");
+  }
+
+  return data;
+}
+
+function writeCollection(data) {
+  const key = storageKey();
+
+  if (!key) {
+    throw new Error("Inicia sesión en Wanders Cloud.");
+  }
+
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+function resetResult() {
+  lastResult = null;
+  lastText = "";
+
+  $("waiResult").replaceChildren();
+  $("waiSave").hidden = true;
+  $("waiResultCard").hidden = true;
+}
+
+function selectMode(next) {
+  if (busy || !tools[next]) return;
+
+  mode = next;
+
+  const tool = tools[next];
+
+  document.querySelectorAll("[data-wai-mode]")
+    .forEach(button => {
+      const active = button.dataset.waiMode === next;
+
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+
+  resetResult();
+  status("");
+
+  $("waiForm").hidden = next === "collection";
+  $("waiCollection").hidden = next !== "collection";
+
+  if (next === "collection") {
+    renderCollection();
+    return;
+  }
 
   $("waiTitle").textContent = tool.name;
+  $("waiDescription").textContent = tool.description;
+  $("waiText").placeholder = tool.placeholder;
 
-  $("waiDescription").textContent =
-    tool.description;
-
-  $("waiText").placeholder =
-    tool.placeholder;
-
-  $("waiResult").textContent = "";
-
-  status("");
+  $("waiUpload").textContent = tool.image
+    ? "＋ Agregar fotografía"
+    : "＋ Agregar fotografía opcional";
 }
 
 function clearPhoto() {
@@ -185,11 +306,12 @@ function selectPhoto(file) {
   if (!file) return;
 
   if (!file.type.startsWith("image/")) {
-    status("Selecciona una imagen JPG o PNG.");
+    status("Selecciona una fotografía válida.");
     return;
   }
 
   clearPhoto();
+  resetResult();
 
   photo = file;
   previewURL = URL.createObjectURL(file);
@@ -201,21 +323,16 @@ function selectPhoto(file) {
   status("Fotografía preparada.");
 }
 
-async function prepareImage(file) {
+async function resizeImage(file, size = 1600, quality = .85) {
   const bitmap = await createImageBitmap(file);
 
   try {
     const scale = Math.min(
       1,
-      1600 / Math.max(
-        bitmap.width,
-        bitmap.height
-      )
+      size / Math.max(bitmap.width, bitmap.height)
     );
 
-    const canvas = document.createElement(
-      "canvas"
-    );
+    const canvas = document.createElement("canvas");
 
     canvas.width = Math.max(
       1, Math.round(bitmap.width * scale)
@@ -225,7 +342,12 @@ async function prepareImage(file) {
       1, Math.round(bitmap.height * scale)
     );
 
-    canvas.getContext("2d").drawImage(
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#F4F3EE";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.drawImage(
       bitmap,
       0,
       0,
@@ -233,39 +355,283 @@ async function prepareImage(file) {
       canvas.height
     );
 
-    return {
-      inlineData: {
-        mimeType: "image/jpeg",
-        data: canvas
-          .toDataURL("image/jpeg", .85)
-          .split(",")[1]
-      }
-    };
+    return canvas.toDataURL("image/jpeg", quality);
 
   } finally {
     bitmap.close();
   }
 }
 
-function setBusy(value) {
-  busy = value;
+async function prepareImage(file) {
+  const image = await resizeImage(file);
 
-  $("waiStudio").querySelectorAll(
-    "button,input,textarea"
-  ).forEach(el => {
-    el.disabled = value;
-  });
+  return {
+    inlineData: {
+      mimeType: "image/jpeg",
+      data: image.split(",")[1]
+    }
+  };
+}
 
-  $("waiGenerate").textContent = value
-    ? "Analizando..."
+function setBusy(state) {
+  busy = state;
+
+  $("waiStudio")
+    .querySelectorAll("button,input,textarea")
+    .forEach(el => {
+      el.disabled = state;
+    });
+
+  $("waiGenerate").textContent = state
+    ? "Explorando..."
     : "Generar con Wanders AI";
 }
 
+function parseSpecies(text) {
+  const clean = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+
+  const start = clean.indexOf("{");
+  const end = clean.lastIndexOf("}");
+
+  if (start < 0 || end < start) {
+    throw new Error("No se recibió una ficha estructurada.");
+  }
+
+  const data = JSON.parse(clean.slice(start, end + 1));
+
+  if (!data || typeof data !== "object" ||
+      Array.isArray(data) ||
+      typeof data.commonName !== "string" ||
+      !data.commonName.trim()) {
+    throw new Error("Ficha de especie inválida.");
+  }
+
+  return data;
+}
+
+function addInfo(parent, title, content) {
+  const box = element("div", undefined, "waiInfo");
+
+  box.append(
+    element("small", title),
+    element("p", content)
+  );
+
+  parent.appendChild(box);
+}
+
+function addSection(parent, title, content) {
+  const section = element("div", undefined, "waiDetail");
+
+  section.append(
+    element("h3", title),
+    element("p", content)
+  );
+
+  parent.appendChild(section);
+}
+
+function renderSpecies(data, imageURL, target) {
+  target.replaceChildren();
+
+  const header = element("div", undefined, "waiSpeciesHeader");
+
+  if (imageURL) {
+    const image = element("img");
+
+    image.src = imageURL;
+    image.alt = value(data, "commonName");
+
+    header.appendChild(image);
+  }
+
+  const info = element("div");
+
+  info.append(
+    element("small", "WANDERS · OCEAN ID", "waiEyebrow"),
+    element("h2", value(data, "commonName")),
+    element("em", value(data, "scientificName")),
+    element(
+      "div",
+      "Confianza estimada: " + value(data, "confidence"),
+      "waiConfidence"
+    ),
+    element(
+      "p",
+      value(data, "location") + " · " + value(data, "depth")
+    )
+  );
+
+  header.appendChild(info);
+  target.appendChild(header);
+
+  const grid = element("div", undefined, "waiInfoGrid");
+
+  addInfo(grid, "Familia", value(data, "family"));
+  addInfo(grid, "Categoría", value(data, "category"));
+  addInfo(grid, "Hábitat", value(data, "habitat"));
+  addInfo(grid, "Alimentación", value(data, "diet"));
+
+  target.appendChild(grid);
+
+  addSection(
+    target,
+    "¿Cómo se identificó?",
+    value(data, "identification")
+  );
+
+  addSection(
+    target,
+    "Distribución",
+    value(data, "distribution")
+  );
+
+  addSection(
+    target,
+    "Comportamiento",
+    value(data, "behavior")
+  );
+
+  addSection(
+    target,
+    "Especies similares",
+    value(data, "similarSpecies")
+  );
+
+  addSection(
+    target,
+    "Conservación",
+    value(data, "conservation")
+  );
+
+  const curiosity = element(
+    "div", undefined, "waiCuriosity"
+  );
+
+  curiosity.append(
+    element("h3", "✦ Dato curioso"),
+    element("p", value(data, "curiosity"))
+  );
+
+  target.appendChild(curiosity);
+
+  if (Array.isArray(data.tags)) {
+    const tags = element("div", undefined, "waiTags");
+
+    data.tags
+      .filter(tag => typeof tag === "string")
+      .slice(0, 20)
+      .forEach(tag => {
+        tags.appendChild(element("span", tag));
+      });
+
+    target.appendChild(tags);
+  }
+}
+
+function inlineFormat(parent, text) {
+  const parts = text.split(
+    /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  );
+
+  parts.forEach(part => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      parent.appendChild(
+        element("strong", part.slice(2, -2))
+      );
+
+    } else if (part.startsWith("*") && part.endsWith("*")) {
+      parent.appendChild(
+        element("em", part.slice(1, -1))
+      );
+
+    } else if (part.startsWith("`") && part.endsWith("`")) {
+      parent.appendChild(
+        element("code", part.slice(1, -1))
+      );
+
+    } else {
+      parent.appendChild(document.createTextNode(part));
+    }
+  });
+}
+
+function renderText(text, target) {
+  target.replaceChildren();
+
+  let list = null;
+
+  text.split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+
+    if (!line) {
+      list = null;
+      return;
+    }
+
+    if (/^[-*_]{3,}$/.test(line)) {
+      target.appendChild(element("hr"));
+      list = null;
+      return;
+    }
+
+    if (/^#{1,6}\s/.test(line)) {
+      const heading = element("h3");
+
+      inlineFormat(
+        heading,
+        line.replace(/^#{1,6}\s+/, "")
+      );
+
+      target.appendChild(heading);
+      list = null;
+      return;
+    }
+
+    if (/^[-*•]\s/.test(line)) {
+      if (!list || list.tagName !== "UL") {
+        list = element("ul");
+        target.appendChild(list);
+      }
+
+      const item = element("li");
+
+      inlineFormat(item, line.replace(/^[-*•]\s+/, ""));
+      list.appendChild(item);
+      return;
+    }
+
+    if (/^\d+\.\s/.test(line)) {
+      if (!list || list.tagName !== "OL") {
+        list = element("ol");
+        target.appendChild(list);
+      }
+
+      const item = element("li");
+
+      inlineFormat(item, line.replace(/^\d+\.\s+/, ""));
+      list.appendChild(item);
+      return;
+    }
+
+    list = null;
+
+    const p = element("p");
+
+    inlineFormat(p, line.replace(/^>\s*/, ""));
+    target.appendChild(p);
+  });
+}
+
 async function generate() {
-  if (busy) return;
+  if (busy || mode === "collection") return;
 
   const tool = tools[mode];
   const message = $("waiText").value.trim();
+  const user = auth?.currentUser;
 
   if (tool.image && !photo) {
     status("Agrega una fotografía primero.");
@@ -277,14 +643,17 @@ async function generate() {
     return;
   }
 
-  if (!getAuth().currentUser) {
+  if (!user) {
     status("Inicia sesión en Wanders Cloud.");
     return;
   }
 
-  setBusy(true);
+  const currentSession = session;
+  const currentMode = mode;
+  const currentPhoto = photo;
 
-  $("waiResult").textContent = "";
+  setBusy(true);
+  resetResult();
 
   try {
     status("Conectando con Ocean Intelligence...");
@@ -292,210 +661,659 @@ async function generate() {
     const aiModel = await getModel();
 
     const prompt = `
-      Responde en español.
-      ${tool.prompt}
+Responde en español.
+${tool.prompt}
 
-      Contexto proporcionado por el usuario:
-      ${message || "Sin contexto adicional."}
+Contexto proporcionado por el usuario:
+${message || "Sin contexto adicional."}
 
-      Organiza la respuesta en secciones breves.
-    `;
+Considera el contexto junto con la imagen.
+No inventes datos que el usuario no proporcionó.
+`;
 
     const parts = [prompt];
 
-    if (photo) {
-      parts.push(await prepareImage(photo));
+    if (currentPhoto) {
+      parts.push(await prepareImage(currentPhoto));
     }
 
-    const result = await aiModel.generateContent(
-      parts
-    );
+    const result = await aiModel.generateContent(parts);
+
+    if (
+      currentSession !== session ||
+      auth?.currentUser?.uid !== user.uid
+    ) {
+      return;
+    }
 
     const answer = result.response.text();
 
-    $("waiResult").textContent =
-      answer || "No se recibió una respuesta.";
+    if (!answer || !answer.trim()) {
+      throw new Error("No se recibió una respuesta.");
+    }
+
+    lastText = answer;
+
+    $("waiResultCard").hidden = false;
+
+    if (currentMode === "species") {
+      let data;
+
+      try {
+        data = parseSpecies(answer);
+      } catch (_) {
+        renderText(answer, $("waiResult"));
+
+        status(
+          "Análisis terminado. La respuesta no tiene formato de ficha."
+        );
+
+        return;
+      }
+
+      const thumbnail = await resizeImage(
+        currentPhoto, 420, .75
+      );
+
+      if (
+        currentSession !== session ||
+        auth?.currentUser?.uid !== user.uid
+      ) {
+        return;
+      }
+
+      lastResult = {
+        id: crypto.randomUUID(),
+        date: new Date().toISOString(),
+        context: message,
+        data,
+        image: thumbnail,
+        owner: user.uid
+      };
+
+      renderSpecies(
+        data,
+        thumbnail,
+        $("waiResult")
+      );
+
+      lastText = $("waiResult").innerText;
+      $("waiSave").hidden = false;
+
+    } else {
+      renderText(answer, $("waiResult"));
+      lastText = $("waiResult").innerText;
+    }
 
     status("✓ Análisis terminado.");
 
   } catch (error) {
     console.error("Wanders AI:", error);
 
-    status(
-      "No se pudo completar: " + error.message
-    );
+    if (currentSession === session) {
+      status("No se pudo completar: " + error.message);
+    }
 
   } finally {
     setBusy(false);
   }
 }
 
+function saveSighting() {
+  if (!lastResult) return;
+
+  if (lastResult.owner !== auth?.currentUser?.uid) {
+    status("La sesión cambió. Realiza un nuevo análisis.");
+    return;
+  }
+
+  try {
+    const collection = readCollection();
+
+    if (collection.some(item => item.id === lastResult.id)) {
+      status("Este avistamiento ya está guardado.");
+      return;
+    }
+
+    collection.unshift(lastResult);
+
+    writeCollection(collection);
+
+    $("waiSave").hidden = true;
+
+    status("✓ Avistamiento guardado en Marine Collection.");
+
+  } catch (error) {
+    status("No se pudo guardar: " + error.message);
+  }
+}
+
+function renderCollection() {
+  const container = $("waiCollectionList");
+
+  container.replaceChildren();
+
+  if (!auth?.currentUser) {
+    $("waiCollectionCount").textContent = "";
+
+    container.appendChild(
+      element("p", "Inicia sesión en Wanders Cloud.")
+    );
+
+    return;
+  }
+
+  let collection;
+
+  try {
+    collection = readCollection();
+  } catch (error) {
+    container.appendChild(
+      element("p", "No se pudo leer la colección: " + error.message)
+    );
+    return;
+  }
+
+  const search = $("waiSearch").value
+    .trim()
+    .toLocaleLowerCase("es");
+
+  const filtered = collection.filter(item => {
+    const text = [
+      item.data?.commonName,
+      item.data?.scientificName,
+      item.data?.location,
+      item.context
+    ].join(" ").toLocaleLowerCase("es");
+
+    return text.includes(search);
+  });
+
+  $("waiCollectionCount").textContent =
+    collection.length + " avistamientos guardados";
+
+  if (!filtered.length) {
+    container.appendChild(
+      element(
+        "p",
+        collection.length
+          ? "No se encontraron coincidencias."
+          : "Tu colección comienza con tu primer avistamiento."
+      )
+    );
+
+    return;
+  }
+
+  filtered.forEach(item => {
+    if (!item.data) return;
+
+    const card = element("article", undefined, "waiMarineCard");
+
+    if (
+      typeof item.image === "string" &&
+      item.image.startsWith("data:image/jpeg;base64,")
+    ) {
+      const img = element("img");
+
+      img.src = item.image;
+      img.alt = value(item.data, "commonName");
+      img.loading = "lazy";
+
+      card.appendChild(img);
+    }
+
+    const body = element("div", undefined, "waiMarineBody");
+
+    body.append(
+      element("h3", value(item.data, "commonName")),
+      element("em", value(item.data, "scientificName")),
+      element("p", value(item.data, "location")),
+      element("small", new Date(item.date).toLocaleDateString("es-MX"))
+    );
+
+    const actions = element("div", undefined, "waiActions");
+
+    const view = element("button", "Ver ficha");
+
+    view.onclick = () => {
+      $("waiCollectionDetail").hidden = false;
+
+      renderSpecies(
+        item.data,
+        typeof item.image === "string" &&
+        item.image.startsWith("data:image/jpeg;base64,")
+          ? item.image
+          : null,
+        $("waiCollectionDetailBody")
+      );
+
+      $("waiCollectionDetail").scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    };
+
+    const remove = element("button", "Eliminar");
+
+    remove.onclick = () => {
+      if (!confirm("¿Eliminar este avistamiento?")) return;
+
+      try {
+        writeCollection(
+          readCollection().filter(entry => entry.id !== item.id)
+        );
+
+        $("waiCollectionDetail").hidden = true;
+        $("waiCollectionDetailBody").replaceChildren();
+
+        renderCollection();
+
+      } catch (error) {
+        alert("No se pudo eliminar: " + error.message);
+      }
+    };
+
+    actions.append(view, remove);
+    body.appendChild(actions);
+    card.appendChild(body);
+
+    container.appendChild(card);
+  });
+}
+
 function installStyles() {
   const style = document.createElement("style");
 
   style.textContent = `
-    #waiStudio {
-      color: #183B40;
-      font-family: inherit;
-      max-width: 1000px;
-      margin: 0 auto;
-      padding: 20px 0;
-    }
+#waiStudio {
+  color: #183B40;
+  font-family: Montserrat, inherit;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 18px 0 100px;
+}
 
-    #waiStudio * {
-      box-sizing: border-box;
-    }
+#waiStudio * {
+  box-sizing: border-box;
+}
 
-    .waiHero {
-      background: #183B40;
-      color: #F4F3EE;
-      border-radius: 24px;
-      padding: 28px;
-      margin-bottom: 20px;
-    }
+#waiStudio [hidden] {
+  display: none !important;
+}
 
-    .waiHero small {
-      letter-spacing: 3px;
-      color: #A4C3AD;
-    }
+#waiStudio h2,
+#waiStudio h3,
+#waiStudio p {
+  color: #183B40;
+  overflow-wrap: anywhere;
+}
 
-    .waiHero h1 {
-      color: #F4F3EE;
-      margin: 10px 0;
-      font-size: 30px;
-    }
+#waiStudio p {
+  line-height: 1.7;
+}
 
-    .waiTools {
-      display: grid;
-      grid-template-columns: repeat(4,1fr);
-      gap: 10px;
-      margin-bottom: 20px;
-    }
+.waiHero {
+  background: #A4C3AD;
+  border-radius: 24px;
+  padding: 28px;
+  margin: 16px 0;
+}
 
-    #waiStudio button {
-      font-family: inherit;
-      cursor: pointer;
-      border-radius: 12px;
-      border: 1px solid #A4C3AD;
-      background: #F4F3EE;
-      color: #183B40;
-      padding: 12px;
-    }
+.waiHero h1 {
+  color: #183B40;
+  font-size: 30px;
+  margin: 10px 0;
+}
 
-    .waiTool {
-      min-height: 90px;
-      text-align: left;
-    }
+.waiHero small,
+.waiEyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
 
-    .waiTool span {
-      display: block;
-      font-size: 24px;
-      margin-bottom: 8px;
-    }
+.waiTools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
 
-    #waiStudio .waiTool.active {
-      background: #A4C3AD;
-      border-color: #648C76;
-    }
+#waiStudio button {
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid #A4C3AD;
+  border-radius: 12px;
+  background: #F4F3EE;
+  color: #183B40;
+  padding: 12px;
+  font-size: 13px;
+}
 
-    .waiCard {
-      background: #F4F3EE;
-      border: 1px solid #A4C3AD;
-      border-radius: 20px;
-      padding: 20px;
-      margin-bottom: 16px;
-    }
+#waiStudio button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
 
-    #waiText {
-      width: 100%;
-      min-height: 110px;
-      resize: vertical;
-      padding: 15px;
-      background: #F4F3EE;
-      color: #183B40;
-      border: 1px solid #A4C3AD;
-      border-radius: 12px;
-      font-family: inherit;
-      font-size: 16px;
-      margin: 12px 0;
-    }
+#waiStudio .waiTool {
+  min-height: 100px;
+  text-align: left;
+  font-weight: 600;
+}
 
-    #waiPreview {
-      width: 100%;
-      max-height: 340px;
-      object-fit: contain;
-      border-radius: 14px;
-      background: #101D20;
-      margin: 12px 0;
-    }
+.waiTool span {
+  display: block;
+  font-size: 25px;
+  margin-bottom: 8px;
+}
 
-    #waiStudio [hidden] {
-      display: none !important;
-    }
+#waiStudio .waiTool.active {
+  background: #A4C3AD;
+  border-color: #648C76;
+}
 
-    #waiStudio #waiGenerate {
-      background: #183B40;
-      color: #F4F3EE;
-      width: 100%;
-      font-weight: 600;
-      padding: 16px;
-      margin-top: 12px;
-    }
+.waiCard {
+  background: #F4F3EE;
+  border: 1px solid #A4C3AD;
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
 
-    #waiStudio button:disabled {
-      opacity: .55;
-      cursor: wait;
-    }
+#waiText,
+#waiSearch {
+  width: 100%;
+  padding: 15px;
+  background: #F4F3EE;
+  color: #183B40;
+  border: 1px solid #A4C3AD;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  margin: 12px 0;
+}
 
-    #waiResult {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      line-height: 1.8;
-      font-size: 14px;
-      color: #183B40;
-    }
+#waiText {
+  min-height: 100px;
+  resize: vertical;
+}
 
-    #waiStatus {
-      color: #183B40;
-      font-size: 13px;
-      margin: 12px 0;
-    }
+#waiPreview {
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  background: #101D20;
+  border-radius: 16px;
+  margin: 12px 0;
+}
 
-    .waiActions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+#waiStudio #waiGenerate {
+  width: 100%;
+  padding: 16px;
+  margin-top: 15px;
+  background: #183B40;
+  color: #F4F3EE;
+  font-weight: 600;
+}
 
-    #waiLaunch {
-      background: #A4C3AD;
-      color: #183B40;
-      border: 1px solid #648C76;
-      border-radius: 16px;
-      padding: 16px;
-      width: 100%;
-      margin: 16px 0;
-      font-family: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
+#waiStudio #waiSave {
+  background: #A4C3AD;
+  color: #183B40;
+  font-weight: 600;
+}
 
-    @media(max-width:700px) {
-      .waiTools {
-        grid-template-columns: repeat(2,1fr);
-      }
+#waiStatus {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
 
-      .waiHero {
-        padding: 20px;
-      }
+.waiActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
 
-      .waiCard {
-        padding: 15px;
-      }
-    }
-  `;
+.waiSpeciesHeader {
+  display: grid;
+  grid-template-columns: 150px minmax(0,1fr);
+  gap: 20px;
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #A4C3AD;
+}
+
+.waiSpeciesHeader > img {
+  width: 100%;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+.waiSpeciesHeader h2 {
+  font-size: 25px;
+  line-height: 1.3;
+  margin: 10px 0;
+}
+
+.waiConfidence {
+  display: inline-block;
+  border-radius: 30px;
+  background: #A4C3AD;
+  padding: 7px 12px;
+  margin-top: 12px;
+  font-size: 11px;
+}
+
+.waiInfoGrid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.waiInfo {
+  border: 1px solid #A4C3AD;
+  padding: 14px;
+  border-radius: 14px;
+}
+
+.waiInfo small {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.waiInfo p {
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+.waiDetail {
+  border-bottom: 1px solid #A4C3AD;
+  padding: 8px 0 14px;
+}
+
+.waiDetail h3 {
+  font-size: 16px;
+}
+
+.waiDetail p {
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+
+.waiCuriosity {
+  background: #A4C3AD;
+  padding: 18px;
+  border-radius: 16px;
+  margin: 18px 0;
+}
+
+.waiCuriosity h3 {
+  margin-top: 0;
+}
+
+.waiTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 16px 0;
+}
+
+.waiTags span {
+  background: #A4C3AD;
+  color: #183B40;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 11px;
+}
+
+#waiResult {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+#waiResult h3 {
+  margin-top: 22px;
+  font-size: 17px;
+}
+
+#waiResult hr {
+  border: 0;
+  border-top: 1px solid #A4C3AD;
+  margin: 20px 0;
+}
+
+#waiCollectionList {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 14px;
+}
+
+.waiMarineCard {
+  border: 1px solid #A4C3AD;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.waiMarineCard > img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+}
+
+.waiMarineBody {
+  padding: 14px;
+}
+
+.waiMarineBody h3 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+
+.waiMarineBody em {
+  font-size: 12px;
+}
+
+.waiMarineBody p {
+  font-size: 13px;
+}
+
+#waiCollectionDetail {
+  margin-top: 20px;
+  scroll-margin-top: 20px;
+}
+
+#waiLaunch {
+  background: #A4C3AD;
+  color: #183B40;
+  border: 1px solid #648C76;
+  border-radius: 16px;
+  padding: 16px;
+  width: 100%;
+  margin: 16px 0;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media(max-width:700px) {
+  .waiTools {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+
+  .waiCard {
+    padding: 15px;
+  }
+
+  .waiHero {
+    padding: 20px;
+  }
+
+  .waiSpeciesHeader {
+    grid-template-columns: 95px minmax(0,1fr);
+    gap: 12px;
+  }
+
+  .waiSpeciesHeader h2 {
+    font-size: 19px;
+  }
+
+  #waiCollectionList {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+
+  .waiMarineCard > img {
+    height: 150px;
+  }
+}
+
+@media(max-width:380px) {
+  #waiCollectionList {
+    grid-template-columns: 1fr;
+  }
+}
+`;
 
   document.head.appendChild(style);
+}
+
+async function connectAuth() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      auth = getAuth(getApp());
+      break;
+    } catch (_) {
+      await new Promise(r => setTimeout(r, 250));
+    }
+  }
+
+  if (!auth) {
+    status("Firebase no está conectado.");
+    return;
+  }
+
+  onAuthStateChanged(auth, () => {
+    session++;
+
+    resetResult();
+    clearPhoto();
+
+    $("waiText").value = "";
+    $("waiSearch").value = "";
+    $("waiCollectionList").replaceChildren();
+    $("waiCollectionDetailBody").replaceChildren();
+    $("waiCollectionDetail").hidden = true;
+
+    status("");
+
+    if (mode === "collection") {
+      renderCollection();
+    }
+  });
 }
 
 function init() {
@@ -516,162 +1334,180 @@ function init() {
   page.className = "page";
 
   page.innerHTML = `
-    <div id="waiStudio">
+<div id="waiStudio">
 
-      <button id="waiBack">
-        ← Volver al inicio
+  <button id="waiBack">← Volver al inicio</button>
+
+  <div class="waiHero">
+    <small>WANDERS STUDIO 9.1</small>
+    <h1>Ocean Intelligence</h1>
+    <p>Explore. Capture. Create.</p>
+  </div>
+
+  <div class="waiTools">
+    ${Object.entries(tools).map(([key, tool]) => `
+      <button class="waiTool" data-wai-mode="${key}">
+        <span>${tool.icon}</span>
+        ${tool.name}
       </button>
+    `).join("")}
+  </div>
 
-      <div class="waiHero">
-        <small>WANDERS STUDIO 9.0</small>
-        <h1>Ocean Intelligence</h1>
-        <p>Explore. Discover. Create.</p>
-      </div>
+  <div id="waiForm" class="waiCard">
+    <h2 id="waiTitle"></h2>
+    <p id="waiDescription"></p>
 
-      <div class="waiTools">
-        ${Object.entries(tools).map(
-          ([key, tool]) => `
-            <button
-              class="waiTool"
-              data-wai-mode="${key}">
-              <span>${tool.icon}</span>
-              ${tool.name}
-            </button>
-          `
-        ).join("")}
-      </div>
+    <div class="waiActions">
+      <button id="waiUpload">＋ Agregar fotografía</button>
+      <button id="waiRemove" hidden>Quitar fotografía</button>
+    </div>
 
-      <div class="waiCard">
-        <h2 id="waiTitle"></h2>
-        <p id="waiDescription"></p>
+    <input id="waiPhoto" type="file" accept="image/*" hidden>
 
-        <div class="waiActions">
-          <button id="waiUpload">
-            ＋ Agregar fotografía
-          </button>
+    <img id="waiPreview" hidden alt="Fotografía para analizar">
 
-          <button id="waiRemove" hidden>
-            Quitar fotografía
-          </button>
-        </div>
+    <textarea id="waiText"></textarea>
 
-        <input
-          id="waiPhoto"
-          type="file"
-          accept="image/*"
-          hidden>
+    <small>
+      Al generar, la imagen y el texto se envían a Gemini.
+      No incluyas información confidencial.
+    </small>
 
-        <img id="waiPreview" hidden
-          alt="Fotografía para analizar">
+    <button id="waiGenerate">Generar con Wanders AI</button>
 
-        <textarea id="waiText"></textarea>
+    <div id="waiStatus" role="status"></div>
+  </div>
 
-        <small>
-          Al generar, la imagen y el texto
-          se envían a Gemini para su análisis.
-          No incluyas información confidencial.
-        </small>
+  <div id="waiResultCard" class="waiCard" hidden>
+    <small>OCEAN INTELLIGENCE · RESULTADO</small>
 
-        <button id="waiGenerate">
-          Generar con Wanders AI
-        </button>
+    <div id="waiResult"></div>
 
-        <div id="waiStatus"></div>
-      </div>
+    <div class="waiActions">
+      <button id="waiSave" hidden>＋ Guardar avistamiento</button>
+      <button id="waiCopy">Copiar resultado</button>
+      <button id="waiClear">Nuevo análisis</button>
+    </div>
+  </div>
 
-      <div class="waiCard">
-        <h3>Resultado</h3>
+  <div id="waiCollection" hidden>
 
-        <div id="waiResult"></div>
+    <div class="waiCard">
+      <small>WANDERS · MARINE COLLECTION</small>
 
-        <div class="waiActions">
-          <button id="waiCopy">
-            Copiar resultado
-          </button>
+      <h2>Mi colección marina</h2>
 
-          <button id="waiClear">
-            Nuevo análisis
-          </button>
-        </div>
-      </div>
+      <p>Cada inmersión, un nuevo descubrimiento.</p>
+
+      <strong id="waiCollectionCount"></strong>
+
+      <input id="waiSearch"
+        type="search"
+        placeholder="Buscar especie o destino...">
 
       <small>
-        La inteligencia artificial puede cometer
-        errores. Verifica las identificaciones
-        de especies con fuentes especializadas.
+        Colección guardada en este navegador.
+        Todavía no está sincronizada con Wanders Cloud.
       </small>
 
+      <div class="waiActions">
+        <button id="waiNewSighting">＋ Nuevo avistamiento</button>
+      </div>
     </div>
-  `;
+
+    <div id="waiCollectionList"></div>
+
+    <div id="waiCollectionDetail" class="waiCard" hidden>
+      <button id="waiCloseDetail">Cerrar ficha</button>
+      <div id="waiCollectionDetailBody"></div>
+    </div>
+
+  </div>
+
+  <small>
+    Las identificaciones y los datos generados por IA
+    pueden contener errores. Verifica la información
+    con fuentes especializadas.
+  </small>
+
+</div>
+`;
 
   home.after(page);
 
   const launch = document.createElement("button");
 
   launch.id = "waiLaunch";
-
-  launch.textContent =
-    "✦ Wanders AI — Ocean Intelligence";
+  launch.textContent = "✦ Wanders AI — Ocean Intelligence";
 
   home.appendChild(launch);
 
-  launch.onclick = () => {
-    openSection("wandersAI");
-  };
+  launch.onclick = () => openSection("wandersAI");
 
-  $("waiBack").onclick = () => {
-    openSection("home");
-  };
+  $("waiBack").onclick = () => openSection("home");
 
-  $("waiUpload").onclick = () => {
-    $("waiPhoto").click();
-  };
+  $("waiUpload").onclick = () => $("waiPhoto").click();
 
   $("waiPhoto").onchange = event => {
     selectPhoto(event.target.files[0]);
   };
 
-  $("waiRemove").onclick = clearPhoto;
+  $("waiRemove").onclick = () => {
+    clearPhoto();
+    resetResult();
+    status("");
+  };
 
   $("waiGenerate").onclick = generate;
 
-  $("waiCopy").onclick = async () => {
-    const answer = $("waiResult").textContent;
+  $("waiSave").onclick = saveSighting;
 
-    if (!answer) return;
+  $("waiSearch").oninput = renderCollection;
+
+  $("waiNewSighting").onclick = () => {
+    clearPhoto();
+    $("waiText").value = "";
+    selectMode("species");
+  };
+
+  $("waiCloseDetail").onclick = () => {
+    $("waiCollectionDetail").hidden = true;
+    $("waiCollectionDetailBody").replaceChildren();
+  };
+
+  $("waiCopy").onclick = async () => {
+    if (!lastText) return;
 
     try {
-      await navigator.clipboard.writeText(answer);
+      await navigator.clipboard.writeText(lastText);
       status("✓ Resultado copiado.");
     } catch (_) {
-      status("Selecciona y copia el texto manualmente.");
+      status("Selecciona y copia el resultado manualmente.");
     }
   };
 
   $("waiClear").onclick = () => {
     clearPhoto();
     $("waiText").value = "";
-    $("waiResult").textContent = "";
+    resetResult();
     status("");
   };
 
-  page.querySelectorAll(
-    "[data-wai-mode]"
-  ).forEach(button => {
-    button.onclick = () => {
-      selectMode(button.dataset.waiMode);
-    };
-  });
+  page.querySelectorAll("[data-wai-mode]")
+    .forEach(button => {
+      button.onclick = () => {
+        selectMode(button.dataset.waiMode);
+      };
+    });
 
   selectMode("species");
+  connectAuth();
 
-  console.log("Wanders AI 9.0 — Ready");
+  console.log("Wanders AI 9.1 — Ready");
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener(
-    "DOMContentLoaded", init
-  );
+  document.addEventListener("DOMContentLoaded", init);
 } else {
   init();
 }
