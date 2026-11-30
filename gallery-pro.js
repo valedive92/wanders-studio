@@ -69,6 +69,14 @@
   }
 
   let data = readStorage();
+  window.wandersRefreshGallery = function () {
+  data = readStorage();
+  selected.clear();
+  currentAlbum = "all";
+  refresh();
+
+  status("✓ Organización restaurada desde Wanders Cloud.");
+};
 
   function saveStorage() {
 
