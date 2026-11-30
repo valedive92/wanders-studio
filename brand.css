@@ -1,8 +1,6 @@
 
-/* ==========================================
-   WANDERS STUDIO 4.0
-   OFFICIAL BRAND EDITION
-   ========================================== */
+/* WANDERS STUDIO 4.0
+   OCEAN EDITION */
 
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
 
@@ -13,175 +11,435 @@
   --sea-green: #A4C3AD;
   --pearl-white: #F4F3EE;
 
-  --bg: var(--ocean-black);
-  --surface: var(--deep-ocean);
-  --accent: var(--sea-green);
-  --primary: var(--forest-green);
-  --text: var(--pearl-white);
-  --muted: var(--sea-green);
-  --border: var(--forest-green);
+  --bg: var(--pearl-white);
+  --surface: var(--sea-green);
+  --accent: var(--forest-green);
+  --primary: var(--deep-ocean);
+  --text: var(--ocean-black);
+  --muted: var(--deep-ocean);
+  --border: var(--sea-green);
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-/* TIPOGRAFÍA */
-
-html,
-body,
-button,
-input,
-select,
-textarea {
+html, body, button, input, select, textarea {
   font-family: 'Montserrat', sans-serif !important;
 }
 
 body {
-  background: var(--ocean-black) !important;
-  color: var(--pearl-white) !important;
+  background: var(--pearl-white) !important;
+  color: var(--ocean-black) !important;
 }
 
 h1, h2, h3, h4 {
-  color: var(--pearl-white) !important;
-  font-weight: 700;
-  letter-spacing: -0.5px;
+  color: var(--deep-ocean) !important;
+  letter-spacing: -.6px;
 }
 
-p, label {
-  color: var(--sea-green);
+p, label, small {
+  color: var(--deep-ocean);
 }
-
-/* NAVEGACIÓN */
-
-header,
-nav,
-.topbar,
-.bottom-nav,
-.sidebar {
-  background: var(--ocean-black) !important;
-  border-color: var(--forest-green) !important;
-  color: var(--pearl-white) !important;
-}
-
-/* TARJETAS Y PANELES */
-
-.card,
-.panel,
-.hero,
-.hero-card,
-.feature-card,
-.stat-card,
-.tool-card,
-#drivePanel,
-#wcsPanel {
-  background: var(--deep-ocean) !important;
-  background-image: none !important;
-  border-color: var(--forest-green) !important;
-  color: var(--pearl-white) !important;
-  box-shadow: none !important;
-  border-radius: 18px;
-}
-
-/* BOTONES */
 
 button {
-  font-weight: 600 !important;
-  border-color: var(--forest-green) !important;
-  background-color: var(--deep-ocean) !important;
-  background-image: none !important;
-  color: var(--pearl-white) !important;
+  background: var(--pearl-white) !important;
+  color: var(--deep-ocean) !important;
+  border: 1px solid var(--sea-green) !important;
+  font-weight: 600;
   box-shadow: none !important;
-  transition:
-    background-color .2s ease,
-    color .2s ease,
-    border-color .2s ease;
+  transition: transform .25s ease,
+              background .25s ease;
 }
 
 button:hover:not(:disabled) {
   background-color: var(--sea-green) !important;
-  color: var(--ocean-black) !important;
 }
 
-button.primary,
-button.btn-primary,
-button.active,
-button[aria-selected="true"] {
-  background-color: var(--forest-green) !important;
-  color: var(--ocean-black) !important;
-  border-color: var(--sea-green) !important;
+button:focus-visible {
+  outline: 2px solid var(--deep-ocean);
+  outline-offset: 3px;
 }
 
 button:disabled {
   opacity: .45;
-  cursor: not-allowed;
 }
 
-/* CAMPOS DE TEXTO */
+button.primary {
+  background: var(--deep-ocean) !important;
+  color: var(--pearl-white) !important;
+  border-radius: 30px;
+  padding: 14px 25px;
+}
+
+button.active,
+button[aria-selected="true"] {
+  background: var(--sea-green) !important;
+  color: var(--deep-ocean) !important;
+}
+
+/* ENCABEZADO */
+
+body > header {
+  background: var(--pearl-white) !important;
+  border-color: var(--sea-green) !important;
+  box-shadow: none !important;
+}
+
+.brand h1 {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -2px;
+}
+
+.brand h1 span {
+  color: var(--forest-green);
+}
+
+.brand p {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 3px;
+}
+
+.profile {
+  background: var(--sea-green) !important;
+  color: var(--deep-ocean) !important;
+  border-radius: 50% !important;
+}
+
+/* PORTADA */
+
+#home {
+  max-width: 1180px;
+  margin: auto;
+}
+
+#home .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 300px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 38px;
+  background: var(--sea-green) !important;
+  border: none !important;
+  border-radius: 30px;
+  box-shadow: none !important;
+}
+
+#home .hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 2%;
+  top: 5%;
+  width: 48%;
+  height: 90%;
+  background: url('whale.png') center / contain no-repeat;
+  pointer-events: none;
+  animation: oceanFloat 7s ease-in-out infinite;
+}
+
+#home .hero .eyebrow {
+  color: var(--deep-ocean) !important;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  margin-bottom: 18px;
+}
+
+#home .hero h2 {
+  max-width: 52%;
+  font-size: clamp(30px, 4vw, 54px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -2px;
+  margin: 0 0 16px;
+}
+
+#home .hero p {
+  max-width: 48%;
+  font-size: 14px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+
+#home .section-title {
+  margin-top: 32px;
+  margin-bottom: 18px;
+}
+
+#home .section-title h2 {
+  font-size: 21px;
+  font-weight: 600;
+}
+
+/* TARJETAS CREATIVAS */
+
+#home .modules {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#home .module {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 230px;
+  padding: 20px;
+  border-radius: 24px !important;
+  background: var(--pearl-white) !important;
+  border: 1px solid var(--sea-green) !important;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+#home .module:hover {
+  transform: translateY(-5px);
+  background: var(--sea-green) !important;
+}
+
+#home .module-icon {
+  display: none !important;
+}
+
+#home .module::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 125px;
+  margin-bottom: auto;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  transition: transform .5s ease;
+}
+
+#home .module:hover::before {
+  transform: translateY(-5px) rotate(-3deg);
+}
+
+#home .module:nth-child(1)::before {
+  background-image: url('fish.png');
+}
+
+#home .module:nth-child(2)::before {
+  background-image: url('manta.png');
+}
+
+#home .module:nth-child(3)::before {
+  background-image: url('shark.png');
+}
+
+#home .module:nth-child(4)::before {
+  background-image: url('dolphins.png');
+}
+
+#home .module strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--deep-ocean) !important;
+}
+
+#home .module small {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--deep-ocean) !important;
+}
+
+/* COLECCIÓN */
+
+#home .stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+#home .stats > div {
+  background: var(--pearl-white) !important;
+  border: 1px solid var(--sea-green);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: none !important;
+}
+
+#home .stats strong {
+  color: var(--deep-ocean) !important;
+  font-size: 30px;
+  font-weight: 600;
+}
+
+/* PANELES Y CONTROLES */
+
+.card,
+.panel,
+.empty-state,
+#drivePanel,
+#wcsPanel,
+#sgStudio {
+  background: var(--pearl-white) !important;
+  color: var(--deep-ocean) !important;
+  border-color: var(--sea-green) !important;
+  box-shadow: none !important;
+}
 
 input:not([type="range"]):not([type="color"]),
 select,
 textarea {
-  background: var(--ocean-black) !important;
-  color: var(--pearl-white) !important;
+  background: var(--pearl-white) !important;
+  color: var(--deep-ocean) !important;
   border-color: var(--forest-green) !important;
 }
-
-input::placeholder,
-textarea::placeholder {
-  color: var(--sea-green) !important;
-}
-
-input:focus,
-select:focus,
-textarea:focus {
-  outline: 1px solid var(--sea-green);
-}
-
-/* CONTROLES DE EDICIÓN */
 
 input[type="range"],
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: var(--sea-green) !important;
+  accent-color: var(--forest-green) !important;
 }
 
-/* ENLACES Y ESTADOS */
-
-a,
-#wcsStatus,
-.status,
-.accent {
-  color: var(--sea-green) !important;
+input::placeholder {
+  color: var(--deep-ocean);
+  opacity: .7;
 }
 
-/* VENTANAS */
-
-dialog,
-.modal,
-.modal-content {
-  background: var(--deep-ocean) !important;
-  color: var(--pearl-white) !important;
+.upload-area {
+  background: var(--pearl-white) !important;
   border-color: var(--forest-green) !important;
+  color: var(--deep-ocean) !important;
+  border-radius: 24px;
 }
 
-/* SCROLL */
-
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+.editor-sidebar {
+  background: var(--pearl-white) !important;
+  color: var(--deep-ocean) !important;
+  border-color: var(--sea-green) !important;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--ocean-black);
+.editor-preview,
+.ocean-compare {
+  background: var(--ocean-black) !important;
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--forest-green);
-  border-radius: 10px;
+/* NAVEGACIÓN */
+
+.bottom-nav {
+  background: var(--pearl-white) !important;
+  border-top: 1px solid var(--sea-green) !important;
+  box-shadow: none !important;
 }
 
-::selection {
-  background: var(--sea-green);
-  color: var(--ocean-black);
+.bottom-nav button {
+  background: transparent !important;
+  border: none !important;
+  color: var(--deep-ocean) !important;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 16px;
 }
 
-/* FIN - WANDERS BRAND 4.0 */
+.bottom-nav button:hover,
+.bottom-nav button.active {
+  background: var(--sea-green) !important;
+}
+
+.bottom-nav button span {
+  color: var(--deep-ocean) !important;
+}
+
+/* MOVIMIENTO */
+
+@keyframes oceanFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  #home .modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #home .hero {
+    padding: 28px;
+  }
+}
+
+/* MÓVIL */
+
+@media (max-width: 600px) {
+  #home .hero {
+    min-height: 390px;
+    padding: 24px;
+    justify-content: flex-end;
+  }
+
+  #home .hero::after {
+    top: 8px;
+    right: 8%;
+    width: 84%;
+    height: 45%;
+  }
+
+  #home .hero h2 {
+    max-width: 100%;
+    font-size: 34px;
+  }
+
+  #home .hero p {
+    max-width: 100%;
+    font-size: 12px;
+  }
+
+  #home .hero .eyebrow {
+    font-size: 9px;
+    margin-bottom: 12px;
+  }
+
+  #home .modules {
+    gap: 12px;
+  }
+
+  #home .module {
+    padding: 15px;
+    min-height: 190px;
+    border-radius: 20px !important;
+  }
+
+  #home .module::before {
+    height: 95px;
+  }
+
+  #home .module strong {
+    font-size: 14px;
+  }
+
+  #home .module small {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #home .hero::after {
+    animation: none;
+  }
+
+  #home .module,
+  #home .module::before {
+    transition: none;
+  }
+}
+
+/* END — OCEAN EDITION */
