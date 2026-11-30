@@ -273,7 +273,29 @@ function installInterface() {
   $("wcsLoad").onclick = loadGallery;
 }
 
-installInterface();
+await new Promise((resolve, reject) => {
+  const start = Date.now();
+
+  function waitForGallery() {
+    if ($("sgStudio")) {
+      installInterface();
+
+      if ($("wcsSave") && $("wcsLoad")) {
+        resolve();
+        return;
+      }
+    }
+
+    if (Date.now() - start > 10000) {
+      reject(new Error("Cloud Sync: Smart Gallery no disponible"));
+      return;
+    }
+
+    setTimeout(waitForGallery, 100);
+  }
+
+  waitForGallery();
+});
 
 onAuthStateChanged(auth, async user => {
 
