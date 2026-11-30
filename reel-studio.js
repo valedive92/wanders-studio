@@ -1,197 +1,479 @@
 
-// WANDERS REEL STUDIO 7.0
+// WANDERS REEL STUDIO 7.1
+// Creator Edition
 (() => {
   "use strict";
 
   const $ = id => document.getElementById(id);
+
   let clips = [];
-  let selected = null;
+  let selected = 0;
   let music = null;
+  let musicURL = null;
   let engine = null;
   let busy = false;
+  let continuous = false;
+  let generation = 0;
+  let playing = false;
+
+  const formats = {
+    vertical: [720, 1280],
+    horizontal: [1280, 720],
+    square: [720, 720]
+  };
+
+  const presets = {
+    natural: "",
+    shark: "eq=contrast=1.08:saturation=0.92",
+    tropical: "eq=brightness=0.02:saturation=1.15",
+    deep: "colorbalance=rs=0.08,eq=contrast=1.08",
+    cinematic: "eq=contrast=1.12:saturation=0.90"
+  };
 
   function status(message) {
     $("wrStatus").textContent = message;
   }
 
-  function metadata(url) {
+  function time(seconds) {
+    seconds = Math.max(0, seconds || 0);
+
+    return (
+      Math.floor(seconds / 60)
+        .toString().padStart(2, "0") +
+      ":" +
+      Math.floor(seconds % 60)
+        .toString().padStart(2, "0")
+    );
+  }
+
+  function duration() {
+    return clips.reduce(
+      (sum, c) => sum + c.end - c.start, 0
+    );
+  }
+
+  function current() {
+    return clips[selected];
+  }
+
+  function pause() {
+    playing = false;
+    continuous = false;
+
+    $("wrPreview").pause();
+    $("wrAudio").pause();
+
+    $("wrPlay").textContent = "▶ Reproducir reel";
+  }
+
+  function setBusy(value) {
+    busy = value;
+
+    $("wrStudio").querySelectorAll(
+      "button,input,select"
+    ).forEach(el => {
+      el.disabled = value;
+    });
+  }
+
+  function inspectVideo(url) {
     return new Promise((resolve, reject) => {
       const video = document.createElement("video");
-      video.preload = "metadata";
-      video.onloadedmetadata = () => {
-        const duration = video.duration;
+
+      video.muted = true;
+      video.preload = "auto";
+      video.playsInline = true;
+
+      let finished = false;
+
+      function finish(error, result) {
+        if (finished) return;
+
+        finished = true;
+        clearTimeout(timer);
+
+        video.pause();
         video.removeAttribute("src");
         video.load();
-        resolve(duration);
+
+        if (error) reject(error);
+        else resolve(result);
+      }
+
+      const timer = setTimeout(() => {
+        finish(new Error("No se pudo leer el video."));
+      }, 20000);
+
+      video.onerror = () => {
+        finish(new Error("Formato no compatible."));
       };
-      video.onerror = () => reject(
-        new Error("Video no compatible")
-      );
+
+      video.onloadedmetadata = () => {
+        if (!Number.isFinite(video.duration)) {
+          finish(new Error("Duración inválida."));
+        }
+      };
+
+      video.onloadeddata = () => {
+        try {
+          const canvas = document.createElement("canvas");
+
+          canvas.width = 160;
+          canvas.height = 90;
+
+          const ctx = canvas.getContext("2d");
+
+          const scale = Math.max(
+            160 / video.videoWidth,
+            90 / video.videoHeight
+          );
+
+          const w = video.videoWidth * scale;
+          const h = video.videoHeight * scale;
+
+          ctx.drawImage(
+            video,
+            (160 - w) / 2,
+            (90 - h) / 2,
+            w, h
+          );
+
+          finish(null, {
+            duration: video.duration,
+            thumb: canvas.toDataURL("image/jpeg", .65)
+          });
+
+        } catch (error) {
+          finish(error);
+        }
+      };
+
       video.src = url;
     });
   }
 
-  async function addClips(files) {
-    if (busy) return;
-    busy = true;
-    $("wrInput").disabled = true;
+  async function importClips(files) {
+    if (busy || !files.length) return;
+
+    pause();
+    setBusy(true);
+
+    let failed = 0;
+
     try {
-      for (const file of files) {
+      for (let i = 0; i < files.length; i++) {
+        status(
+          `Importando ${i + 1} de ${files.length}…`
+        );
+
+        const file = files[i];
         const url = URL.createObjectURL(file);
+
         try {
-          const duration = await metadata(url);
-          if (!Number.isFinite(duration) || duration <= 0) {
-            throw new Error("Duración no válida");
+          const info = await inspectVideo(url);
+
+          if (info.duration < .2) {
+            throw new Error("Clip demasiado corto");
           }
+
           clips.push({
-            file, url, duration,
-            start: 0, end: duration
+            file,
+            url,
+            thumb: info.thumb,
+            duration: info.duration,
+            start: 0,
+            end: info.duration,
+            preset: "natural"
           });
+
         } catch (error) {
           URL.revokeObjectURL(url);
-          status(file.name + ": " + error.message);
+          failed++;
+          console.warn(file.name, error);
         }
       }
-      if (!selected && clips.length) {
-        selectClip(clips[0]);
+
+      if (clips.length) {
+        selectClip(
+          Math.min(selected, clips.length - 1)
+        );
       }
-      render();
+
+      renderTimeline();
+
+      status(
+        `${clips.length} clips importados` +
+        (failed ? ` · ${failed} no compatibles` : "")
+      );
+
     } finally {
-      busy = false;
-      $("wrInput").disabled = false;
+      setBusy(false);
     }
   }
 
-  function totalDuration() {
-    return clips.reduce(
-      (sum, clip) => sum + clip.end - clip.start, 0
-    );
-  }
-
-  function render() {
-    const list = $("wrTimeline");
-    list.replaceChildren();
+  function renderTimeline() {
+    const timeline = $("wrTimeline");
+    timeline.replaceChildren();
 
     clips.forEach((clip, index) => {
-      const card = document.createElement("div");
-      card.className = "wr-clip";
+      const item = document.createElement("button");
 
-      if (clip === selected) {
-        card.classList.add("active");
+      item.type = "button";
+      item.className = "wrClip";
+
+      if (index === selected) {
+        item.classList.add("active");
       }
 
-      const title = document.createElement("button");
-      title.textContent =
-        (index + 1) + ". " + clip.file.name;
-      title.onclick = () => selectClip(clip);
+      const img = document.createElement("img");
+      img.src = clip.thumb;
+      img.alt = `Clip ${index + 1}`;
 
-      const duration = document.createElement("small");
-      duration.textContent =
-        (clip.end - clip.start).toFixed(1) + " s";
+      const label = document.createElement("span");
 
-      const actions = document.createElement("div");
-      actions.className = "wr-actions";
+      label.textContent =
+        `${index + 1} · ${(clip.end - clip.start).toFixed(1)} s`;
 
-      [
-        ["←", () => move(index, -1)],
-        ["→", () => move(index, 1)],
-        ["Eliminar", () => remove(index)]
-      ].forEach(([label, action]) => {
-        const button = document.createElement("button");
-        button.textContent = label;
-        button.onclick = action;
-        actions.appendChild(button);
-      });
+      item.append(img, label);
 
-      card.append(title, duration, actions);
-      list.appendChild(card);
+      item.onclick = () => {
+        if (busy) return;
+
+        pause();
+        selectClip(index);
+      };
+
+      timeline.appendChild(item);
     });
 
     $("wrTotal").textContent =
-      clips.length + " clips · " +
-      totalDuration().toFixed(1) + " segundos";
+      `${clips.length} clips · ${time(duration())}`;
+
+    $("wrEmpty").hidden = clips.length > 0;
+    $("wrTrimPanel").hidden = clips.length === 0;
   }
 
-  function move(index, direction) {
-    if (busy) return;
-    const next = index + direction;
-    if (next < 0 || next >= clips.length) return;
+  function selectClip(index, autoplay = false) {
+    if (!clips[index]) return;
 
-    [clips[index], clips[next]] =
-      [clips[next], clips[index]];
+    selected = index;
 
-    render();
-  }
-
-  function remove(index) {
-    if (busy) return;
-    const clip = clips[index];
-
-    if (selected === clip) {
-      $("wrPreview").pause();
-      $("wrPreview").removeAttribute("src");
-      $("wrPreview").load();
-      selected = null;
-    }
-
-    clips.splice(index, 1);
-    URL.revokeObjectURL(clip.url);
-
-    if (!selected && clips.length) {
-      selectClip(clips[0]);
-    }
-
-    render();
-  }
-
-  function selectClip(clip) {
-    if (busy && selected) return;
-
-    selected = clip;
-
+    const clip = current();
     const video = $("wrPreview");
+    const token = ++generation;
+
     video.pause();
-    video.src = clip.url;
 
     video.onloadedmetadata = () => {
+      if (token !== generation) return;
+
       video.currentTime = clip.start;
     };
 
+    video.onseeked = () => {
+      if (token !== generation) return;
+
+      if (autoplay && playing) {
+        video.play().catch(() => {
+          pause();
+          status("Presiona reproducir.");
+        });
+      }
+    };
+
+    video.src = clip.url;
+
     $("wrStart").max = clip.duration;
     $("wrEnd").max = clip.duration;
-    $("wrStart").value = clip.start.toFixed(2);
-    $("wrEnd").value = clip.end.toFixed(2);
 
-    render();
+    $("wrStart").value = clip.start;
+    $("wrEnd").value = clip.end;
+
+    $("wrPreset").value = clip.preset;
+
+    updateTrimLabels();
+    applyPreviewColor();
+    renderTimeline();
   }
 
-  function trim() {
-    if (!selected || busy) return;
+  function updateTrimLabels() {
+    const clip = current();
 
-    const start = Number($("wrStart").value);
-    const end = Number($("wrEnd").value);
+    if (!clip) return;
 
-    if (
-      start < 0 ||
-      end > selected.duration + .01 ||
-      end - start < .2
-    ) {
-      status("Selecciona un recorte válido.");
+    $("wrStartLabel").textContent =
+      clip.start.toFixed(1) + " s";
+
+    $("wrEndLabel").textContent =
+      clip.end.toFixed(1) + " s";
+
+    $("wrClipDuration").textContent =
+      (clip.end - clip.start).toFixed(1) + " s";
+  }
+
+  function trim(which) {
+    if (busy || !current()) return;
+
+    pause();
+
+    const clip = current();
+
+    if (which === "start") {
+      clip.start = Math.min(
+        Number($("wrStart").value),
+        clip.end - .2
+      );
+    } else {
+      clip.end = Math.max(
+        Number($("wrEnd").value),
+        clip.start + .2
+      );
+    }
+
+    clip.start = Math.max(0, clip.start);
+    clip.end = Math.min(clip.duration, clip.end);
+
+    $("wrStart").value = clip.start;
+    $("wrEnd").value = clip.end;
+
+    updateTrimLabels();
+  }
+
+  function finishTrim(which) {
+    if (!current()) return;
+
+    const clip = current();
+
+    $("wrPreview").currentTime =
+      which === "start"
+        ? clip.start
+        : Math.max(clip.start, clip.end - .05);
+
+    renderTimeline();
+
+    status("Recorte aplicado automáticamente.");
+  }
+
+  function move(direction) {
+    if (busy || !current()) return;
+
+    const next = selected + direction;
+
+    if (next < 0 || next >= clips.length) return;
+
+    pause();
+
+    [clips[selected], clips[next]] =
+      [clips[next], clips[selected]];
+
+    selectClip(next);
+  }
+
+  function removeClip() {
+    if (busy || !current()) return;
+
+    pause();
+
+    const clip = current();
+
+    $("wrPreview").removeAttribute("src");
+    $("wrPreview").load();
+
+    URL.revokeObjectURL(clip.url);
+
+    clips.splice(selected, 1);
+
+    selected = Math.max(
+      0, Math.min(selected, clips.length - 1)
+    );
+
+    if (clips.length) {
+      selectClip(selected);
+    }
+
+    renderTimeline();
+    status("Clip eliminado.");
+  }
+
+  function playProject() {
+    if (busy || !clips.length) return;
+
+    if (playing) {
+      pause();
       return;
     }
 
-    selected.start = start;
-    selected.end = Math.min(end, selected.duration);
-    $("wrPreview").currentTime = start;
+    continuous = true;
+    playing = true;
 
-    render();
-    status("Recorte aplicado.");
+    $("wrPlay").textContent = "Ⅱ Pausar";
+
+    if (musicURL) {
+      const audio = $("wrAudio");
+
+      audio.currentTime = 0;
+      audio.volume =
+        Number($("wrVolume").value) / 100;
+
+      audio.play().catch(() => {});
+    }
+
+    selectClip(0, true);
+  }
+
+  function nextClip() {
+    if (!playing) return;
+
+    if (continuous && selected < clips.length - 1) {
+      selectClip(selected + 1, true);
+    } else {
+      pause();
+      status("Fin de la previsualización.");
+    }
+  }
+
+  function updateRatio() {
+    const ratio = $("wrRatio").value;
+
+    $("wrFrame").style.aspectRatio =
+      ratio === "vertical" ? "9 / 16" :
+      ratio === "horizontal" ? "16 / 9" :
+      "1 / 1";
+
+    $("wrFrame").style.maxWidth =
+      ratio === "vertical" ? "230px" : "520px";
+  }
+
+  function applyPreviewColor() {
+    const filters = {
+      natural: "none",
+      shark: "contrast(1.08) saturate(.92)",
+      tropical: "brightness(1.02) saturate(1.15)",
+      deep: "contrast(1.08) sepia(.08)",
+      cinematic: "contrast(1.12) saturate(.9)"
+    };
+
+    $("wrPreview").style.filter =
+      filters[current()?.preset || "natural"];
+  }
+
+  function updateLogo() {
+    const logo = $("wrLogo").value;
+    const img = $("wrLogoPreview");
+
+    img.hidden = logo === "none";
+
+    if (logo !== "none") {
+      img.src = logo === "vale"
+        ? "logo-vale.png"
+        : "logo-studio.png";
+    }
   }
 
   async function loadEngine() {
     if (engine) return engine;
 
-    status("Preparando motor de reels…");
+    status("Preparando motor de exportación…");
 
     const base =
       "https://cdn.jsdelivr.net/npm/@ffmpeg/";
@@ -238,54 +520,74 @@
     const result = await ffmpeg.exec(args);
 
     if (result !== 0) {
-      throw new Error("Error al procesar el video.");
+      throw new Error("No se pudo procesar el video.");
     }
+  }
+
+  function progress(value) {
+    $("wrProgress").style.width =
+      Math.min(100, value) + "%";
   }
 
   async function exportReel() {
     if (busy || !clips.length) return;
 
-    busy = true;
+    pause();
+    setBusy(true);
+    progress(0);
 
-    const controls = [
-      ...$("wrStudio").querySelectorAll(
-        "button,input,select"
-      )
-    ];
-
-    const previous = controls.map(c => c.disabled);
-    controls.forEach(c => c.disabled = true);
-
-    let ffmpeg = null;
+    let ffmpeg;
     const temporary = [];
 
     try {
-      $("wrPreview").pause();
+      let [w, h] = formats[$("wrRatio").value];
 
-      const dimensions = {
-        vertical: [720, 1280],
-        horizontal: [1280, 720],
-        square: [720, 720]
-      };
-
-      const [w, h] =
-        dimensions[$("wrRatio").value];
+      if ($("wrQuality").value === "1080") {
+        w = Math.round(w * 1.5);
+        h = Math.round(h * 1.5);
+      }
 
       const fps = $("wrFPS").value;
-      const parts = [];
+      const logo = $("wrLogo").value;
+
+      let logoData = null;
+
+      if (logo !== "none") {
+        const response = await fetch(
+          logo === "vale"
+            ? "logo-vale.png"
+            : "logo-studio.png"
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            "No se encontró el archivo del logotipo."
+          );
+        }
+
+        logoData = new Uint8Array(
+          await response.arrayBuffer()
+        );
+      }
 
       ffmpeg = await loadEngine();
+
+      if (logoData) {
+        temporary.push("logo.png");
+        await ffmpeg.writeFile("logo.png", logoData);
+      }
+
+      const parts = [];
 
       for (let i = 0; i < clips.length; i++) {
         const clip = clips[i];
 
         status(
-          "Procesando clip " +
-          (i + 1) + " de " + clips.length
+          `Exportando clip ${i + 1} de ${clips.length}…`
         );
 
-        const input = `input-${i}`;
-        const output = `part-${i}.mp4`;
+        const input = `source-${i}`;
+        const output = `clip-${i}.mp4`;
 
         temporary.push(input, output);
 
@@ -296,19 +598,41 @@
           )
         );
 
-        const filter =
-          `scale=${w}:${h}:` +
-          "force_original_aspect_ratio=increase," +
-          `crop=${w}:${h},` +
-          `fps=${fps},setsar=1`;
+        const filters = [
+          `scale=${w}:${h}:force_original_aspect_ratio=increase`,
+          `crop=${w}:${h}`,
+          `fps=${fps}`,
+          "setsar=1"
+        ];
 
-        await run(ffmpeg, [
+        if (presets[clip.preset]) {
+          filters.push(presets[clip.preset]);
+        }
+
+        const args = [
           "-y",
           "-ss", String(clip.start),
-          "-i", input,
+          "-i", input
+        ];
+
+        if (logoData) {
+          args.push(
+            "-i", "logo.png",
+            "-filter_complex",
+            `[0:v]${filters.join(",")}[base];` +
+            `[1:v]scale=${Math.round(w * .22)}:-1[logo];` +
+            "[base][logo]overlay=W-w-24:H-h-24[out]",
+            "-map", "[out]"
+          );
+        } else {
+          args.push(
+            "-map", "0:v:0",
+            "-vf", filters.join(",")
+          );
+        }
+
+        args.push(
           "-t", String(clip.end - clip.start),
-          "-map", "0:v:0",
-          "-vf", filter,
           "-an",
           "-c:v", "libx264",
           "-preset", "ultrafast",
@@ -316,140 +640,89 @@
           "-pix_fmt", "yuv420p",
           "-threads", "1",
           output
-        ]);
+        );
+
+        const onProgress = event => {
+          const p = Math.max(
+            0, Math.min(1, event.progress || 0)
+          );
+
+          progress(
+            ((i + p) / clips.length) * 85
+          );
+        };
+
+        ffmpeg.on("progress", onProgress);
+
+        try {
+          await run(ffmpeg, args);
+        } finally {
+          ffmpeg.off("progress", onProgress);
+        }
 
         parts.push(output);
 
         await ffmpeg.deleteFile(input);
 
-        $("wrProgress").style.width =
-          ((i + 1) / clips.length * 80) + "%";
+        progress(
+          ((i + 1) / clips.length) * 85
+        );
       }
 
-      status("Uniendo todos los clips…");
+      status("Uniendo clips…");
 
-      const manifest = parts.map(
-        name => `file '${name}'`
-      ).join("\n");
-
-      temporary.push("clips.txt", "joined.mp4");
+      temporary.push("list.txt", "joined.mp4");
 
       await ffmpeg.writeFile(
-        "clips.txt",
-        new TextEncoder().encode(manifest)
+        "list.txt",
+        new TextEncoder().encode(
+          parts.map(p => `file '${p}'`).join("\n")
+        )
       );
 
       await run(ffmpeg, [
         "-y",
         "-f", "concat",
         "-safe", "0",
-        "-i", "clips.txt",
+        "-i", "list.txt",
         "-c", "copy",
+        "-movflags", "+faststart",
         "joined.mp4"
       ]);
 
       let finalName = "joined.mp4";
 
-      const logo = $("wrLogo").value;
+      if (music) {
+        status("Agregando música…");
 
-      if (music || logo !== "none") {
-        const args = ["-y", "-i", "joined.mp4"];
-        let nextInput = 1;
-        let audioIndex = null;
-        let logoIndex = null;
+        temporary.push("music-input", "final.mp4");
 
-        if (music) {
-          status("Incorporando música…");
-
-          temporary.push("music-input");
-
-          await ffmpeg.writeFile(
-            "music-input",
-            new Uint8Array(
-              await music.arrayBuffer()
-            )
-          );
-
-          audioIndex = nextInput++;
-
-          args.push(
-            "-stream_loop", "-1",
-            "-i", "music-input"
-          );
-        }
-
-        if (logo !== "none") {
-          status("Incorporando logotipo…");
-
-          const response = await fetch(
-            logo === "vale"
-              ? "logo-vale.png"
-              : "logo-studio.png"
-          );
-
-          if (!response.ok) {
-            throw new Error("Logotipo no encontrado.");
-          }
-
-          temporary.push("reel-logo.png");
-
-          await ffmpeg.writeFile(
-            "reel-logo.png",
-            new Uint8Array(
-              await response.arrayBuffer()
-            )
-          );
-
-          logoIndex = nextInput++;
-
-          args.push("-i", "reel-logo.png");
-
-          args.push(
-            "-filter_complex",
-            `[${logoIndex}:v]` +
-            `scale=${Math.round(w * .20)}:-1` +
-            "[logo];" +
-            "[0:v][logo]overlay=" +
-            "W-w-24:H-h-24[out]",
-            "-map", "[out]",
-            "-c:v", "libx264",
-            "-preset", "ultrafast",
-            "-crf", "20",
-            "-pix_fmt", "yuv420p"
-          );
-
-        } else {
-          args.push(
-            "-map", "0:v:0",
-            "-c:v", "copy"
-          );
-        }
-
-        if (audioIndex !== null) {
-          args.push(
-            "-map", `${audioIndex}:a:0`,
-            "-af",
-            `volume=${Number($("wrVolume").value)/100}`,
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-shortest"
-          );
-        } else {
-          args.push("-an");
-        }
-
-        finalName = "final-reel.mp4";
-        temporary.push(finalName);
-
-        args.push(
-          "-movflags", "+faststart",
-          finalName
+        await ffmpeg.writeFile(
+          "music-input",
+          new Uint8Array(await music.arrayBuffer())
         );
 
-        await run(ffmpeg, args);
+        await run(ffmpeg, [
+          "-y",
+          "-i", "joined.mp4",
+          "-stream_loop", "-1",
+          "-i", "music-input",
+          "-map", "0:v:0",
+          "-map", "1:a:0",
+          "-c:v", "copy",
+          "-c:a", "aac",
+          "-b:a", "192k",
+          "-af",
+          `volume=${Number($("wrVolume").value) / 100}`,
+          "-shortest",
+          "-movflags", "+faststart",
+          "final.mp4"
+        ]);
+
+        finalName = "final.mp4";
       }
 
-      status("Preparando descarga…");
+      progress(95);
 
       const data = await ffmpeg.readFile(finalName);
 
@@ -458,15 +731,16 @@
       );
 
       if (!blob.size) {
-        throw new Error("El archivo está vacío.");
+        throw new Error("Archivo vacío.");
       }
 
       const url = URL.createObjectURL(blob);
+
       const link = document.createElement("a");
 
       link.href = url;
       link.download =
-        "wanders-reel-" + Date.now() + ".mp4";
+        `wanders-reel-${Date.now()}.mp4`;
 
       document.body.appendChild(link);
       link.click();
@@ -476,11 +750,10 @@
         () => URL.revokeObjectURL(url), 60000
       );
 
-      $("wrProgress").style.width = "100%";
+      progress(100);
 
       status(
-        "✓ Reel exportado · " +
-        (blob.size / 1048576).toFixed(1) + " MB"
+        `✓ Reel exportado · ${w} × ${h} · ${fps} FPS`
       );
 
     } catch (error) {
@@ -489,126 +762,187 @@
 
     } finally {
       if (ffmpeg) {
-        for (const name of temporary) {
-          await ffmpeg.deleteFile(name)
-            .catch(() => {});
+        for (const file of temporary) {
+          await ffmpeg.deleteFile(file).catch(() => {});
         }
       }
 
-      controls.forEach((c, i) => {
-        c.disabled = previous[i];
-      });
-
-      busy = false;
+      setBusy(false);
     }
   }
 
   function init() {
     const page = $("reels");
+
     if (!page || $("wrStudio")) return;
 
     page.innerHTML = `
       <div id="wrStudio">
 
-        <div class="wr-header">
-          <small>WANDERS STUDIO</small>
-          <h2>Reel Studio</h2>
-          <p>Every dive has a story.</p>
-        </div>
-
-        <div class="wr-workspace">
-
-          <div class="wr-panel">
-            <video id="wrPreview"
-              controls playsinline></video>
-
-            <label>Inicio del clip</label>
-            <input id="wrStart" type="number"
-              min="0" step=".1" value="0">
-
-            <label>Fin del clip</label>
-            <input id="wrEnd" type="number"
-              min="0" step=".1" value="0">
-
-            <button id="wrTrim">
-              Aplicar recorte
-            </button>
+        <div class="wrTop">
+          <div>
+            <small>WANDERS CREATOR STUDIO</small>
+            <h2>Reel Studio</h2>
           </div>
 
-          <div class="wr-panel">
+          <button id="wrExport" class="wrPrimary">
+            Exportar MP4
+          </button>
+        </div>
 
-            <h3>Tu proyecto</h3>
+        <div class="wrWorkspace">
 
-            <label class="wr-upload">
-              Agregar videos
-              <input id="wrInput"
-                type="file" accept="video/*"
-                multiple>
-            </label>
+          <div class="wrPreviewPanel">
 
-            <label>Formato</label>
-            <select id="wrRatio">
-              <option value="vertical">
-                9:16 · Reels
-              </option>
-              <option value="horizontal">
-                16:9 · Horizontal
-              </option>
-              <option value="square">
-                1:1 · Cuadrado
-              </option>
-            </select>
+            <div id="wrFrame">
+              <video id="wrPreview"
+                playsinline preload="metadata">
+              </video>
 
-            <label>Fotogramas por segundo</label>
-            <select id="wrFPS">
-              <option value="30">30 FPS</option>
-              <option value="24">24 FPS</option>
-              <option value="60">60 FPS</option>
-            </select>
+              <img id="wrLogoPreview" hidden>
 
-            <h3>Música</h3>
-            <input id="wrMusic" type="file"
-              accept="audio/*">
+              <div id="wrEmpty">
+                Tu próxima aventura
+              </div>
+            </div>
 
-            <button id="wrRemoveMusic">
-              Quitar música
+            <button id="wrPlay" class="wrPrimary">
+              ▶ Reproducir reel
             </button>
 
-            <label>Volumen de música</label>
+            <div id="wrTotal">
+              0 clips · 00:00
+            </div>
+
+          </div>
+
+          <div class="wrTools">
+
+            <button id="wrAdd" class="wrPrimary">
+              + Agregar videos
+            </button>
+
+            <input id="wrInput" type="file"
+              accept="video/*" multiple hidden>
+
+            <div id="wrTrimPanel" hidden>
+
+              <h3>Recortar clip</h3>
+
+              <div class="wrLabel">
+                <span>Inicio</span>
+                <strong id="wrStartLabel">0 s</strong>
+              </div>
+
+              <input id="wrStart" type="range"
+                min="0" max="1" step=".05" value="0">
+
+              <div class="wrLabel">
+                <span>Fin</span>
+                <strong id="wrEndLabel">0 s</strong>
+              </div>
+
+              <input id="wrEnd" type="range"
+                min="0" max="1" step=".05" value="1">
+
+              <div class="wrLabel">
+                <span>Duración del clip</span>
+                <strong id="wrClipDuration">0 s</strong>
+              </div>
+
+              <div class="wrButtons">
+                <button id="wrLeft">← Mover</button>
+                <button id="wrRight">Mover →</button>
+                <button id="wrDelete">Eliminar</button>
+              </div>
+
+              <h3>Ocean Color</h3>
+
+              <select id="wrPreset">
+                <option value="natural">Natural</option>
+                <option value="shark">Shark</option>
+                <option value="tropical">Tropical</option>
+                <option value="deep">Deep Ocean</option>
+                <option value="cinematic">Cinematic</option>
+              </select>
+
+            </div>
+
+            <h3>Formato y calidad</h3>
+
+            <div class="wrOptions">
+
+              <select id="wrRatio">
+                <option value="vertical">9:16</option>
+                <option value="horizontal">16:9</option>
+                <option value="square">1:1</option>
+              </select>
+
+              <select id="wrQuality">
+                <option value="720">HD 720p</option>
+                <option value="1080">Full HD</option>
+              </select>
+
+              <select id="wrFPS">
+                <option value="30">30 FPS</option>
+                <option value="24">24 FPS</option>
+                <option value="60">60 FPS</option>
+              </select>
+
+            </div>
+
+            <h3>Audio</h3>
+
+            <div class="wrButtons">
+              <button id="wrAddMusic">
+                ♫ Agregar música
+              </button>
+
+              <button id="wrRemoveMusic">
+                Quitar
+              </button>
+            </div>
+
+            <input id="wrMusic" type="file"
+              accept="audio/*" hidden>
+
+            <audio id="wrAudio" loop></audio>
+
+            <p id="wrMusicName">Sin música</p>
+
             <input id="wrVolume" type="range"
               min="0" max="100" value="80">
 
             <h3>Marca de agua</h3>
+
             <select id="wrLogo">
               <option value="none">Sin logo</option>
-              <option value="vale">
-                Wanders by Vale
-              </option>
-              <option value="studio">
-                Wanders Studio
-              </option>
+              <option value="vale">Wanders by Vale</option>
+              <option value="studio">Wanders Studio</option>
             </select>
 
-            <button id="wrExport">
-              Exportar Reel MP4
-            </button>
-
-            <div class="wr-track">
-              <div id="wrProgress"></div>
-            </div>
-
-            <p id="wrStatus" aria-live="polite">
-              Importa tus primeros clips.
-            </p>
-
           </div>
+
         </div>
 
-        <div class="wr-panel">
-          <h3>Línea de tiempo</h3>
-          <p id="wrTotal">0 clips</p>
+        <div class="wrTimelinePanel">
+
+          <div class="wrLabel">
+            <h3>Línea de tiempo</h3>
+            <button id="wrAddMore">+ Clip</button>
+          </div>
+
           <div id="wrTimeline"></div>
+
         </div>
+
+        <div class="wrProgressTrack">
+          <div id="wrProgress"></div>
+        </div>
+
+        <p id="wrStatus" aria-live="polite">
+          Agrega tus primeros videos.
+        </p>
 
       </div>
     `;
@@ -616,192 +950,380 @@
     const css = document.createElement("style");
 
     css.textContent = `
+      #reels:has(#wrStudio) {
+        background: #F4F3EE !important;
+      }
+
       #wrStudio {
         font-family: Montserrat, sans-serif;
         color: #183B40;
-        padding-bottom: 90px;
+        background: #F4F3EE !important;
+        padding: 16px 12px 100px;
+        max-width: 1200px;
+        margin: auto;
       }
 
       #wrStudio * {
         box-sizing: border-box;
       }
 
+      #wrStudio [hidden] {
+        display: none !important;
+      }
+
       #wrStudio h2,
       #wrStudio h3,
       #wrStudio p,
-      #wrStudio label {
-        color: #183B40 !important;
+      #wrStudio span,
+      #wrStudio strong {
+        color: #183B40;
       }
 
-      .wr-header {
-        background: #A4C3AD;
-        border-radius: 24px;
-        padding: 24px;
+      #wrStudio h2 {
+        font-size: 26px;
+        margin: 5px 0;
+      }
+
+      #wrStudio h3 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 14px 0 8px;
+      }
+
+      #wrStudio small {
+        font-size: 9px;
+        letter-spacing: 2px;
+      }
+
+      #wrStudio button,
+      #wrStudio select {
+        appearance: none;
+        background: #F4F3EE !important;
+        color: #183B40 !important;
+        border: 1px solid #648C76 !important;
+        border-radius: 10px !important;
+        font-family: inherit;
+        font-size: 12px;
+        padding: 10px 12px;
+        min-height: 40px;
+        cursor: pointer;
+        box-shadow: none !important;
+      }
+
+      #wrStudio .wrPrimary {
+        background: #183B40 !important;
+        color: #F4F3EE !important;
+        border-color: #183B40 !important;
+      }
+
+      #wrStudio button:disabled,
+      #wrStudio input:disabled,
+      #wrStudio select:disabled {
+        opacity: .5;
+        cursor: wait;
+      }
+
+      #wrStudio select {
+        width: 100%;
+        min-width: 0;
+        appearance: auto;
+      }
+
+      #wrStudio input[type="range"] {
+        width: 100%;
+        accent-color: #648C76;
+        margin: 8px 0;
+        cursor: pointer;
+      }
+
+      #wrStudio .wrTop {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
         margin-bottom: 16px;
       }
 
-      .wr-header small {
-        font-size: 10px;
-        letter-spacing: 3px;
-      }
-
-      .wr-workspace {
+      #wrStudio .wrWorkspace {
         display: grid;
         grid-template-columns:
-          minmax(0, 1.4fr) minmax(0, 1fr);
-        gap: 16px;
+          minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 14px;
         align-items: start;
       }
 
-      .wr-panel {
-        background: #F4F3EE;
-        border: 1px solid #A4C3AD;
-        border-radius: 20px;
-        padding: 18px;
-        margin-bottom: 16px;
+      #wrStudio .wrPreviewPanel {
+        background: #A4C3AD;
+        border-radius: 18px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
         min-width: 0;
+      }
+
+      #wrFrame {
+        width: 100%;
+        max-width: 230px;
+        aspect-ratio: 9 / 16;
+        background: #101D20;
+        border-radius: 12px;
+        overflow: hidden;
+        position: relative;
       }
 
       #wrPreview {
         display: block;
         width: 100%;
-        max-height: 55vh;
-        background: #101D20;
-        border-radius: 14px;
+        height: 100%;
+        object-fit: cover;
       }
 
-      #wrStudio label {
-        display: block;
+      #wrLogoPreview {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        width: 22%;
+        pointer-events: none;
+      }
+
+      #wrEmpty {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        text-align: center;
+        color: #A4C3AD;
+        font-size: 14px;
+        pointer-events: none;
+      }
+
+      #wrTotal {
         font-size: 12px;
-        margin: 12px 0 6px;
+        font-weight: 600;
       }
 
-      #wrStudio button,
-      #wrStudio select,
-      #wrStudio input:not([type="range"]) {
-        max-width: 100%;
-        background: #F4F3EE !important;
-        color: #183B40 !important;
-        border: 1px solid #A4C3AD !important;
-        border-radius: 10px;
-        padding: 10px;
-        font: inherit;
+      #wrStudio .wrTools,
+      #wrStudio .wrTimelinePanel {
+        background: #F4F3EE;
+        border: 1px solid #A4C3AD;
+        border-radius: 16px;
+        padding: 14px;
+        min-width: 0;
+      }
+
+      #wrStudio .wrTimelinePanel {
+        margin-top: 14px;
+      }
+
+      #wrStudio .wrLabel {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         font-size: 12px;
-        min-height: 42px;
       }
 
-      #wrStudio select,
-      #wrStudio input {
+      #wrStudio .wrButtons {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 8px 0;
+      }
+
+      #wrStudio .wrButtons button {
+        flex: 1;
+      }
+
+      #wrStudio .wrOptions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+      }
+
+      #wrAdd {
         width: 100%;
-      }
-
-      #wrStudio input[type="range"] {
-        accent-color: #648C76;
-      }
-
-      #wrStudio #wrExport {
-        background: #183B40 !important;
-        color: #F4F3EE !important;
-        width: 100%;
-        margin-top: 20px;
-        padding: 15px;
       }
 
       #wrTimeline {
         display: flex;
-        gap: 10px;
+        gap: 8px;
         overflow-x: auto;
-        padding-bottom: 10px;
+        padding: 8px 0;
+        min-height: 90px;
       }
 
-      .wr-clip {
-        flex: 0 0 180px;
-        background: #F4F3EE;
-        border: 1px solid #A4C3AD;
-        border-radius: 14px;
-        padding: 10px;
-      }
-
-      .wr-clip.active {
-        background: #A4C3AD;
-      }
-
-      .wr-clip > button {
-        width: 100%;
+      #wrStudio .wrClip {
+        flex: 0 0 115px;
         overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
+        padding: 4px !important;
+        background: #F4F3EE !important;
       }
 
-      .wr-clip small {
+      #wrStudio .wrClip.active {
+        background: #A4C3AD !important;
+        outline: 2px solid #183B40;
+        outline-offset: -2px;
+      }
+
+      #wrStudio .wrClip img {
         display: block;
-        margin: 8px 0;
+        width: 100%;
+        height: 62px;
+        object-fit: cover;
+        border-radius: 6px;
       }
 
-      .wr-actions {
-        display: flex;
-        gap: 4px;
+      #wrStudio .wrClip span {
+        display: block;
+        font-size: 11px;
+        padding: 5px;
       }
 
-      .wr-track {
-        height: 8px;
+      #wrMusicName {
+        font-size: 11px;
+        overflow-wrap: anywhere;
+      }
+
+      #wrStudio .wrProgressTrack {
+        height: 6px;
         background: #A4C3AD;
-        border-radius: 10px;
-        margin-top: 15px;
+        border-radius: 8px;
         overflow: hidden;
+        margin-top: 16px;
       }
 
       #wrProgress {
-        width: 0;
         height: 100%;
+        width: 0;
         background: #648C76;
-        transition: width .3s;
       }
 
-      #wrStudio button:disabled {
-        opacity: .5;
+      #wrStatus {
+        font-size: 12px;
+        line-height: 1.5;
       }
 
-      @media(max-width: 760px) {
-        .wr-workspace {
+      @media(max-width: 650px) {
+        #wrStudio .wrWorkspace {
           grid-template-columns: minmax(0, 1fr);
+        }
+
+        #wrFrame {
+          max-width: 190px;
+        }
+
+        #wrStudio h2 {
+          font-size: 21px;
         }
       }
     `;
 
     document.head.appendChild(css);
 
+    $("wrAdd").onclick =
+    $("wrAddMore").onclick = () => {
+      if (!busy) $("wrInput").click();
+    };
+
     $("wrInput").onchange = async event => {
-      await addClips(
+      await importClips(
         Array.from(event.target.files)
       );
+
       event.target.value = "";
     };
 
-    $("wrMusic").onchange = event => {
-      music = event.target.files[0] || null;
-      status(music ? "Música agregada." : "Sin música.");
-    };
+    $("wrStart").oninput = () => trim("start");
+    $("wrEnd").oninput = () => trim("end");
 
-    $("wrRemoveMusic").onclick = () => {
-      music = null;
-      $("wrMusic").value = "";
-      status("Música eliminada.");
-    };
+    $("wrStart").onchange = () => finishTrim("start");
+    $("wrEnd").onchange = () => finishTrim("end");
+
+    $("wrLeft").onclick = () => move(-1);
+    $("wrRight").onclick = () => move(1);
+    $("wrDelete").onclick = removeClip;
+
+    $("wrPlay").onclick = playProject;
 
     $("wrPreview").ontimeupdate = () => {
       if (
-        selected &&
-        $("wrPreview").currentTime >= selected.end
+        playing &&
+        current() &&
+        $("wrPreview").currentTime >= current().end
       ) {
-        $("wrPreview").pause();
+        nextClip();
       }
     };
 
-    $("wrTrim").onclick = trim;
+    $("wrPreview").onended = nextClip;
+
+    $("wrRatio").onchange = updateRatio;
+
+    $("wrPreset").onchange = () => {
+      if (!current()) return;
+
+      current().preset = $("wrPreset").value;
+      applyPreviewColor();
+    };
+
+    $("wrLogo").onchange = updateLogo;
+
+    $("wrLogoPreview").onerror = () => {
+      $("wrLogoPreview").hidden = true;
+      status("Logotipo no encontrado.");
+    };
+
+    $("wrAddMusic").onclick = () => {
+      $("wrMusic").click();
+    };
+
+    $("wrMusic").onchange = event => {
+      pause();
+
+      const file = event.target.files[0];
+
+      if (!file) return;
+
+      if (musicURL) URL.revokeObjectURL(musicURL);
+
+      music = file;
+      musicURL = URL.createObjectURL(file);
+
+      $("wrAudio").src = musicURL;
+
+      $("wrMusicName").textContent = file.name;
+    };
+
+    $("wrRemoveMusic").onclick = () => {
+      $("wrAudio").pause();
+      $("wrAudio").removeAttribute("src");
+      $("wrAudio").load();
+
+      if (musicURL) URL.revokeObjectURL(musicURL);
+
+      music = null;
+      musicURL = null;
+
+      $("wrMusic").value = "";
+      $("wrMusicName").textContent = "Sin música";
+    };
+
+    $("wrVolume").oninput = () => {
+      $("wrAudio").volume =
+        Number($("wrVolume").value) / 100;
+    };
+
     $("wrExport").onclick = exportReel;
 
-    console.log("Wanders Reel Studio 7.0 — Ready");
+    updateRatio();
+    renderTimeline();
+
+    console.log(
+      "Wanders Reel Studio 7.1 — Creator Edition Ready"
+    );
   }
 
   if (document.readyState === "loading") {
