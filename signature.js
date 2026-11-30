@@ -101,7 +101,7 @@
     if (heroButton) {
 
       heroButton.textContent =
-        "Comienza a crear ↗";
+        "Comienza a crear ↗&#xFE0E;";
 
     }
 
