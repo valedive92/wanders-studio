@@ -1451,3 +1451,65 @@
   }
 
 })();
+
+/* ==========================================
+   WATERMARK STUDIO 3.4.1
+   CORRECCION DE UBICACION
+========================================== */
+
+(() => {
+
+  function relocateWatermark() {
+
+    const panel = document.getElementById("wmStudio");
+
+    if (!panel) return;
+
+    const buttons = [
+      ...document.querySelectorAll("button")
+    ];
+
+    const saveButton = buttons.find(button =>
+
+      button.textContent.trim() === "Guardar en Drive"
+
+    );
+
+    if (!saveButton) {
+
+      console.warn("Watermark: botón Drive no encontrado");
+
+      return;
+
+    }
+
+    saveButton.after(panel);
+
+    panel.style.position = "relative";
+    panel.style.width = "100%";
+    panel.style.maxWidth = "100%";
+    panel.style.gridColumn = "1 / -1";
+    panel.style.flexBasis = "100%";
+    panel.style.minWidth = "0";
+    panel.style.marginTop = "20px";
+    panel.style.overflow = "hidden";
+    panel.style.boxSizing = "border-box";
+
+    console.log("Watermark Studio 3.4.1 — Layout fixed");
+
+  }
+
+  if (document.readyState === "loading") {
+
+    document.addEventListener(
+      "DOMContentLoaded",
+      relocateWatermark
+    );
+
+  } else {
+
+    relocateWatermark();
+
+  }
+
+})();
