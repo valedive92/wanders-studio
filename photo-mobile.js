@@ -277,3 +277,119 @@
   }
 
 })();
+
+/* WANDERS MOBILE PHOTO 5.4
+   SCROLL PANEL FIX */
+
+(function () {
+
+  function fixMobileLayout() {
+
+    const workspace =
+      document.getElementById("editorWorkspace");
+
+    if (!workspace) return;
+
+    const preview =
+      workspace.querySelector(".editor-preview");
+
+    const sidebar =
+      workspace.querySelector(".editor-sidebar");
+
+    const toolbar =
+      document.getElementById("mobilePhotoToolbar");
+
+    if (!preview || !sidebar || !toolbar) return;
+
+    if (!document.getElementById("mobilePhotoFix54")) {
+
+      const style = document.createElement("style");
+
+      style.id = "mobilePhotoFix54";
+
+      style.textContent = `
+        @media (max-width: 767px) {
+
+          #editorWorkspace #mobilePhotoToolbar {
+            order: 0 !important;
+            flex-shrink: 0 !important;
+          }
+
+          #editorWorkspace .editor-preview {
+            order: 1 !important;
+            flex: 0 0 40% !important;
+            min-height: 0 !important;
+          }
+
+          #editorWorkspace .editor-sidebar {
+            order: 2 !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            display: block !important;
+          }
+
+          #editorWorkspace .editor-sidebar > * {
+            position: relative !important;
+            top: auto !important;
+            bottom: auto !important;
+            flex-shrink: 0 !important;
+          }
+
+        }
+      `;
+
+      document.head.appendChild(style);
+
+    }
+
+    function organize() {
+
+      if (!window.matchMedia(
+        "(max-width: 767px)"
+      ).matches) return;
+
+      const extras = Array.from(workspace.children)
+        .filter(el =>
+          el !== preview &&
+          el !== sidebar &&
+          el !== toolbar &&
+          el.tagName !== "SCRIPT" &&
+          el.tagName !== "STYLE"
+        );
+
+      extras.reverse().forEach(el => {
+        sidebar.prepend(el);
+      });
+
+    }
+
+    organize();
+
+    const observer = new MutationObserver(organize);
+
+    observer.observe(workspace, {
+      childList: true
+    });
+
+    window.addEventListener("resize", organize);
+
+    console.log("Wanders Mobile Photo 5.4 Ready");
+
+  }
+
+  if (document.readyState === "loading") {
+
+    document.addEventListener(
+      "DOMContentLoaded",
+      fixMobileLayout
+    );
+
+  } else {
+
+    fixMobileLayout();
+
+  }
+
+})();
+
