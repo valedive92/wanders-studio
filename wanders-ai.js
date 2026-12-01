@@ -2094,3 +2094,139 @@ const marineCloudTimer = setInterval(() => {
 setTimeout(() => {
   clearInterval(marineCloudTimer);
 }, 20000);
+
+// ==========================================
+// WANDERS AI CONNECT 11.0
+// ==========================================
+
+window.wandersIdentifySpecies = async function (
+  blob,
+  context = ""
+) {
+
+  if (!auth?.currentUser) {
+    throw new Error(
+      "Inicia sesión en Wanders Cloud."
+    );
+  }
+
+  if (busy) {
+    throw new Error(
+      "Wanders AI está realizando otro análisis."
+    );
+  }
+
+  const uid = auth.currentUser.uid;
+  const currentSession = session;
+
+  function verifySession() {
+
+    if (
+      auth?.currentUser?.uid !== uid ||
+      session !== currentSession
+    ) {
+      throw new Error("La sesión cambió.");
+    }
+  }
+
+  setBusy(true);
+
+  try {
+
+    const aiModel = await getModel();
+
+    const image = await prepareImage(blob);
+
+    verifySession();
+
+    const prompt = `
+      Responde en español.
+
+      ${tools.species.prompt}
+
+      Contexto del avistamiento:
+      ${context || "Sin contexto adicional."}
+
+      No inventes ubicación ni profundidad.
+      Si existe incertidumbre, indícala.
+    `;
+
+    const result = await aiModel.generateContent([
+      prompt,
+      image
+    ]);
+
+    verifySession();
+
+    const data = parseSpecies(
+      result.response.text()
+    );
+
+    const thumbnail = await resizeImage(
+      blob, 420, .75
+    );
+
+    verifySession();
+
+    return {
+      id: crypto.randomUUID(),
+      date: new Date().toISOString(),
+      context,
+      data,
+      image: thumbnail,
+      owner: uid
+    };
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+};
+
+window.wandersSaveMarineResult = function (
+  result
+) {
+
+  if (
+    !result ||
+    result.owner !== auth?.currentUser?.uid
+  ) {
+    throw new Error("Sesión no válida.");
+  }
+
+  if (marineCloudBusy) {
+    throw new Error(
+      "La colección se está sincronizando."
+    );
+  }
+
+  const collection = readCollection();
+
+  if (
+    collection.some(item =>
+      item.id === result.id ||
+      (
+        result.driveFileId &&
+        item.driveFileId === result.driveFileId
+      )
+    )
+  ) {
+    return false;
+  }
+
+  collection.unshift(result);
+
+  writeCollection(collection);
+
+  if (mode === "collection") {
+    renderCollection();
+  }
+
+  return true;
+};
+
+console.log(
+  "Wanders AI Connect 11.0 — Ready"
+);
