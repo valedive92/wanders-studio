@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const $ = id => document.getElementById(id);
+  const $ = id => document.getElementById(id);f
 
   const API =
     "https://www.googleapis.com/drive/v3/files";
@@ -1292,6 +1292,427 @@
       "Wanders Library 12.0 — Smart Import Ready"
     );
   }
+
+
+// ==========================================
+// WANDERS LIBRARY 15.0
+// TURBO IMPORT ENGINE
+// ==========================================
+
+const TURBO_CHUNK = 16 * 1024 * 1024;
+const TURBO_RETRIES = 4;
+
+const turboWait = ms =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+let turboHashModule = null;
+
+// HASH INCREMENTAL PARA ARCHIVOS GRANDES
+
+checksum = async function(file) {
+
+  if (cancelled) {
+    throw new Error("Importación detenida.");
+  }
+
+  if (file.size <= 64 * 1024 * 1024) {
+
+    const buffer = await file.arrayBuffer();
+
+    const hash = await crypto.subtle.digest(
+      "SHA-256", buffer
+    );
+
+    return Array.from(new Uint8Array(hash))
+      .map(n => n.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  if (!turboHashModule) {
+
+    turboHashModule = await import(
+      "https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/+esm"
+    );
+  }
+
+  const hasher =
+    await turboHashModule.createSHA256();
+
+  hasher.init();
+
+  for (
+    let offset = 0;
+    offset < file.size;
+    offset += TURBO_CHUNK
+  ) {
+
+    if (cancelled) {
+      throw new Error("Importación detenida.");
+    }
+
+    const chunk = file.slice(
+      offset,
+      Math.min(offset + TURBO_CHUNK, file.size)
+    );
+
+    hasher.update(
+      new Uint8Array(await chunk.arrayBuffer())
+    );
+
+    status(
+      "Verificando duplicados · " +
+      file.name + " · " +
+      Math.round(
+        Math.min(offset + TURBO_CHUNK, file.size)
+        / file.size * 100
+      ) + "%"
+    );
+  }
+
+  return hasher.digest("hex");
+};
+
+// TRANSFERENCIA POR BLOQUES
+
+function turboPut(
+  session, body, range, type, onProgress
+) {
+
+  return new Promise((resolve, reject) => {
+
+    const xhr = new XMLHttpRequest();
+
+    activeXHR = xhr;
+
+    xhr.open("PUT", session);
+
+    xhr.timeout = 180000;
+
+    xhr.setRequestHeader(
+      "Content-Type", type
+    );
+
+    xhr.setRequestHeader(
+      "Content-Range", range
+    );
+
+    xhr.upload.onprogress = event => {
+
+      if (event.lengthComputable && onProgress) {
+        onProgress(event.loaded);
+      }
+    };
+
+    xhr.onload = () => {
+
+      activeXHR = null;
+
+      resolve({
+        status: xhr.status,
+        range: xhr.getResponseHeader("Range"),
+        body: xhr.responseText
+      });
+    };
+
+    xhr.onerror = xhr.ontimeout = () => {
+
+      activeXHR = null;
+
+      reject(
+        new Error("Conexión interrumpida.")
+      );
+    };
+
+    xhr.onabort = () => {
+
+      activeXHR = null;
+
+      reject(
+        new Error("Importación detenida.")
+      );
+    };
+
+    xhr.send(body);
+  });
+}
+
+function turboOffset(range) {
+
+  const match = /bytes=0-(\d+)/i.exec(
+    range || ""
+  );
+
+  return match ? Number(match[1]) + 1 : 0;
+}
+
+function turboVerify(result, file) {
+
+  const uploaded = JSON.parse(result.body);
+
+  if (
+    !uploaded.id ||
+    String(uploaded.size) !== String(file.size)
+  ) {
+
+    throw new Error(
+      "No se pudo verificar el respaldo."
+    );
+  }
+
+  return uploaded;
+}
+
+// NUEVO MOTOR DE IMPORTACIÓN
+
+uploadFile = async function(
+  file, folderId, token, onProgress
+) {
+
+  check(token);
+
+  const type = mediaType(file);
+
+  const response = await request(
+    UPLOAD +
+    "?uploadType=resumable" +
+    "&fields=id,name,size,sha256Checksum",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Upload-Content-Type": type,
+        "X-Upload-Content-Length":
+          String(file.size)
+      },
+      body: JSON.stringify({
+        name: file.name,
+        mimeType: type,
+        parents: [folderId],
+        modifiedTime:
+          new Date(file.lastModified).toISOString()
+      })
+    },
+    token
+  );
+
+  const session = response.headers.get("Location");
+
+  if (!session) {
+
+    throw new Error(
+      "Drive no inició la transferencia."
+    );
+  }
+
+  if (file.size === 0) {
+
+    const result = await turboPut(
+      session,
+      file,
+      "bytes */0",
+      type
+    );
+
+    if (result.status >= 200 &&
+        result.status < 300) {
+
+      return turboVerify(result, file);
+    }
+
+    throw new Error(
+      "Archivo vacío: HTTP " + result.status
+    );
+  }
+
+  let offset = 0;
+  let retries = 0;
+
+  while (offset < file.size) {
+
+    check(token);
+
+    const end = Math.min(
+      offset + TURBO_CHUNK,
+      file.size
+    );
+
+    const chunk = file.slice(
+      offset, end, type
+    );
+
+    try {
+
+      const result = await turboPut(
+        session,
+        chunk,
+        "bytes " + offset + "-" +
+        (end - 1) + "/" + file.size,
+        type,
+        loaded => {
+
+          const fraction =
+            (offset + loaded) / file.size;
+
+          onProgress(
+            Math.min(1, fraction)
+          );
+
+          status(
+            "Turbo Import · " + file.name +
+            " · " +
+            Math.round(fraction * 100) + "%"
+          );
+        }
+      );
+
+      if (
+        result.status >= 200 &&
+        result.status < 300
+      ) {
+
+        onProgress(1);
+
+        return turboVerify(result, file);
+      }
+
+      if (result.status === 308) {
+
+        const next = turboOffset(result.range);
+
+        if (next <= offset || next > file.size) {
+
+          throw new Error(
+            "Drive no confirmó el bloque."
+          );
+        }
+
+        offset = next;
+        retries = 0;
+
+        continue;
+      }
+
+      throw new Error(
+        "Subida HTTP " + result.status
+      );
+
+    } catch (error) {
+
+      check(token);
+
+      if (
+        /HTTP (400|401|403|404|410)/.test(
+          error.message
+        )
+      ) {
+        throw error;
+      }
+
+      retries++;
+
+      if (retries > TURBO_RETRIES) {
+        throw error;
+      }
+
+      status(
+        "Recuperando conexión · Intento " +
+        retries + " de " + TURBO_RETRIES
+      );
+
+      await turboWait(
+        Math.min(30000, 1500 * 2 ** retries)
+      );
+
+      check(token);
+
+      let recovered;
+
+      try {
+
+        recovered = await turboPut(
+          session,
+          null,
+          "bytes */" + file.size,
+          type
+        );
+
+      } catch (recoveryError) {
+
+        if (cancelled) throw recoveryError;
+
+        continue;
+      }
+
+      if (
+        recovered.status >= 200 &&
+        recovered.status < 300
+      ) {
+
+        onProgress(1);
+
+        return turboVerify(recovered, file);
+      }
+
+      if (recovered.status === 308) {
+
+        offset = turboOffset(recovered.range);
+
+        onProgress(offset / file.size);
+
+        continue;
+      }
+
+      if (
+        [401,403,404,410].includes(
+          recovered.status
+        )
+      ) {
+
+        throw new Error(
+          "Subida HTTP " + recovered.status
+        );
+      }
+    }
+  }
+
+  throw new Error(
+    "Respaldo pendiente de confirmación."
+  );
+};
+
+// ACTUALIZAR IDENTIDAD DEL IMPORTADOR
+
+const turboOriginalInit = init;
+
+init = function() {
+
+  turboOriginalInit();
+
+  const panel = $("wlLibrary");
+
+  if (!panel) return;
+
+  const eyebrow =
+    panel.querySelector(".wl-eyebrow");
+
+  if (eyebrow) {
+
+    eyebrow.textContent =
+      "WANDERS LIBRARY 15.0";
+  }
+
+  const heading = panel.querySelector("h2");
+
+  if (heading) {
+
+    heading.textContent = "Turbo Import";
+  }
+
+  console.log(
+    "Wanders Library 15.0 — Turbo Engine Ready"
+  );
+};
+
 
   if (document.readyState === "loading") {
 
