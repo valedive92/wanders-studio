@@ -1714,6 +1714,280 @@ init = function() {
 };
 
 
+// ==========================================
+// WANDERS LIBRARY 15.1
+// TURBO SPEED
+// ==========================================
+
+const turbo15List = listFiles;
+const turbo15Folder = getFolder;
+const turbo15Hash = checksum;
+const turbo15Upload = uploadFile;
+const turbo15Init = init;
+const turbo15Progress = progress;
+
+const turbo15Folders = new Map();
+const turbo15Candidates = new Map();
+
+let turbo15Bytes = 0;
+let turbo15Started = 0;
+let turbo15Total = 0;
+
+function turbo15Key(parent, name) {
+  return JSON.stringify([parent, name]);
+}
+
+function turbo15Add(folder, item) {
+  if (!turbo15Candidates.has(folder)) {
+    turbo15Candidates.set(folder, new Map());
+  }
+
+  const index = turbo15Candidates.get(folder);
+  const key = JSON.stringify([
+    item.name,
+    String(item.size)
+  ]);
+
+  if (!index.has(key)) {
+    index.set(key, []);
+  }
+
+  index.get(key).push(item);
+}
+
+getFolder = async function(name, parent, token) {
+  const key = turbo15Key(parent, name);
+
+  if (turbo15Folders.has(key)) {
+    return turbo15Folders.get(key);
+  }
+
+  const id = await turbo15Folder(
+    name, parent, token
+  );
+
+  turbo15Folders.set(key, id);
+
+  return id;
+};
+
+async function turbo15Index(folder, token) {
+  if (turbo15Candidates.has(folder)) {
+    return turbo15Candidates.get(folder);
+  }
+
+  const existing = await turbo15List(
+    "trashed = false and '" +
+    escapeQuery(folder) + "' in parents",
+    "id,name,size,sha256Checksum",
+    token
+  );
+
+  turbo15Candidates.set(folder, new Map());
+
+  existing.forEach(item => {
+    turbo15Add(folder, item);
+  });
+
+  return turbo15Candidates.get(folder);
+}
+
+function turbo15Time(seconds) {
+  if (!Number.isFinite(seconds)) {
+    return "Calculando...";
+  }
+
+  seconds = Math.max(0, Math.ceil(seconds));
+
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+
+  return h
+    ? h + " h " + m + " min"
+    : m
+      ? m + " min " + s + " s"
+      : s + " s";
+}
+
+function turbo15Metrics(current = 0) {
+  const panel = $("wlTurboMetrics");
+
+  if (!panel || !turbo15Started) return;
+
+  const elapsed = Math.max(
+    0.1,
+    (performance.now() - turbo15Started) / 1000
+  );
+
+  const bytes = turbo15Bytes + current;
+  const speed = bytes / elapsed;
+
+  panel.textContent =
+    (speed / 1048576).toFixed(2) +
+    " MB/s · " +
+    formatSize(bytes) +
+    " transferidos";
+}
+
+progress = function(value) {
+  turbo15Progress(value);
+
+  const panel = $("wlTurboETA");
+
+  if (!panel || !turbo15Started) return;
+
+  const elapsed =
+    (performance.now() - turbo15Started) / 1000;
+
+  if (value > 0 && elapsed > 2) {
+    panel.textContent =
+      "Tiempo restante estimado: " +
+      turbo15Time(
+        elapsed * (100 - value) / value
+      );
+  }
+};
+
+let turbo15FolderForFile = null;
+
+checksum = async function(file) {
+  const token = driveToken;
+
+  if (!turbo15FolderForFile) {
+    return turbo15Hash(file);
+  }
+
+  const index = await turbo15Index(
+    turbo15FolderForFile, token
+  );
+
+  const key = JSON.stringify([
+    file.name,
+    String(file.size)
+  ]);
+
+  const candidates = index.get(key) || [];
+
+  if (!candidates.length) {
+    return null;
+  }
+
+  return turbo15Hash(file);
+};
+
+uploadFile = async function(
+  file, folderId, token, onProgress
+) {
+  const result = await turbo15Upload(
+    file,
+    folderId,
+    token,
+    fraction => {
+      onProgress(fraction);
+
+      turbo15Metrics(
+        file.size * fraction
+      );
+    }
+  );
+
+  turbo15Bytes += file.size;
+
+  turbo15Add(folderId, result);
+
+  turbo15Metrics();
+
+  return result;
+};
+
+const turbo15GetFolder = getFolder;
+
+getFolder = async function(name, parent, token) {
+  const id = await turbo15GetFolder(
+    name, parent, token
+  );
+
+  turbo15FolderForFile = id;
+
+  return id;
+};
+
+init = function() {
+  turbo15Init();
+
+  const panel = $("wlLibrary");
+
+  if (!panel) return;
+
+  const eyebrow =
+    panel.querySelector(".wl-eyebrow");
+
+  if (eyebrow) {
+    eyebrow.textContent =
+      "WANDERS LIBRARY 15.1";
+  }
+
+  const heading = panel.querySelector("h2");
+
+  if (heading) {
+    heading.textContent = "Turbo Speed";
+  }
+
+  const metrics = document.createElement("p");
+
+  metrics.id = "wlTurboMetrics";
+  metrics.style.fontWeight = "600";
+  metrics.textContent = "Velocidad de transferencia";
+
+  const eta = document.createElement("p");
+
+  eta.id = "wlTurboETA";
+  eta.textContent = "Tiempo restante: --";
+
+  $("wlProgress").after(metrics, eta);
+
+  const originalImport = $("wlImport").onclick;
+
+  $("wlImport").onclick = async function(event) {
+    if (busy) return;
+
+    turbo15Folders.clear();
+    turbo15Candidates.clear();
+
+    turbo15FolderForFile = null;
+    turbo15Bytes = 0;
+    turbo15Started = performance.now();
+
+    turbo15Total = selectedFiles().reduce(
+      (sum, file) => sum + file.size, 0
+    );
+
+    metrics.textContent =
+      "Preparando transferencia...";
+
+    eta.textContent =
+      "Calculando tiempo restante...";
+
+    try {
+      await originalImport.call(this, event);
+    } finally {
+      turbo15Metrics();
+
+      turbo15Started = 0;
+
+      eta.textContent =
+        files.length
+          ? files.length + " archivos pendientes"
+          : "Transferencia finalizada";
+    }
+  };
+
+  console.log(
+    "Wanders Library 15.1 — Turbo Speed Ready"
+  );
+};
+
   if (document.readyState === "loading") {
 
     document.addEventListener("DOMContentLoaded", init);
