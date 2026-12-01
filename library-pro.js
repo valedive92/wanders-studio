@@ -645,7 +645,38 @@ turbo15FolderForFile = folderId;
 
           if (detect) {
 
-            hash = await checksum(file);
+            
+hash = await turbo15Hash(file);
+
+const previous = await unified17Find(
+  file, hash, token
+);
+
+if (previous) {
+
+  duplicates++;
+
+  if (["photo","video"].includes(category)) {
+    galleryIds.push(previous.id);
+  }
+
+  pending.delete(file);
+
+  processedBytes += file.size;
+
+  progress(
+    100 * processedBytes /
+    Math.max(1, totalBytes)
+  );
+
+  $("wlSummary").textContent =
+    imported + " respaldados · " +
+    duplicates + " duplicados omitidos · " +
+    pending.size + " pendientes";
+
+  continue;
+}
+
 
             check(token);
 
@@ -1851,6 +1882,161 @@ progress = function(value) {
 };
 
 let turbo15FolderForFile = null;
+   
+const unified17Cache = new Map();
+
+function unified17Normalize(value) {
+  return String(value || "")
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+async function unified17Folders(parent, token) {
+  return listFiles(
+    "trashed = false and mimeType = '" +
+    FOLDER + "' and '" +
+    escapeQuery(parent) + "' in parents",
+    "id,name",
+    token
+  );
+}
+
+async function unified17Index(token) {
+
+  const camera = unified17Normalize(
+    $("wlCamera").value
+  );
+
+  const memory = unified17Normalize(
+    $("wlMemory").value
+  );
+
+  const key = JSON.stringify([
+    token, camera, memory
+  ]);
+
+  if (unified17Cache.has(key)) {
+    return unified17Cache.get(key);
+  }
+
+  const index = new Map();
+  const visited = new Set();
+
+  async function scan(parent) {
+
+    check(token);
+
+    if (visited.has(parent)) return;
+
+    visited.add(parent);
+
+    const entries = await listFiles(
+      "trashed = false and '" +
+      escapeQuery(parent) + "' in parents",
+      "id,name,size,mimeType,sha256Checksum",
+      token
+    );
+
+    for (const item of entries) {
+
+      if (item.mimeType === FOLDER) {
+        await scan(item.id);
+        continue;
+      }
+
+      if (!item.sha256Checksum) continue;
+
+      const hashKey = JSON.stringify([
+        item.name,
+        String(item.size)
+      ]);
+
+      if (!index.has(hashKey)) {
+        index.set(hashKey, []);
+      }
+
+      index.get(hashKey).push(item);
+    }
+  }
+
+  const roots = (
+    await unified17Folders("root", token)
+  ).filter(item =>
+    unified17Normalize(item.name) ===
+    "wanders studio"
+  );
+
+  for (const root of roots) {
+
+    const originals = (
+      await unified17Folders(root.id, token)
+    ).filter(item =>
+      unified17Normalize(item.name) ===
+      "originales"
+    );
+
+    for (const original of originals) {
+
+      for (const year of await unified17Folders(
+        original.id, token
+      )) {
+
+        for (const trip of await unified17Folders(
+          year.id, token
+        )) {
+
+          for (const cam of await unified17Folders(
+            trip.id, token
+          )) {
+
+            if (
+              unified17Normalize(cam.name) !== camera
+            ) continue;
+
+            for (const card of await unified17Folders(
+              cam.id, token
+            )) {
+
+              if (
+                unified17Normalize(card.name) !== memory
+              ) continue;
+
+              await scan(card.id);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  check(token);
+
+  unified17Cache.set(key, index);
+
+  return index;
+}
+
+async function unified17Find(file, hash, token) {
+
+  if (!hash) return null;
+
+  const index = await unified17Index(token);
+
+  const key = JSON.stringify([
+    file.name,
+    String(file.size)
+  ]);
+
+  const candidates = index.get(key) || [];
+
+  return candidates.find(item =>
+    item.sha256Checksum.toLowerCase() ===
+    hash.toLowerCase()
+  ) || null;
+}
+
 
 checksum = async function(file) {
   const token = driveToken;
@@ -1916,6 +2102,87 @@ getFolder = async function(name, parent, token) {
 
 init = function() {
   turbo15Init();
+   
+if ($("wlLibrary") && !$("wlQuickImport")) {
+
+  const quick = document.createElement("div");
+
+  quick.id = "wlQuickImport";
+
+  quick.style.cssText = `
+    padding:16px;
+    margin:16px 0;
+    border:1px solid #648C76;
+    border-radius:16px;
+    background:#A4C3AD;
+    color:#183B40;
+  `;
+
+  quick.innerHTML = `
+    <small>WANDERS QUICK IMPORT</small>
+
+    <h3>Importación rápida</h3>
+
+    <p>
+      Importa fotos y videos desde tu iPhone,
+      Archivos o una cámara compatible.
+    </p>
+
+    <button id="wlQuickPhotos">
+      Fotos y videos
+    </button>
+
+    <button id="wlQuickFiles">
+      Desde Archivos
+    </button>
+
+    <input
+      id="wlQuickPicker"
+      type="file"
+      accept="image/*,video/*"
+      multiple
+      hidden
+    >
+
+    <p>
+      Selecciona tu viaje y cámara antes
+      de iniciar el respaldo.
+    </p>
+  `;
+
+  $("wlLibrary").prepend(quick);
+
+  $("wlQuickPhotos").onclick = () => {
+
+    if (busy) return;
+
+    $("wlQuickPicker").click();
+  };
+
+  $("wlQuickFiles").onclick = () => {
+
+    if (busy) return;
+
+    $("wlFiles").click();
+  };
+
+  $("wlQuickPicker").onchange = event => {
+
+    if (busy) return;
+
+    $("wlComplete").checked = false;
+
+    selectFiles(event.target.files);
+
+    event.target.value = "";
+
+    $("wlAlbum").scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+  };
+}
+
 
   const panel = $("wlLibrary");
 
@@ -1955,6 +2222,7 @@ init = function() {
 
     turbo15Folders.clear();
     turbo15Candidates.clear();
+     unified17Cache.clear();
 
     turbo15FolderForFile = null;
     turbo15Bytes = 0;
