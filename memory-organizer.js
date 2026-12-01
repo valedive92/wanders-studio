@@ -263,7 +263,7 @@
       const roots = await folders("root", expected);
 
       const root = roots.find(
-        item => item.name === "Wanders Studio"
+      item => item.name.trim().toLowerCase() === "wanders studio"
       );
 
       if (!root) {
