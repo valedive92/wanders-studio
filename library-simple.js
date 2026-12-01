@@ -117,34 +117,11 @@
     if (button) button.click();
   }
 
-  function showGallery(filter) {
-
+ function showGallery(filter) {
   setVisible("sgStudio", true);
   setVisible("mediaGallery", true);
-
   applyFilter(filter);
-
-  const gallery = $("mediaGallery");
-
-  if (gallery) {
-
-    requestAnimationFrame(() => {
-
-      gallery.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-
-    });
-  }
 }
-
-    setVisible("sgStudio", true);
-    setVisible("mediaGallery", true);
-
-    applyFilter(filter);
-  }
-
   async function openTrip(trip, expected) {
 
     const version = ++requestVersion;
