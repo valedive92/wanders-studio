@@ -879,6 +879,67 @@ card.onclick = () => {
     }
   }
 
+/* WANDERS CONNECTED LIBRARY 17.2 */
+
+let connected17Busy = false;
+
+async function connected17Edit(file, expected) {
+
+  if (connected17Busy) return;
+
+  const button = $("wmoEditOriginal");
+
+  try {
+
+    check(expected);
+
+    connected17Busy = true;
+
+    button.disabled = true;
+    button.textContent = "Abriendo editor...";
+
+    const kind = mediaType(file);
+
+    if (kind === "photo") {
+
+      const blob = await getDriveBlob(file.id);
+
+      check(expected);
+
+      $("wmoDialog").close();
+
+      await importPhoto(blob, file.name);
+
+    } else if (kind === "video") {
+
+      const blob = await getDriveBlob(file.id);
+
+      check(expected);
+
+      $("wmoDialog").close();
+
+      await loadVideo(blob);
+
+    } else {
+
+      throw new Error(
+        "Este formato todavía no es compatible."
+      );
+    }
+
+  } catch (error) {
+
+    alert(error.message);
+
+  } finally {
+
+    connected17Busy = false;
+
+    button.disabled = false;
+    button.textContent = "Editar original";
+  }
+}
+
   async function openPreview(index) {
 
     const file = visible[index];
@@ -921,6 +982,21 @@ card.onclick = () => {
     const viewer = $("wmoViewer");
 
     const kind = mediaType(file);
+     
+const editButton = $("wmoEditOriginal");
+
+editButton.hidden =
+  !["photo", "video"].includes(kind);
+
+editButton.disabled = connected17Busy;
+
+editButton.textContent = kind === "video"
+  ? "Editar video"
+  : "Editar fotografía";
+
+editButton.onclick = () =>
+  connected17Edit(file, expected);
+
 
     if (kind === "raw") {
 
@@ -1713,6 +1789,22 @@ function installSelection() {
 
     document.body.appendChild(dialog);
 installSelection();
+     
+const editOriginal = document.createElement("button");
+
+editOriginal.id = "wmoEditOriginal";
+
+editOriginal.textContent = "Editar original";
+
+editOriginal.style.cssText = `
+  background:#648C76!important;
+  color:#F4F3EE!important;
+  border:0!important;
+  font-weight:600;
+`;
+
+$("wmoDownload").before(editOriginal);
+
     $("wmoLoad").onclick = loadMemories;
 
     $("wmoCheckQuota").onclick = quota;
