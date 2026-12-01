@@ -772,7 +772,20 @@ const files = [...uniqueFiles.values()];
 
       (type === "all" || mediaType(file) === type) &&
 
-      file.name.toLowerCase().includes(search)
+      [
+  file.name,
+  file.appProperties?.marineSpecies,
+  file.appProperties?.marineScientific
+]
+.join(" ")
+.normalize("NFD")
+.replace(/[\u0300-\u036f]/g, "")
+.toLowerCase()
+.includes(
+  search
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+)
 
     ).sort((a,b) =>
       String(b.modifiedTime || "")
@@ -2058,7 +2071,7 @@ function installSelection() {
           </select>
 
           <input id="wmoSearch"
-            placeholder="Buscar archivo">
+            placeholder="Buscar archivo o especie..."
 
         </div>
 
