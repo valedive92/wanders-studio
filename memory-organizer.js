@@ -296,42 +296,85 @@ for (const candidate of candidates) {
         return;
       }
 
-      const found = [];
+     
+const started = performance.now();
+const found = [];
 
-      const years = await folders(
-        originals.id,expected
-      );
+async function parallelFolders(parents) {
 
-      for (const year of years) {
+  const result = [];
+  const batchSize = 4;
 
-        const trips = await folders(
-          year.id,expected
+  for (
+    let i = 0;
+    i < parents.length;
+    i += batchSize
+  ) {
+
+    check(expected);
+
+    if (run !== session) {
+      throw new Error("Consulta cancelada.");
+    }
+
+    const batch = parents.slice(
+      i, i + batchSize
+    );
+
+    const groups = await Promise.all(
+      batch.map(async parent => {
+
+        const entries = await folders(
+          parent.id,
+          expected
         );
 
-        for (const trip of trips) {
+        return entries.map(entry => ({
+          ...entry,
+          parentData: parent
+        }));
 
-          const cameras = await folders(
-            trip.id,expected
-          );
+      })
+    );
 
-          for (const camera of cameras) {
+    result.push(...groups.flat());
+  }
 
-            const cards = await folders(
-              camera.id,expected
-            );
+  return result;
+}
 
-            for (const card of cards) {
+const years = await folders(
+  originals.id,
+  expected
+);
 
-              found.push({
-                ...card,
-                year: year.name,
-                trip: trip.name,
-                camera: camera.name
-              });
-            }
-          }
-        }
-      }
+const trips = await parallelFolders(years);
+
+const cameras = await parallelFolders(trips);
+
+const cards = await parallelFolders(cameras);
+
+for (const card of cards) {
+
+  const camera = card.parentData;
+  const trip = camera.parentData;
+  const year = trip.parentData;
+
+  const { parentData, ...file } = card;
+
+  found.push({
+    ...file,
+    year: year.name,
+    trip: trip.name,
+    camera: camera.name
+  });
+}
+
+console.log(
+  "Wanders Memory Turbo:",
+  ((performance.now() - started) / 1000)
+    .toFixed(2) + " segundos"
+);
 
       if (run !== session) return;
 
