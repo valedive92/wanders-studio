@@ -2125,3 +2125,158 @@ updateProValues();
 updateCompare();
 
 console.log("Wanders Studio 3.0 — Ready 🌊");
+
+// WANDERS DRIVE SESSION 15.0
+
+(() => {
+  const KEY = "wanders-drive-session-v15";
+  const ACCOUNT = "wanders-drive-account-v15";
+  let connecting = false;
+
+  const originalDisconnect = disconnectDrive;
+  const originalFetch = driveFetch;
+
+  function clearSession() {
+    sessionStorage.removeItem(KEY);
+  }
+
+  function setStatus(message) {
+    const el = document.getElementById("driveStatus");
+    if (el) el.textContent = message;
+  }
+
+  async function activate() {
+    const token = driveToken;
+
+    const response = await originalFetch(
+      "https://www.googleapis.com/drive/v3/about" +
+      "?fields=user(emailAddress,displayName)"
+    );
+
+    const data = await response.json();
+
+    if (driveToken !== token) return;
+
+    const email = data.user?.emailAddress || "";
+
+    if (email) {
+      sessionStorage.setItem(ACCOUNT, email);
+    }
+
+    setStatus("Google Drive conectado ✓ " + email);
+
+    await loadDriveGallery();
+  }
+
+  connectDrive = function () {
+    if (connecting) return;
+
+    if (!window.google?.accounts?.oauth2) {
+      setStatus("Google todavía está cargando.");
+      return;
+    }
+
+    connecting = true;
+
+    driveClient = google.accounts.oauth2.initTokenClient({
+      client_id: DRIVE_CLIENT_ID,
+
+      scope:
+        "https://www.googleapis.com/auth/drive.readonly " +
+        "https://www.googleapis.com/auth/drive.file",
+
+      error_callback: () => {
+        connecting = false;
+        setStatus("Vuelve a conectar Google Drive.");
+      },
+
+      callback: async response => {
+        connecting = false;
+
+        if (response.error || !response.access_token) {
+          setStatus("No se pudo conectar Google Drive.");
+          return;
+        }
+
+        driveToken = response.access_token;
+
+        sessionStorage.setItem(KEY, JSON.stringify({
+          token: driveToken,
+          expires: Date.now() +
+            Math.max(0, Number(response.expires_in || 0) - 60)
+            * 1000
+        }));
+
+        try {
+          await activate();
+        } catch (error) {
+          setStatus(error.message);
+        }
+      }
+    });
+
+    const email = sessionStorage.getItem(ACCOUNT);
+
+    driveClient.requestAccessToken({
+      prompt: email ? "" : "select_account",
+      ...(email ? {hint: email} : {})
+    });
+  };
+
+  disconnectDrive = function () {
+    clearSession();
+    sessionStorage.removeItem(ACCOUNT);
+    originalDisconnect();
+  };
+
+  driveFetch = async function (url, options = {}) {
+    const token = driveToken;
+
+    try {
+      return await originalFetch(url, options);
+    } catch (error) {
+      if (
+        driveToken === token &&
+        error.message.includes("expiró")
+      ) {
+        clearSession();
+        driveToken = null;
+        setStatus("Sesión vencida. Reconectar Google Drive.");
+      }
+
+      throw error;
+    }
+  };
+
+  async function restore() {
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(KEY) || "null"
+      );
+
+      if (!saved || saved.expires <= Date.now()) {
+        clearSession();
+        return;
+      }
+
+      driveToken = saved.token;
+
+      setStatus("Restaurando conexión con Drive…");
+
+      await activate();
+
+    } catch (error) {
+      clearSession();
+      driveToken = null;
+      setStatus("Conecta nuevamente Google Drive.");
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restore);
+  } else {
+    restore();
+  }
+
+  console.log("Wanders Drive Session 15.0 — Ready");
+})();
