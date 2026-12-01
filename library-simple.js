@@ -119,6 +119,26 @@
 
   function showGallery(filter) {
 
+  setVisible("sgStudio", true);
+  setVisible("mediaGallery", true);
+
+  applyFilter(filter);
+
+  const gallery = $("mediaGallery");
+
+  if (gallery) {
+
+    requestAnimationFrame(() => {
+
+      gallery.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+    });
+  }
+}
+
     setVisible("sgStudio", true);
     setVisible("mediaGallery", true);
 
@@ -497,7 +517,26 @@
         }
       }
     `;
+style.textContent += `
 
+  #library #mediaGallery {
+    scroll-margin-top: 90px;
+  }
+
+  #library #sgStudio .sg-stats,
+  #library #sgStudio .sg-heading {
+    display: none !important;
+  }
+
+  #library #sgStudio {
+    margin: 8px 0 !important;
+  }
+
+  #library #ws18Panel {
+    margin: 12px 0 !important;
+  }
+
+`;
     document.head.appendChild(style);
   }
 
