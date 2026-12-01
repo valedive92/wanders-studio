@@ -827,13 +827,46 @@ for (const candidate of candidates) {
       return;
     }
 
-    if (Number(file.size || 0) > 134217728) {
+    
+    if (
+      kind === "video" ||
+      Number(file.size || 0) > 134217728
+    ) {
 
-      viewer.textContent =
-        "Archivo grande. Usa Abrir original en Drive.";
+      check(expected);
+
+      viewer.replaceChildren();
+
+      const player = document.createElement("iframe");
+
+      player.src =
+        "https://drive.google.com/file/d/" +
+        encodeURIComponent(file.id) +
+        "/preview";
+
+      player.title = file.name;
+
+      player.allow = "autoplay; fullscreen";
+
+      player.allowFullscreen = true;
+
+      player.referrerPolicy = "no-referrer";
+
+      player.style.cssText = `
+        display:block;
+        width:100%;
+        height:min(60vh,540px);
+        min-height:220px;
+        border:0;
+        border-radius:12px;
+        background:#101D20;
+      `;
+
+      viewer.appendChild(player);
 
       return;
     }
+
 
     viewer.textContent = "Cargando original…";
 
