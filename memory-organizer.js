@@ -335,7 +335,52 @@ for (const candidate of candidates) {
 
       if (run !== session) return;
 
-      memories = found;
+      
+const grouped = new Map();
+
+const normalizeMemory = value =>
+  String(value || "")
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+for (const card of found) {
+
+  const key = JSON.stringify([
+    normalizeMemory(card.camera),
+    normalizeMemory(card.name)
+  ]);
+
+  if (!grouped.has(key)) {
+
+    grouped.set(key, {
+      ...card,
+      sourceIds: [],
+      years: [],
+      trips: []
+    });
+  }
+
+  const memory = grouped.get(key);
+
+  memory.sourceIds.push(card.id);
+
+  if (!memory.years.includes(card.year)) {
+    memory.years.push(card.year);
+  }
+
+  if (!memory.trips.includes(card.trip)) {
+    memory.trips.push(card.trip);
+  }
+}
+
+memories = [...grouped.values()].map(memory => ({
+  ...memory,
+  year: memory.years.sort().join(" / "),
+  trip: memory.trips.join(" · ")
+}));
+
 
       renderMemories();
 
