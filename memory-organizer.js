@@ -215,7 +215,7 @@
   }
 
   function clearLibrary() {
-
+selectionReset();
     session++;
     previewVersion++;
 
@@ -457,6 +457,7 @@ memories = [...grouped.values()].map(memory => ({
   }
 
   async function openMemory(memory) {
+     selectionReset();
 
     const expected = activeToken;
 
@@ -811,7 +812,35 @@ const files = [...uniqueFiles.values()];
 
         card.append(thumb,name,info);
 
-        card.onclick = () => openPreview(start+index);
+        
+card.dataset.mediaId = file.id;
+
+const mark = document.createElement("div");
+
+mark.className = "wmo-select-mark";
+mark.hidden = !selectionMode;
+
+mark.textContent =
+  selectedMedia.has(file.id) ? "✓" : "○";
+
+thumb.appendChild(mark);
+
+card.classList.toggle(
+  "wmo-selected",
+  selectionMode && selectedMedia.has(file.id)
+);
+
+card.onclick = () => {
+
+  if (selectionBusy) return;
+
+  if (selectionMode) {
+    selectionToggle(file);
+  } else {
+    openPreview(start+index);
+  }
+};
+
 
         grid.appendChild(card);
       });
@@ -988,6 +1017,389 @@ const files = [...uniqueFiles.values()];
         viewer.textContent = error.message;
     }
   }
+
+/* WANDERS SMART SELECTION 17.1 */
+
+let selectionMode = false;
+let selectionBusy = false;
+const selectedMedia = new Map();
+
+function selectionReset() {
+  selectionMode = false;
+  selectedMedia.clear();
+  selectionUpdate();
+}
+
+function selectionUpdate() {
+
+  if (!$("wmoSelectionCount")) return;
+
+  const count = selectedMedia.size;
+
+  const bytes = [...selectedMedia.values()]
+    .reduce((sum, file) =>
+      sum + Number(file.size || 0), 0);
+
+  $("wmoSelectionCount").textContent =
+    count + " seleccionados · " + formatSize(bytes);
+
+  $("wmoSelectionTools").hidden = !selectionMode;
+
+  $("wmoSelectMode").textContent =
+    selectionMode ? "Cancelar selección" : "Seleccionar";
+
+  $("wmoTrashSelected").disabled =
+    !count || selectionBusy;
+
+  $("wmoSelectMode").disabled = selectionBusy;
+  $("wmoSelectAll").disabled = selectionBusy;
+  $("wmoClearSelection").disabled = selectionBusy;
+
+  document.querySelectorAll("#wmoGrid .wmo-card")
+    .forEach(card => {
+
+      const selected =
+        selectedMedia.has(card.dataset.mediaId);
+
+      card.classList.toggle(
+        "wmo-selected",
+        selectionMode && selected
+      );
+
+      const mark = card.querySelector(".wmo-select-mark");
+
+      if (mark) {
+        mark.hidden = !selectionMode;
+        mark.textContent = selected ? "✓" : "○";
+      }
+    });
+}
+
+function selectionToggle(file) {
+
+  if (selectionBusy) return;
+
+  if (selectedMedia.has(file.id)) {
+    selectedMedia.delete(file.id);
+  } else {
+    selectedMedia.set(file.id, file);
+  }
+
+  selectionUpdate();
+}
+
+async function selectionTrash(filesToTrash) {
+
+  if (selectionBusy || !filesToTrash.length) return;
+
+  const expected = activeToken;
+  const memory = activeMemory;
+
+  if (!expected || token() !== expected || !memory) {
+    alert("Reconecta Google Drive.");
+    return;
+  }
+
+  const allowed = new Set(items.map(file => file.id));
+
+  const batch = [...new Map(
+    filesToTrash
+      .filter(file => allowed.has(file.id))
+      .map(file => [file.id, file])
+  ).values()];
+
+  if (!batch.length) return;
+
+  const bytes = batch.reduce(
+    (sum, file) => sum + Number(file.size || 0), 0
+  );
+
+  const confirmed = confirm(
+    "¿Enviar " + batch.length +
+    " archivos a la papelera de Google Drive?\n\n" +
+    "Tamaño: " + formatSize(bytes) + "\n\n" +
+    "Los álbumes y favoritos asociados podrían " +
+    "dejar de mostrar estos archivos.\n\n" +
+    "Podrás recuperarlos desde la papelera."
+  );
+
+  if (!confirmed) return;
+
+  selectionBusy = true;
+  selectionUpdate();
+
+  const removed = new Set();
+  const errors = [];
+
+  try {
+
+    for (const file of batch) {
+
+      check(expected);
+
+      status(
+        "Enviando a papelera " +
+        file.name + "…"
+      );
+
+      try {
+
+        const url = API + "/" +
+          encodeURIComponent(file.id);
+
+        const metadata = await request(
+          url +
+          "?fields=id,name,size,trashed,mimeType,capabilities(canTrash)",
+          {},
+          expected
+        );
+
+        if (metadata.trashed) {
+          removed.add(file.id);
+          continue;
+        }
+
+        if (
+          metadata.mimeType === FOLDER ||
+          !metadata.capabilities?.canTrash
+        ) {
+          throw new Error("Sin permiso para eliminar.");
+        }
+
+        if (
+          metadata.name !== file.name ||
+          String(metadata.size) !== String(file.size)
+        ) {
+          throw new Error("El archivo cambió.");
+        }
+
+        check(expected);
+
+        const result = await request(
+          url + "?fields=id,trashed",
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              trashed: true
+            })
+          },
+          expected
+        );
+
+        if (!result.trashed) {
+          throw new Error("Drive no confirmó el cambio.");
+        }
+
+        removed.add(file.id);
+
+      } catch (error) {
+
+        errors.push(
+          file.name + ": " + error.message
+        );
+
+        if (
+          token() !== expected ||
+          /HTTP (401|403|429)/.test(error.message)
+        ) break;
+      }
+    }
+
+  } catch (error) {
+
+    errors.push(error.message);
+
+  } finally {
+
+    selectionBusy = false;
+
+    if (
+      token() === expected &&
+      activeMemory === memory
+    ) {
+
+      items = items.filter(
+        file => !removed.has(file.id)
+      );
+
+      selectionReset();
+
+      if ($("wmoDialog").open) {
+        $("wmoDialog").close();
+      }
+
+      try {
+
+        await openMemory(memory);
+
+        if (typeof loadDriveGallery === "function") {
+          await loadDriveGallery();
+        }
+
+      } catch (error) {
+
+        errors.push(
+          "Actualizar biblioteca: " + error.message
+        );
+      }
+
+      status(
+        removed.size + " archivos enviados a papelera · " +
+        (batch.length - removed.size) +
+        " no confirmados"
+      );
+    }
+
+    if (errors.length) {
+
+      alert(
+        "Resultado de la operación:\n\n" +
+        removed.size + " archivos confirmados.\n\n" +
+        errors.join("\n")
+      );
+    }
+  }
+}
+
+function installSelection() {
+
+  if ($("wmoSelectionBar")) return;
+
+  const bar = document.createElement("div");
+
+  bar.id = "wmoSelectionBar";
+
+  bar.innerHTML = `
+    <button id="wmoSelectMode">
+      Seleccionar
+    </button>
+
+    <div id="wmoSelectionTools" hidden>
+
+      <p id="wmoSelectionCount"></p>
+
+      <button id="wmoSelectAll">
+        Seleccionar todos los filtrados
+      </button>
+
+      <button id="wmoClearSelection">
+        Deseleccionar todos
+      </button>
+
+      <button id="wmoTrashSelected">
+        Enviar a papelera
+      </button>
+
+    </div>
+  `;
+
+  $("wmoGrid").before(bar);
+
+  $("wmoSelectMode").onclick = () => {
+
+    if (selectionBusy) return;
+
+    selectionMode = !selectionMode;
+
+    if (!selectionMode) {
+      selectedMedia.clear();
+    }
+
+    selectionUpdate();
+  };
+
+  $("wmoSelectAll").onclick = () => {
+
+    if (selectionBusy) return;
+
+    visible.forEach(file =>
+      selectedMedia.set(file.id, file)
+    );
+
+    selectionUpdate();
+  };
+
+  $("wmoClearSelection").onclick = () => {
+
+    if (selectionBusy) return;
+
+    selectedMedia.clear();
+    selectionUpdate();
+  };
+
+  $("wmoTrashSelected").onclick = () =>
+    selectionTrash([...selectedMedia.values()]);
+
+  const trashPreview = document.createElement("button");
+
+  trashPreview.id = "wmoTrashPreview";
+  trashPreview.textContent = "Enviar a papelera";
+
+  trashPreview.onclick = () => {
+
+    const file = visible[current];
+
+    if (file) selectionTrash([file]);
+  };
+
+  $("wmoDownload").after(trashPreview);
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #wmoSelectionBar {
+      margin:12px 0;
+      padding:12px;
+      border:1px solid #A4C3AD;
+      border-radius:14px;
+    }
+
+    #wmoSelectionTools button {
+      margin:4px 2px;
+    }
+
+    #wmoPanel .wmo-selected {
+      outline:3px solid #648C76;
+      background:#A4C3AD;
+    }
+
+    .wmo-select-mark {
+      position:absolute;
+      top:8px;
+      left:8px;
+      z-index:2;
+      background:#183B40;
+      color:#F4F3EE;
+      border-radius:50%;
+      width:30px;
+      height:30px;
+      display:grid;
+      place-items:center;
+      font-size:20px;
+    }
+
+    .wmo-select-mark[hidden] {
+      display:none!important;
+    }
+
+    #wmoTrashSelected,
+    #wmoTrashPreview {
+      background:#183B40!important;
+      color:#F4F3EE!important;
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  selectionUpdate();
+
+  console.log(
+    "Wanders Smart Selection 17.1 — Ready"
+  );
+}
 
   function installStyles() {
 
@@ -1300,7 +1712,7 @@ const files = [...uniqueFiles.values()];
     `;
 
     document.body.appendChild(dialog);
-
+installSelection();
     $("wmoLoad").onclick = loadMemories;
 
     $("wmoCheckQuota").onclick = quota;
