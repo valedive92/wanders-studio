@@ -1307,7 +1307,7 @@ async function connected17Edit(file, expected) {
     const viewer = $("wmoViewer");
 
     const kind = mediaType(file);
-     
+ installOceanID(file, expected);    
 const editButton = $("wmoEditOriginal");
 
 editButton.hidden =
