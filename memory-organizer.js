@@ -260,11 +260,27 @@
 
     try {
 
-      const roots = await folders("root", expected);
+   const roots = await list(
+  "trashed = false and mimeType = '" + FOLDER + "'",
+  expected
+);
 
-      const root = roots.find(
-      item => item.name.trim().toLowerCase() === "wanders studio"
-      );
+const candidates = roots.filter(item =>
+  item.name.trim().toLowerCase() === "wanders studio"
+);
+
+let root = null;
+
+for (const candidate of candidates) {
+  const subfolders = await folders(candidate.id, expected);
+
+  if (subfolders.some(item =>
+    item.name.trim().toLowerCase() === "originales"
+  )) {
+    root = candidate;
+    break;
+  }
+}
 
       if (!root) {
         status("Todavía no tienes memorias respaldadas.");
