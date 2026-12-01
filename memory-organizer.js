@@ -983,6 +983,288 @@ async function connected17Edit(file, expected) {
   }
 }
 
+  function installOceanID(file, expected) {
+
+    document.getElementById(
+      "wmoOceanID"
+    )?.remove();
+
+    if (mediaType(file) !== "photo") return;
+
+    const panel = document.createElement("div");
+
+    panel.id = "wmoOceanID";
+
+    panel.style.cssText = `
+      padding:14px;
+      margin:12px 0;
+      border:1px solid #A4C3AD;
+      border-radius:14px;
+      background:#F4F3EE;
+      color:#183B40;
+    `;
+
+    const button = document.createElement("button");
+
+    button.textContent = "✦ Identificar especie";
+
+    const info = document.createElement("p");
+
+    info.style.fontSize = "13px";
+
+    const resultBox = document.createElement("div");
+
+    panel.append(button, info, resultBox);
+
+    $("wmoDetails").after(panel);
+
+    if (file.appProperties?.marineSpecies) {
+
+      info.textContent =
+        "Especie registrada: " +
+        file.appProperties.marineSpecies;
+    }
+
+    function verify() {
+
+      check(expected);
+
+      if (
+        visible[current]?.id !== file.id ||
+        !$("wmoDialog").open ||
+        !panel.isConnected
+      ) {
+        throw new Error(
+          "La fotografía activa cambió."
+        );
+      }
+
+    }
+
+    button.onclick = async () => {
+
+      if (
+        typeof window.wandersIdentifySpecies
+          !== "function"
+      ) {
+        info.textContent =
+          "Wanders AI todavía no está disponible.";
+        return;
+      }
+
+      if (!confirm(
+        "¿Enviar una copia reducida de esta " +
+        "fotografía a Gemini para identificarla?"
+      )) return;
+
+      button.disabled = true;
+
+      resultBox.replaceChildren();
+
+      try {
+
+        verify();
+
+        if (
+          Number(file.size || 0) >
+          64 * 1024 * 1024
+        ) {
+          throw new Error(
+            "Fotografía demasiado grande para " +
+            "el análisis directo."
+          );
+        }
+
+        info.textContent =
+          "Preparando fotografía...";
+
+        const blob = await getDriveBlob(file.id);
+
+        verify();
+
+        info.textContent =
+          "Identificando especie...";
+
+        const result =
+          await window.wandersIdentifySpecies(
+            blob,
+            ""
+          );
+
+        verify();
+
+        result.driveFileId = file.id;
+
+        const name = document.createElement("h3");
+
+        name.textContent =
+          result.data.commonName ||
+          "No identificada";
+
+        const scientific =
+          document.createElement("em");
+
+        scientific.textContent =
+          result.data.scientificName || "";
+
+        const confidence =
+          document.createElement("p");
+
+        confidence.textContent =
+          "Confianza estimada: " +
+          (result.data.confidence || "No determinada");
+
+        const description =
+          document.createElement("p");
+
+        description.textContent =
+          result.data.identification || "";
+
+        resultBox.append(
+          name,
+          scientific,
+          confidence,
+          description
+        );
+
+        const save = document.createElement("button");
+
+        save.textContent =
+          "Guardar identificación";
+
+        save.onclick = async () => {
+
+          save.disabled = true;
+
+          try {
+
+            verify();
+
+            if (!confirm(
+              "¿Guardar esta identificación " +
+              "propuesta por IA en tu colección " +
+              "y en los metadatos de Drive?"
+            )) return;
+
+            if (
+              typeof window.wandersSaveMarineResult
+                !== "function"
+            ) {
+              throw new Error(
+                "Marine Collection no disponible."
+              );
+            }
+
+            const data = result.data;
+
+            const properties = {};
+
+            function addProperty(key, value) {
+
+              let text = String(value || "").trim();
+
+              while (
+                new TextEncoder()
+                  .encode(key + text).length > 124
+              ) {
+                text = Array.from(text)
+                  .slice(0, -1).join("");
+              }
+
+              if (text) properties[key] = text;
+            }
+
+            addProperty(
+              "marineSpecies",
+              data.commonName
+            );
+
+            addProperty(
+              "marineScientific",
+              data.scientificName
+            );
+
+            addProperty(
+              "marineConfidence",
+              data.confidence
+            );
+
+            const saved =
+              window.wandersSaveMarineResult(
+                result
+              );
+
+            verify();
+
+            try {
+
+              const updated = await request(
+                API + "/" +
+                encodeURIComponent(file.id) +
+                "?fields=id,appProperties",
+                {
+                  method: "PATCH",
+                  headers: {
+                    "Content-Type": "application/json"
+                  },
+                  body: JSON.stringify({
+                    appProperties: properties
+                  })
+                },
+                expected
+              );
+
+              verify();
+
+              file.appProperties =
+                updated.appProperties || {};
+
+              info.textContent =
+                "✓ Identificación guardada " +
+                "en Drive y Marine Collection.";
+
+            } catch (error) {
+
+              info.textContent =
+                "Colección local conservada. " +
+                "No se confirmó el guardado " +
+                "en Drive: " + error.message;
+
+            }
+
+          } catch (error) {
+
+            info.textContent = error.message;
+
+          } finally {
+
+            save.disabled = false;
+
+          }
+
+        };
+
+        resultBox.appendChild(save);
+
+        info.textContent =
+          "Revisa la identificación antes de guardarla.";
+
+      } catch (error) {
+
+        info.textContent =
+          "No se pudo identificar: " +
+          error.message;
+
+      } finally {
+
+        button.disabled = false;
+
+      }
+
+    };
+
+  }
+
   async function openPreview(index) {
 
     const file = visible[index];
