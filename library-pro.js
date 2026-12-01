@@ -637,7 +637,8 @@
 
         try {
 
-          const folderId = await destination(file);
+      const folderId = await destination(file);
+turbo15FolderForFile = folderId;
 
           let hash = null;
           let known = null;
