@@ -5,7 +5,7 @@
 (() => {
   "use strict";
 
-  const $ = id => document.getElementById(id);f
+  const $ = id => document.getElementById(id);
 
   const API =
     "https://www.googleapis.com/drive/v3/files";
