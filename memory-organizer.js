@@ -1363,10 +1363,9 @@ editButton.onclick = () =>
     }
 
     
-    if (
-      kind === "video" ||
-      Number(file.size || 0) > 134217728
-    ) {
+ if (
+  Number(file.size || 0) > 134217728
+) { 
 
       check(expected);
 
