@@ -852,7 +852,20 @@
       renderPreview();
     });
   }
+  window.wandersApplyWatermark = function (output) {
+    if (!settings.enabled) return;
 
+    if (
+      settings.mode !== "text" &&
+      !logoImage
+    ) {
+      throw new Error(
+        "Espera a que cargue el logotipo."
+      );
+    }
+
+    drawWatermark(output);
+  };
   function exportSignedPhoto() {
     if (
       !sourceCanvas ||
