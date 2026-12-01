@@ -843,7 +843,25 @@ const files = [...uniqueFiles.values()];
 
           img.referrerPolicy = "no-referrer";
 
-          img.src = file.thumbnailLink;
+          
+const originalThumbnail = file.thumbnailLink;
+
+const betterThumbnail = originalThumbnail.replace(
+  /([?&]sz=)s\d+/,
+  "$1s640"
+).replace(
+  /=s\d+(-[a-z0-9-]+)?$/i,
+  "=s640"
+);
+
+img.onerror = () => {
+  img.onerror = null;
+  img.src = originalThumbnail;
+};
+
+img.src = betterThumbnail;
+img.decoding = "async";
+
 
           img.onerror = () => img.remove();
 
