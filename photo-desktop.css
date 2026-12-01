@@ -1,0 +1,87 @@
+
+/* WANDERS STUDIO 6.1
+   Desktop Photography Workspace */
+
+@media (min-width: 768px) {
+
+  #editor.active #editorWorkspace:not([hidden]) {
+    display: grid !important;
+    grid-template-columns:
+      minmax(0, 1.65fr)
+      minmax(300px, 1fr) !important;
+
+    align-items: start !important;
+    gap: 18px !important;
+  }
+
+  #editorWorkspace > .editor-preview {
+    position: sticky !important;
+    top: 16px !important;
+
+    width: 100% !important;
+    height: 72vh !important;
+    max-height: 720px !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+
+    padding: 12px !important;
+    box-sizing: border-box;
+
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    overflow: hidden !important;
+
+    background: #101D20 !important;
+    border-radius: 18px !important;
+  }
+
+  #editorWorkspace #oceanCompare {
+    position: relative !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: auto !important;
+    overflow: hidden !important;
+  }
+
+  #editorWorkspace #photoCanvas,
+  #editorWorkspace #originalCanvas {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+  }
+
+  #editorWorkspace .editor-sidebar {
+    min-width: 0 !important;
+    min-height: 0 !important;
+
+    max-height: 72vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+
+    padding-right: 8px !important;
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #648C76 #F4F3EE;
+  }
+
+  #editorWorkspace #wpStudio {
+    min-width: 0 !important;
+    height: auto !important;
+  }
+
+  #editorWorkspace .editor-sidebar::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  #editorWorkspace .editor-sidebar::-webkit-scrollbar-thumb {
+    background: #648C76;
+    border-radius: 10px;
+  }
+
+  #editorWorkspace .editor-sidebar::-webkit-scrollbar-track {
+    background: #F4F3EE;
+  }
+
+}
