@@ -70,7 +70,7 @@
         pageSize: "1000",
         fields:
           "nextPageToken,files(id,name,mimeType,size," +
-          "modifiedTime,thumbnailLink,appProperties)"
+          "modifiedTime,thumbnailLink,appProperties,sha256Checksum)"
       });
 
       if (next)
