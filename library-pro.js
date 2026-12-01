@@ -1,166 +1,533 @@
 
-/* WANDERS LIBRARY 12.0
-   SMART IMPORT — CAMERA MEMORY EDITION */
+/* WANDERS LIBRARY 19.0
+   PERSONAL EDITION */
 
 (() => {
   "use strict";
 
   const $ = id => document.getElementById(id);
 
-  const API =
-    "https://www.googleapis.com/drive/v3/files";
+  const FOLDER =
+    "application/vnd.google-apps.folder";
 
-  const UPLOAD =
-    "https://www.googleapis.com/upload/drive/v3/files";
+  let view = "home";
+  let generation = 0;
+  let tripIds = null;
+  let selectedTrip = null;
 
-  const STORAGE = "wanders-gallery-pro-v1";
-  const FOLDER = "application/vnd.google-apps.folder";
+  const sections = [
+    ["import", "Importar", "Cámara, SD o iPhone", "upload"],
+    ["photos", "Todas mis fotos", "Tu colección", "photo"],
+    ["videos", "Mis videos", "Todos tus clips", "video"],
+    ["trips", "Mis viajes", "Por destino", "folder"],
+    ["favorites", "Favoritos", "Tus mejores momentos", "heart"],
+    ["memories", "Mis memorias", "Respaldos originales", "memory"]
+  ];
 
-  let files = [];
-  let busy = false;
-  let cancelled = false;
-  let activeXHR = null;
-
-  const status = text => {
-    $("wlStatus").textContent = text;
+  const icons = {
+    upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6"/>',
+    photo: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
+    video: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+    folder: '<path d="M3 7V4h7l3 3h8v13H3z"/>',
+    heart: '<path d="M12 21 3.5 12.5C-2 6 7 0 12 7c5-7 14-1 8.5 5.5z"/>',
+    memory: '<path d="M7 2h10l4 4v16H3V6zM8 3v6m4-6v6m4-6v6"/>'
   };
 
-  function progress(value) {
-    $("wlProgress").value = value;
-    $("wlPercent").textContent =
-      Math.round(value) + "%";
+  function icon(name) {
+    return `<svg width="30" height="30"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round">
+      ${icons[name] || icons.folder}
+      </svg>`;
   }
 
-  function extension(file) {
-    return file.name.split(".").pop().toLowerCase();
+  function token() {
+    return typeof driveToken !== "undefined"
+      ? driveToken : null;
   }
 
-  function classify(file) {
+  function check(expected, run) {
 
-    const ext = extension(file);
-
-    if (["lrv","thm","wav","srt","lrf",
-         "xmp","xml","aae","gyro","gpx"]
-        .includes(ext)) return "aux";
-
-    if (["cr2","cr3","dng","arw","nef",
-         "raf","rw2","orf"].includes(ext))
-      return "raw";
-
-    if (["insv","insp"].includes(ext))
-      return "insta";
-
-    if (["jpg","jpeg","png","heic","heif",
-         "webp","tif","tiff","bmp"].includes(ext))
-      return "photo";
-
-    if (["mp4","mov","m4v","webm","avi",
-         "mts","m2ts","mkv"].includes(ext))
-      return "video";
-
-    if (file.type.startsWith("image/"))
-      return "photo";
-
-    if (file.type.startsWith("video/"))
-      return "video";
-
-    return "other";
-  }
-
-  function mediaType(file) {
-
-    const ext = extension(file);
-
-    const types = {
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      png: "image/png",
-      heic: "image/heic",
-      heif: "image/heif",
-      webp: "image/webp",
-      tif: "image/tiff",
-      tiff: "image/tiff",
-      mp4: "video/mp4",
-      mov: "video/quicktime",
-      m4v: "video/x-m4v",
-      webm: "video/webm",
-      wav: "audio/wav"
-    };
-
-    const category = classify(file);
-
-    if (["aux","raw","insta","other"]
-        .includes(category)) {
-
-      return ext === "wav"
-        ? "audio/wav"
-        : "application/octet-stream";
+    if (!expected || token() !== expected) {
+      throw new Error(
+        "Conecta nuevamente Google Drive."
+      );
     }
 
-    return types[ext] ||
-      file.type ||
-      "application/octet-stream";
+    if (run !== generation) {
+      throw new Error("Vista cancelada.");
+    }
   }
 
-  function formatSize(bytes) {
+  function show(id, value) {
 
-    if (bytes >= 1024 ** 3)
-      return (bytes / 1024 ** 3).toFixed(2) + " GB";
+    const element = $(id);
 
-    return (bytes / 1024 ** 2).toFixed(1) + " MB";
+    if (element) {
+      element.classList.toggle(
+        "ws19-hidden", !value
+      );
+    }
   }
 
-  function escapeQuery(value) {
+  function scrollTop() {
 
-    return String(value)
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
+    window.scrollTo(0, 0);
+
+    const main = document.querySelector("main");
+
+    if (main) main.scrollTop = 0;
+
+    $("library").scrollTop = 0;
   }
 
-  function check(token) {
+  function installStyles() {
 
-    if (cancelled)
-      throw new Error("Importación detenida.");
+    const style = document.createElement("style");
 
-    if (!token || driveToken !== token)
-      throw new Error("La conexión con Drive cambió.");
+    style.textContent = `
+
+      #library .ws19-hidden,
+      #library .ws19-excluded {
+        display:none!important;
+      }
+
+      #ws19Home,
+      #ws19Header,
+      #ws19Trips {
+        color:#183B40;
+        margin:16px 0;
+      }
+
+      #ws19Navigation,
+      #ws19TripGrid {
+        display:grid;
+        grid-template-columns:
+          repeat(3,minmax(0,1fr));
+        gap:12px;
+      }
+
+      #ws19Navigation button,
+      #ws19TripGrid button {
+        background:#A4C3AD!important;
+        color:#183B40!important;
+        border:1px solid #648C76!important;
+        border-radius:18px;
+        padding:18px;
+        min-height:120px;
+        display:flex;
+        flex-direction:column;
+        align-items:flex-start;
+        justify-content:center;
+        text-align:left;
+        gap:9px;
+        font-family:inherit;
+        cursor:pointer;
+      }
+
+      #ws19Navigation strong {
+        font-size:15px;
+      }
+
+      #ws19Navigation small {
+        font-size:11px;
+      }
+
+      #ws19Advanced,
+      #ws19Back,
+      #ws19Reload,
+      #ws19TripImport,
+      #ws19GalleryTools {
+        background:#F4F3EE!important;
+        color:#183B40!important;
+        border:1px solid #648C76!important;
+        border-radius:12px;
+        padding:10px 14px;
+        margin:8px 4px 8px 0;
+        font-family:inherit;
+        cursor:pointer;
+      }
+
+      #ws19Header h2 {
+        margin:10px 0;
+      }
+
+      #library #sgStudio .sg-stats {
+        display:none!important;
+      }
+
+      #library #mediaGallery {
+        margin-top:12px;
+      }
+
+      #ws19TripStatus {
+        font-size:13px;
+      }
+
+      #ws19Home h2 {
+        font-size:26px;
+        margin-bottom:6px;
+      }
+
+      @media(max-width:767px) {
+
+        #ws19Navigation,
+        #ws19TripGrid {
+          grid-template-columns:
+            repeat(2,minmax(0,1fr));
+          gap:9px;
+        }
+
+        #ws19Navigation button,
+        #ws19TripGrid button {
+          padding:14px;
+          min-height:112px;
+        }
+
+        #ws19Navigation strong {
+          font-size:13px;
+        }
+
+        #library #mediaGallery {
+          grid-template-columns:
+            repeat(2,minmax(0,1fr));
+        }
+      }
+
+    `;
+
+    document.head.appendChild(style);
   }
 
-  async function request(url, options, token) {
+  function organizePanels() {
 
-    check(token);
+    const library = $("library");
 
-    const response = await driveFetch(url, options);
+    if (!library) return;
 
-    check(token);
+    const ids = [
+      "drivePanel",
+      "wlLibrary",
+      "wmoPanel",
+      "wscPanel",
+      "sgStudio",
+      "wcsPanel",
+      "mediaGallery"
+    ];
 
-    if (!response.ok)
-      throw new Error("Drive HTTP " + response.status);
+    for (const id of ids) {
 
-    return response;
+      const element = $(id);
+
+      if (!element) continue;
+
+      if (element.parentElement !== library) {
+        library.appendChild(element);
+      }
+    }
+
+    const gallery = $("mediaGallery");
+    const studio = $("sgStudio");
+
+    if (gallery && studio) {
+      gallery.before(studio);
+    }
   }
 
-  async function listFiles(query, fields, token) {
+  function applyFilter(filter) {
+
+    const button = document.querySelector(
+      '[data-sg-filter="' + filter + '"]'
+    );
+
+    if (button) {
+      button.click();
+      return true;
+    }
+
+    return false;
+  }
+
+  function resetGalleryFilters() {
+
+    const search = $("gallerySearch");
+    const type = $("galleryType");
+    const smartSearch = $("sgSearch");
+    const folder = $("sgFolder");
+
+    if (search) {
+
+      search.value = "";
+
+      search.dispatchEvent(
+        new Event("input", {bubbles:true})
+      );
+    }
+
+    if (type) {
+
+      type.value = "all";
+
+      type.dispatchEvent(
+        new Event("change", {bubbles:true})
+      );
+    }
+
+    if (smartSearch) {
+
+      smartSearch.value = "";
+
+      smartSearch.dispatchEvent(
+        new Event("input", {bubbles:true})
+      );
+    }
+
+    if (folder) {
+
+      folder.value = "all";
+
+      folder.dispatchEvent(
+        new Event("change", {bubbles:true})
+      );
+    }
+
+    applyFilter("all");
+  }
+
+  function filterCards() {
+
+    const gallery = $("mediaGallery");
+
+    if (!gallery) return;
+
+    let count = 0;
+
+    for (const card of gallery.children) {
+
+      if (!card.dataset.fileId) continue;
+
+      const type = card.dataset.type || "";
+
+      let visible = true;
+
+      if (view === "photos") {
+        visible = type.startsWith("image");
+      }
+
+      if (view === "videos") {
+        visible = type.startsWith("video");
+      }
+
+      if (view === "trip") {
+        visible = !!tripIds?.has(
+          card.dataset.fileId
+        );
+      }
+
+      card.classList.toggle(
+        "ws19-excluded", !visible
+      );
+
+      if (visible &&
+          !card.hidden &&
+          card.style.display !== "none") {
+        count++;
+      }
+    }
+
+    if (
+      ["photos","videos","favorites","trip"]
+        .includes(view)
+    ) {
+
+      $("ws19Count").textContent =
+        count + " archivos visibles";
+    }
+  }
+
+  function importBusy() {
+
+    const stop = $("wlStop");
+
+    return !!stop && !stop.disabled;
+  }
+
+  function navigate(next) {
+
+    if (view === "import" &&
+        next !== "import" &&
+        importBusy()) {
+
+      alert(
+        "Hay un respaldo en curso. " +
+        "Espera a que termine o detenlo primero."
+      );
+
+      return;
+    }
+
+    generation++;
+
+    view = next;
+
+    if (next !== "trip") {
+      tripIds = null;
+    }
+
+    organizePanels();
+
+    [
+      "ws19Home",
+      "ws19Header",
+      "ws19Trips",
+      "drivePanel",
+      "wlLibrary",
+      "wmoPanel",
+      "wscPanel",
+      "sgStudio",
+      "wcsPanel",
+      "mediaGallery",
+      "ws19GalleryTools",
+      "ws19TripImport",
+      "ws19Reload"
+    ].forEach(id => show(id, false));
+
+    const titles = {
+      import: "Importar recuerdos",
+      photos: "Todas mis fotos",
+      videos: "Mis videos",
+      trips: "Mis viajes",
+      favorites: "Favoritos",
+      memories: "Mis memorias",
+      advanced: "Herramientas avanzadas",
+      trip: selectedTrip?.name || "Viaje"
+    };
+
+    $("ws19Title").textContent =
+      titles[next] || "Mi biblioteca";
+
+    $("ws19Count").textContent = "";
+
+    if (next === "home") {
+
+      show("ws19Home", true);
+      show("drivePanel", true);
+
+    } else {
+
+      show("ws19Header", true);
+    }
+
+    if (next === "import") {
+
+      show("wlLibrary", true);
+
+    } else if (next === "memories") {
+
+      show("wmoPanel", true);
+
+      if (token()) $("wmoLoad")?.click();
+
+    } else if (next === "advanced") {
+
+      show("drivePanel", true);
+      show("wscPanel", true);
+      show("wcsPanel", true);
+      show("sgStudio", true);
+      show("mediaGallery", true);
+
+      resetGalleryFilters();
+
+    } else if (next === "trips") {
+
+      show("ws19Trips", true);
+
+      loadTrips();
+
+    } else if (
+      ["photos","videos","favorites","trip"]
+        .includes(next)
+    ) {
+
+      show("mediaGallery", true);
+      show("ws19GalleryTools", true);
+      show("ws19Reload", true);
+
+      resetGalleryFilters();
+
+      if (next === "photos") {
+        applyFilter("image");
+      }
+
+      if (next === "videos") {
+        applyFilter("video");
+      }
+
+      if (next === "favorites") {
+
+        const found =
+          applyFilter("favorites") ||
+          applyFilter("favorite");
+
+        if (!found) {
+
+          show("mediaGallery", false);
+
+          $("ws19Count").textContent =
+            "Abre las herramientas de galería " +
+            "para consultar tus favoritos.";
+
+          show("sgStudio", true);
+        }
+      }
+
+      if (next === "trip") {
+        show("ws19TripImport", true);
+      }
+    }
+
+    if (!token() && next !== "home") {
+      show("drivePanel", true);
+    }
+
+    filterCards();
+
+    scrollTop();
+  }
+
+  async function list(query, expected, run) {
 
     const result = [];
+
     let pageToken = "";
 
     do {
 
+      check(expected, run);
+
       const params = new URLSearchParams({
         q: query,
-        fields: "nextPageToken,files(" + fields + ")",
-        pageSize: "1000"
+        pageSize: "1000",
+        fields:
+          "nextPageToken,files(id,name,mimeType)"
       });
 
-      if (pageToken)
+      if (pageToken) {
         params.set("pageToken", pageToken);
+      }
 
-      const response = await request(
-        API + "?" + params, {}, token
+      const response = await driveFetch(
+        "https://www.googleapis.com/drive/v3/files?"
+        + params.toString()
       );
 
       const data = await response.json();
+
+      check(expected, run);
 
       result.push(...(data.files || []));
 
@@ -171,2099 +538,457 @@
     return result;
   }
 
-  async function getFolder(name, parent, token) {
+  function folders(parent, expected, run) {
 
-    const query =
-      "trashed = false" +
-      " and mimeType = '" + FOLDER + "'" +
-      " and name = '" + escapeQuery(name) + "'" +
-      " and '" + escapeQuery(parent) + "' in parents";
-
-    const existing = await listFiles(
-      query, "id,name", token
-    );
-
-    if (existing.length)
-      return existing[0].id;
-
-    const response = await request(
-      API + "?fields=id,name",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          name,
-          mimeType: FOLDER,
-          parents: [parent]
-        })
-      },
-      token
-    );
-
-    const folder = await response.json();
-
-    if (!folder.id)
-      throw new Error("No se pudo crear la carpeta.");
-
-    return folder.id;
-  }
-
-  async function checksum(file) {
-
-    if (file.size > 64 * 1024 * 1024)
-      return null;
-
-    const buffer = await file.arrayBuffer();
-
-    const hash = await crypto.subtle.digest(
-      "SHA-256", buffer
-    );
-
-    return Array.from(new Uint8Array(hash))
-      .map(n => n.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
-  function readGallery() {
-
-    const data = JSON.parse(
-      localStorage.getItem(STORAGE) || "{}"
-    );
-
-    return {
-      ...data,
-      albums: data.albums || [],
-      favorites: data.favorites || [],
-      tags: data.tags || {}
-    };
-  }
-
-  function updateAlbum(name, ids) {
-
-    if (!ids.length) return;
-
-    const data = readGallery();
-
-    let album = data.albums.find(
-      item => item.name === name
-    );
-
-    if (!album) {
-
-      album = {
-        id: crypto.randomUUID(),
-        name,
-        files: [],
-        created: Date.now()
-      };
-
-      data.albums.push(album);
-    }
-
-    album.files = [
-      ...new Set([...(album.files || []), ...ids])
-    ];
-
-    localStorage.setItem(
-      STORAGE, JSON.stringify(data)
+    return list(
+      "'" + parent + "' in parents" +
+      " and trashed = false" +
+      " and mimeType = '" + FOLDER + "'",
+      expected, run
     );
   }
 
-  function selectedFiles() {
+  async function loadTrips() {
 
-    const complete = $("wlComplete").checked;
+    const expected = token();
+    const run = generation;
 
-    return files.filter(file =>
-      complete ||
-      ["photo","video","raw","insta"]
-        .includes(classify(file))
-    );
-  }
+    const grid = $("ws19TripGrid");
+    const status = $("ws19TripStatus");
 
-  function analyze() {
+    grid.replaceChildren();
 
-    const counts = {
-      photo: 0,
-      video: 0,
-      raw: 0,
-      insta: 0,
-      aux: 0,
-      other: 0
-    };
+    if (!expected) {
 
-    files.forEach(file => {
-      counts[classify(file)]++;
-    });
+      status.textContent =
+        "Conecta Google Drive primero.";
 
-    const selected = selectedFiles();
-
-    const bytes = selected.reduce(
-      (sum, file) => sum + file.size, 0
-    );
-
-    $("wlFileInfo").textContent =
-      selected.length + " archivos · " +
-      formatSize(bytes);
-
-    $("wlAnalysis").innerHTML = `
-      <div>Fotografías <strong>${counts.photo}</strong></div>
-      <div>Videos <strong>${counts.video}</strong></div>
-      <div>RAW <strong>${counts.raw}</strong></div>
-      <div>Insta360 <strong>${counts.insta}</strong></div>
-      <div>Auxiliares <strong>${counts.aux}</strong></div>
-      <div>Otros <strong>${counts.other}</strong></div>
-    `;
-
-    $("wlImport").disabled =
-      busy || !selected.length;
-  }
-
-  function selectFiles(incoming) {
-
-    if (busy) return;
-
-    files = Array.from(incoming);
-
-    $("wlErrors").textContent = "";
-    $("wlSummary").textContent = "Memoria analizada";
-
-    progress(0);
-    analyze();
-
-    status(
-      files.length +
-      " archivos encontrados. Revisa el viaje y la cámara."
-    );
-  }
-
-  function relativeFolders(file) {
-
-    const path = file.webkitRelativePath || "";
-
-    if (!path) return [];
-
-    const parts = path.split("/");
-
-    parts.pop();
-    parts.shift();
-
-    return parts.filter(
-      part => part && part !== "." && part !== ".."
-    );
-  }
-
-  async function uploadFile(
-    file, folderId, token, onProgress
-  ) {
-
-    const type = mediaType(file);
-
-    const response = await request(
-      UPLOAD +
-      "?uploadType=resumable&fields=id,name,size,sha256Checksum",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Upload-Content-Type": type,
-          "X-Upload-Content-Length": String(file.size)
-        },
-        body: JSON.stringify({
-          name: file.name,
-          mimeType: type,
-          parents: [folderId],
-          modifiedTime: new Date(
-            file.lastModified
-          ).toISOString()
-        })
-      },
-      token
-    );
-
-    const session = response.headers.get("Location");
-
-    if (!session)
-      throw new Error("Drive no inició la subida.");
-
-    return new Promise((resolve, reject) => {
-
-      check(token);
-
-      const xhr = new XMLHttpRequest();
-
-      activeXHR = xhr;
-
-      xhr.open("PUT", session);
-
-      xhr.setRequestHeader("Content-Type", type);
-
-      xhr.upload.onprogress = event => {
-
-        if (event.lengthComputable)
-          onProgress(event.loaded / event.total);
-      };
-
-      xhr.onload = () => {
-
-        activeXHR = null;
-
-        if (xhr.status < 200 || xhr.status >= 300) {
-
-          reject(
-            new Error("Subida HTTP " + xhr.status)
-          );
-
-          return;
-        }
-
-        try {
-
-          check(token);
-
-          const uploaded = JSON.parse(xhr.responseText);
-
-          if (!uploaded.id)
-            throw new Error("Drive no devolvió el ID.");
-
-          if (String(uploaded.size) !== String(file.size))
-            throw new Error("Tamaño de respaldo no verificado.");
-
-          resolve(uploaded);
-
-        } catch (error) {
-
-          reject(error);
-        }
-      };
-
-      xhr.onerror = () => {
-
-        activeXHR = null;
-
-        reject(new Error("Conexión interrumpida."));
-      };
-
-      xhr.onabort = () => {
-
-        activeXHR = null;
-
-        reject(new Error("Importación detenida."));
-      };
-
-      xhr.send(file);
-    });
-  }
-
-  function lockUI(value) {
-
-    busy = value;
-
-    [
-      "wlChoose",
-      "wlChooseFolder",
-      "wlAlbum",
-      "wlYear",
-      "wlCamera",
-      "wlMemory",
-      "wlComplete",
-      "wlDuplicates",
-      "wlClear"
-    ].forEach(id => {
-      $(id).disabled = value;
-    });
-
-    $("wlStop").disabled = !value;
-
-    analyze();
-  }
-
-  async function importLibrary() {
-
-    if (busy) return;
-
-    const batch = selectedFiles();
-
-    if (!batch.length) return;
-
-    if (
-      typeof driveToken === "undefined" ||
-      !driveToken
-    ) {
-
-      status("Conecta Google Drive primero.");
       return;
     }
 
-    const albumName = $("wlAlbum").value.trim();
-
-    const memoryName = $("wlMemory").value.trim();
-
-    if (!albumName || !memoryName) {
-
-      status("Escribe el viaje y el nombre de la memoria.");
-      return;
-    }
-
-    const token = driveToken;
-
-    const year = $("wlYear").value;
-
-    const camera = $("wlCamera").value;
-
-    const detect = $("wlDuplicates").checked;
-
-    const pending = new Set(batch);
-
-    const galleryIds = [];
-
-    const errors = [];
-
-    const folderCache = new Map();
-
-    const duplicateCache = new Map();
-
-    let imported = 0;
-    let duplicates = 0;
-    let unchecked = 0;
-    let processedBytes = 0;
-
-    const totalBytes = batch.reduce(
-      (sum, file) => sum + file.size, 0
-    );
-
-    cancelled = false;
-
-    lockUI(true);
-
-    progress(0);
-
-    $("wlErrors").textContent = "";
+    status.textContent = "Buscando tus viajes…";
 
     try {
 
-      status("Preparando respaldo en Google Drive…");
-
-      const root = await getFolder(
-        "Wanders Studio", "root", token
+      const roots = await list(
+        "trashed = false" +
+        " and mimeType = '" + FOLDER + "'" +
+        " and name = 'Wanders Studio'",
+        expected, run
       );
 
-      const originals = await getFolder(
-        "Originales", root, token
-      );
+      const trips = new Map();
 
-      const yearFolder = await getFolder(
-        year, originals, token
-      );
+      for (const root of roots) {
 
-      const tripFolder = await getFolder(
-        albumName, yearFolder, token
-      );
-
-      const cameraFolder = await getFolder(
-        camera, tripFolder, token
-      );
-
-      const memoryFolder = await getFolder(
-        memoryName, cameraFolder, token
-      );
-
-      async function destination(file) {
-
-        let parent = memoryFolder;
-
-        for (const part of relativeFolders(file)) {
-
-          const key = parent + "|" + part;
-
-          if (!folderCache.has(key)) {
-
-            folderCache.set(
-              key,
-              await getFolder(part, parent, token)
-            );
-          }
-
-          parent = folderCache.get(key);
-        }
-
-        return parent;
-      }
-
-      async function knownFiles(folderId) {
-
-        if (!duplicateCache.has(folderId)) {
-
-          const existing = await listFiles(
-            "trashed = false and '" +
-            escapeQuery(folderId) + "' in parents",
-            "id,name,size,sha256Checksum",
-            token
-          );
-
-          const known = new Map();
-
-          existing.forEach(item => {
-
-            if (item.sha256Checksum) {
-
-              known.set(
-                item.name + "|" +
-                item.sha256Checksum.toLowerCase(),
-                item.id
-              );
-            }
-          });
-
-          duplicateCache.set(folderId, known);
-        }
-
-        return duplicateCache.get(folderId);
-      }
-
-      for (let i = 0; i < batch.length; i++) {
-
-        check(token);
-
-        const file = batch[i];
-
-        const category = classify(file);
-
-        status(
-          (i + 1) + " de " + batch.length +
-          " · " + file.name
+        const originals = (
+          await folders(root.id, expected, run)
+        ).filter(item =>
+          item.name.trim().toLowerCase()
+          === "originales"
         );
 
-        try {
+        for (const original of originals) {
 
-      const folderId = await destination(file);
-turbo15FolderForFile = folderId;
+          const years = await folders(
+            original.id, expected, run
+          );
 
-          let hash = null;
-          let known = null;
+          for (const year of years) {
 
-          if (detect) {
+            const destinations = await folders(
+              year.id, expected, run
+            );
 
-            
-hash = await turbo15Hash(file);
+            for (const trip of destinations) {
 
-const previous = await unified17Find(
-  file, hash, token
-);
+              const key = JSON.stringify([
+                year.name,
+                trip.name.trim().toLowerCase()
+              ]);
 
-if (previous) {
+              if (!trips.has(key)) {
 
-  duplicates++;
+                trips.set(key, {
+                  name: trip.name,
+                  year: year.name,
+                  ids: []
+                });
+              }
 
-  if (["photo","video"].includes(category)) {
-    galleryIds.push(previous.id);
-  }
-
-  pending.delete(file);
-
-  processedBytes += file.size;
-
-  progress(
-    100 * processedBytes /
-    Math.max(1, totalBytes)
-  );
-
-  $("wlSummary").textContent =
-    imported + " respaldados · " +
-    duplicates + " duplicados omitidos · " +
-    pending.size + " pendientes";
-
-  continue;
-}
-
-
-            check(token);
-
-            if (hash) {
-
-              known = await knownFiles(folderId);
-
-            } else {
-
-              unchecked++;
+              trips.get(key).ids.push(trip.id);
             }
           }
+        }
+      }
 
-          const key = file.name + "|" + hash;
+      check(expected, run);
 
-          let id;
+      const ordered = [...trips.values()]
+        .sort((a,b) =>
+          b.year.localeCompare(a.year) ||
+          a.name.localeCompare(b.name)
+        );
 
-          if (hash && known && known.has(key)) {
+      for (const trip of ordered) {
 
-            id = known.get(key);
+        const button =
+          document.createElement("button");
 
-            duplicates++;
+        button.innerHTML =
+          icon("folder") +
+          "<strong></strong><small></small>";
+
+        button.querySelector("strong")
+          .textContent = trip.name;
+
+        button.querySelector("small")
+          .textContent = trip.year;
+
+        button.onclick = () => openTrip(trip);
+
+        grid.appendChild(button);
+      }
+
+      status.textContent = ordered.length
+        ? ordered.length + " viajes"
+        : "Todavía no tienes viajes respaldados.";
+
+    } catch (error) {
+
+      if (run === generation) {
+        status.textContent = error.message;
+      }
+    }
+  }
+
+  async function openTrip(trip) {
+
+    const expected = token();
+    const run = ++generation;
+
+    const status = $("ws19TripStatus");
+
+    status.textContent =
+      "Abriendo " + trip.name + "…";
+
+    try {
+
+      const ids = new Set();
+      const pending = [...trip.ids];
+      const visited = new Set();
+
+      while (pending.length) {
+
+        check(expected, run);
+
+        const parent = pending.shift();
+
+        if (visited.has(parent)) continue;
+
+        visited.add(parent);
+
+        const entries = await list(
+          "'" + parent + "' in parents" +
+          " and trashed = false",
+          expected, run
+        );
+
+        for (const file of entries) {
+
+          if (file.mimeType === FOLDER) {
+
+            pending.push(file.id);
 
           } else {
 
-            const uploaded = await uploadFile(
-              file,
-              folderId,
-              token,
-              fraction => {
-
-                progress(
-                  100 *
-                  (processedBytes + file.size * fraction) /
-                  Math.max(1, totalBytes)
-                );
-              }
-            );
-
-            id = uploaded.id;
-
-            if (
-              hash &&
-              uploaded.sha256Checksum &&
-              uploaded.sha256Checksum.toLowerCase() !== hash
-            ) {
-
-              throw new Error(
-                "La comprobación de integridad no coincide."
-              );
-            }
-
-            if (known && uploaded.sha256Checksum) {
-
-              known.set(
-                file.name + "|" +
-                uploaded.sha256Checksum.toLowerCase(),
-                id
-              );
-            }
-
-            imported++;
+            ids.add(file.id);
           }
-
-          if (["photo","video"].includes(category)) {
-
-            galleryIds.push(id);
-          }
-
-          pending.delete(file);
-
-        } catch (error) {
-
-          if (cancelled || driveToken !== token)
-            throw error;
-
-          errors.push(file.name + ": " + error.message);
-
-          if (/HTTP (401|403|429)/.test(error.message))
-            throw error;
         }
-
-        processedBytes += file.size;
-
-        progress(
-          100 * processedBytes / Math.max(1, totalBytes)
-        );
-
-        $("wlSummary").textContent =
-          imported + " respaldados · " +
-          duplicates + " duplicados omitidos · " +
-          pending.size + " pendientes";
       }
 
-      status(
-        pending.size
-          ? "Importación terminada con archivos pendientes."
-          : "Respaldo terminado. Verifica los originales."
-      );
+      check(expected, run);
+
+      selectedTrip = trip;
+      tripIds = ids;
+
+      navigate("trip");
 
     } catch (error) {
 
-      status(error.message);
+      if (run === generation) {
+        status.textContent = error.message;
+      }
+    }
+  }
 
-    } finally {
+  function importToTrip() {
 
-      files = Array.from(pending);
+    if (!selectedTrip) return;
 
-      if (driveToken === token) {
+    navigate("import");
 
-        try {
+    if ($("wlAlbum")) {
+      $("wlAlbum").value = selectedTrip.name;
+    }
 
-          updateAlbum(albumName, galleryIds);
+    if ($("wlYear")) {
 
-          if (
-            typeof window.wandersRefreshGallery === "function"
-          ) {
+      const year = selectedTrip.year;
 
-            window.wandersRefreshGallery();
-          }
+      if (![...$("wlYear").options]
+        .some(option => option.value === year)) {
 
-          if (typeof loadDriveGallery === "function") {
-
-            await loadDriveGallery();
-          }
-
-        } catch (error) {
-
-          errors.push(
-            "Actualizar galería: " + error.message
-          );
-        }
-
-      } else {
-
-        errors.push(
-          "La cuenta cambió. Verifica los archivos en Drive."
+        $("wlYear").add(
+          new Option(year,year)
         );
       }
 
-      if (unchecked) {
-
-        errors.push(
-          unchecked +
-          " archivos grandes sin detección previa de duplicados."
-        );
-      }
-
-      $("wlSummary").textContent =
-        imported + " respaldados · " +
-        duplicates + " duplicados exactos · " +
-        files.length + " pendientes";
-
-      $("wlErrors").textContent = errors.join("\n");
-
-      cancelled = false;
-      activeXHR = null;
-
-      lockUI(false);
+      $("wlYear").value = year;
     }
-  }
-
-  async function downloadOriginal(card, button) {
-
-    if (
-      typeof driveToken === "undefined" ||
-      !driveToken
-    ) {
-
-      alert("Conecta Google Drive primero.");
-      return;
-    }
-
-    const token = driveToken;
-
-    const id = card.dataset.fileId;
-
-    button.disabled = true;
-
-    button.textContent = "Descargando…";
-
-    try {
-
-      const response = await driveFetch(
-        API + "/" + encodeURIComponent(id) + "?fields=name",
-        {}
-      );
-
-      const metadata = await response.json();
-
-      const blob = await getDriveBlob(id);
-
-      if (driveToken !== token)
-        throw new Error("La cuenta de Drive cambió.");
-
-      downloadBlob(blob, metadata.name);
-
-    } catch (error) {
-
-      alert(error.message);
-
-    } finally {
-
-      button.disabled = false;
-
-      button.textContent = "Descargar original";
-    }
-  }
-
-  function decorateDownloads() {
-
-    const gallery = $("mediaGallery");
-
-    if (!gallery) return;
-
-    Array.from(gallery.children).forEach(card => {
-
-      if (
-        !card.dataset.fileId ||
-        card.querySelector(".wl-download")
-      ) return;
-
-      const button = document.createElement("button");
-
-      button.className = "wl-download";
-
-      button.textContent = "Descargar original";
-
-      button.onclick = event => {
-
-        event.stopPropagation();
-
-        downloadOriginal(card, button);
-      };
-
-      card.appendChild(button);
-    });
-  }
-
-  function installStyles() {
-
-    const style = document.createElement("style");
-
-    style.textContent = `
-      #wlLibrary {
-        background:#F4F3EE;
-        color:#183B40;
-        border:1px solid #A4C3AD;
-        border-radius:22px;
-        padding:20px;
-        margin:18px 0;
-        font-family:inherit;
-        box-sizing:border-box;
-      }
-
-      #wlLibrary * {
-        box-sizing:border-box;
-      }
-
-      #wlLibrary h2 {
-        font-size:24px;
-        color:#183B40;
-        margin:8px 0;
-      }
-
-      #wlLibrary p {
-        font-size:13px;
-        line-height:1.6;
-        color:#183B40;
-      }
-
-      #wlLibrary .wl-eyebrow {
-        font-size:10px;
-        letter-spacing:2px;
-      }
-
-      #wlLibrary .wl-drop {
-        border:1.5px dashed #648C76;
-        border-radius:16px;
-        padding:20px 12px;
-        text-align:center;
-        margin:16px 0;
-      }
-
-      #wlLibrary .wl-actions {
-        display:flex;
-        flex-wrap:wrap;
-        justify-content:center;
-        gap:8px;
-      }
-
-      #wlLibrary button,
-      .wl-download {
-        background:#F4F3EE !important;
-        color:#183B40 !important;
-        border:1px solid #648C76 !important;
-        border-radius:12px;
-        padding:12px;
-        font-family:inherit;
-        cursor:pointer;
-      }
-
-      #wlLibrary button:disabled {
-        opacity:.45;
-        cursor:default;
-      }
-
-      #wlLibrary #wlImport {
-        background:#183B40 !important;
-        color:#F4F3EE !important;
-        width:100%;
-        margin:14px 0 8px;
-        font-weight:600;
-      }
-
-      #wlLibrary input:not([type=checkbox]):not([type=file]),
-      #wlLibrary select {
-        width:100%;
-        padding:13px;
-        background:#F4F3EE;
-        color:#183B40;
-        border:1px solid #A4C3AD;
-        border-radius:12px;
-        font:inherit;
-        font-size:16px;
-        margin:8px 0 14px;
-      }
-
-      #wlLibrary label {
-        display:block;
-        font-size:13px;
-        margin-bottom:8px;
-      }
-
-      #wlLibrary input[type=checkbox] {
-        accent-color:#648C76;
-      }
-
-      #wlLibrary progress {
-        width:100%;
-        height:12px;
-        accent-color:#648C76;
-      }
-
-      #wlAnalysis {
-        display:grid;
-        grid-template-columns:repeat(2,minmax(0,1fr));
-        gap:8px;
-        margin:14px 0;
-      }
-
-      #wlAnalysis div {
-        display:flex;
-        justify-content:space-between;
-        gap:6px;
-        background:#A4C3AD;
-        border-radius:10px;
-        padding:10px;
-        font-size:12px;
-      }
-
-      #wlPercent {
-        display:block;
-        text-align:right;
-        font-size:12px;
-      }
-
-      #wlSummary {
-        background:#A4C3AD;
-        border-radius:12px;
-        padding:12px;
-      }
-
-      #wlErrors {
-        white-space:pre-wrap;
-        overflow-wrap:anywhere;
-        font-size:12px;
-      }
-
-      .wl-download {
-        font-size:11px;
-        margin:6px 8px 8px;
-      }
-
-      @media(max-width:767px) {
-        #wlLibrary {
-          padding:16px;
-        }
-      }
-    `;
-
-    document.head.appendChild(style);
   }
 
   function init() {
 
-    const gallery = $("mediaGallery");
+    if ($("ws19Home")) return true;
 
-    if (!gallery || $("wlLibrary")) return;
+    const library = $("library");
+
+    if (
+      !library ||
+      !$("mediaGallery") ||
+      !$("wlLibrary") ||
+      !$("wmoPanel") ||
+      !$("sgStudio") ||
+      !$("wscPanel")
+    ) return false;
 
     installStyles();
 
-    const panel = document.createElement("section");
+    const home =
+      document.createElement("section");
 
-    panel.id = "wlLibrary";
+    home.id = "ws19Home";
 
-    panel.innerHTML = `
-      <span class="wl-eyebrow">
-        WANDERS LIBRARY 12.0
-      </span>
-
-      <h2>Smart Import</h2>
-
-      <p>
-        Importa tus memorias y conserva tus aventuras
-        en calidad original.
-      </p>
-
-      <div class="wl-drop">
-
-        <svg width="42" height="42"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#183B40"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round">
-          <path d="M5 3H15L20 8V21H5Z"/>
-          <path d="M8 3V9M11 3V9M14 3V9"/>
-        </svg>
-
-        <p>
-          Canon · GoPro · Insta360 · DJI
-        </p>
-
-        <input id="wlFiles"
-          type="file" multiple hidden>
-
-        <input id="wlFolders"
-          type="file" webkitdirectory multiple hidden>
-
-        <div class="wl-actions">
-
-          <button id="wlChooseFolder">
-            Importar memoria SD
-          </button>
-
-          <button id="wlChoose">
-            Seleccionar archivos
-          </button>
-
-          <button id="wlClear">
-            Limpiar
-          </button>
-
-        </div>
-
-        <p id="wlFileInfo">
-          Ningún archivo seleccionado
-        </p>
-
-      </div>
-
-      <div id="wlAnalysis"></div>
-
-      <label for="wlAlbum">
-        Viaje o destino
-      </label>
-
-      <input id="wlAlbum"
-        list="wlAlbumList"
-        placeholder="Ej. Cabo Pulmo">
-
-      <datalist id="wlAlbumList"></datalist>
-
-      <label for="wlYear">
-        Año del viaje
-      </label>
-
-      <select id="wlYear"></select>
-
-      <label for="wlCamera">
-        Cámara
-      </label>
-
-      <select id="wlCamera">
-        <option>Insta360</option>
-        <option>GoPro</option>
-        <option>Canon</option>
-        <option>DJI</option>
-        <option>iPhone</option>
-        <option>Varias cámaras</option>
-        <option>Otra cámara</option>
-      </select>
-
-      <label for="wlMemory">
-        Identificador de la memoria
-      </label>
-
-      <input id="wlMemory"
-        placeholder="Ej. SD 01">
-
-      <label>
-        <input id="wlComplete"
-          type="checkbox" checked>
-        Respaldar memoria completa
-      </label>
-
-      <label>
-        <input id="wlDuplicates"
-          type="checkbox" checked>
-        Omitir copias exactas en la misma carpeta
-      </label>
-
-      <p>
-        Conservamos nombres y subcarpetas originales
-        para mantener juntos los archivos asociados.
-      </p>
-
-      <button id="wlImport" disabled>
-        Importar a mi biblioteca
+    home.innerHTML = `
+      <h2>Mi biblioteca</h2>
+      <p>Todas tus aventuras en un solo lugar.</p>
+      <div id="ws19Navigation"></div>
+      <button id="ws19Advanced">
+        Herramientas avanzadas
       </button>
-
-      <button id="wlStop" disabled>
-        Detener importación
-      </button>
-
-      <span id="wlPercent">0%</span>
-
-      <progress id="wlProgress"
-        max="100" value="0"></progress>
-
-      <p id="wlStatus">
-        Conecta tu memoria y selecciona su carpeta.
-      </p>
-
-      <p id="wlSummary">
-        Preparado para importar
-      </p>
-
-      <div id="wlErrors"></div>
-
-      <p>
-        Mantén esta ventana abierta durante la subida.
-        No borres tus memorias hasta verificar el respaldo.
-      </p>
     `;
 
-    const studio = $("sgStudio");
+    const header =
+      document.createElement("section");
 
-    if (studio) {
+    header.id = "ws19Header";
 
-      studio.before(panel);
+    header.innerHTML = `
+      <button id="ws19Back">
+        Volver a mi biblioteca
+      </button>
 
-    } else {
+      <h2 id="ws19Title"></h2>
+      <p id="ws19Count"></p>
 
-      gallery.before(panel);
+      <button id="ws19Reload">
+        Actualizar
+      </button>
+
+      <button id="ws19GalleryTools">
+        Álbumes y herramientas
+      </button>
+
+      <button id="ws19TripImport">
+        Importar a este viaje
+      </button>
+    `;
+
+    const trips =
+      document.createElement("section");
+
+    trips.id = "ws19Trips";
+
+    trips.innerHTML = `
+      <p id="ws19TripStatus"></p>
+      <div id="ws19TripGrid"></div>
+    `;
+
+    library.prepend(home, header, trips);
+
+    for (const [id,label,desc,symbol]
+         of sections) {
+
+      const button =
+        document.createElement("button");
+
+      button.innerHTML =
+        icon(symbol) +
+        "<strong></strong><small></small>";
+
+      button.querySelector("strong")
+        .textContent = label;
+
+      button.querySelector("small")
+        .textContent = desc;
+
+      button.onclick = () => navigate(id);
+
+      $("ws19Navigation").appendChild(button);
     }
 
-    const currentYear = new Date().getFullYear();
+    $("ws19Back").onclick = () => {
 
-    for (let year = currentYear; year >= 1990; year--) {
+      if (view === "trip") {
 
-      const option = document.createElement("option");
+        navigate("trips");
 
-      option.value = String(year);
+      } else {
 
-      option.textContent = String(year);
-
-      $("wlYear").appendChild(option);
-    }
-
-    $("wlChoose").onclick = () => {
-      $("wlFiles").click();
+        navigate("home");
+      }
     };
 
-    $("wlChooseFolder").onclick = () => {
-      $("wlFolders").click();
+    $("ws19Advanced").onclick = () =>
+      navigate("advanced");
+
+    $("ws19GalleryTools").onclick = () => {
+
+      const studio = $("sgStudio");
+
+      if (studio) {
+
+        studio.classList.toggle(
+          "ws19-hidden"
+        );
+      }
     };
 
-    ["wlFiles","wlFolders"].forEach(id => {
+    $("ws19TripImport").onclick =
+      importToTrip;
 
-      $(id).onchange = event => {
+    $("ws19Reload").onclick = async () => {
 
-        selectFiles(event.target.files);
+      if (!token()) return;
 
-        event.target.value = "";
-      };
-    });
+      const button = $("ws19Reload");
 
-    $("wlComplete").onchange = analyze;
-
-    $("wlClear").onclick = () => {
-
-      selectFiles([]);
-
-      $("wlSummary").textContent =
-        "Preparado para importar";
-    };
-
-    $("wlStop").onclick = () => {
-
-      cancelled = true;
-
-      if (activeXHR) activeXHR.abort();
-
-      status("Deteniendo importación…");
-    };
-
-    $("wlAlbum").addEventListener("focus", () => {
-
-      const list = $("wlAlbumList");
-
-      list.replaceChildren();
+      button.disabled = true;
 
       try {
 
-        readGallery().albums.forEach(album => {
+        await loadDriveGallery();
 
-          const option = document.createElement("option");
+        if (view === "trip" && selectedTrip) {
 
-          option.value = album.name;
+          await openTrip(selectedTrip);
 
-          list.appendChild(option);
-        });
+        } else {
 
-      } catch (_) {}
+          navigate(view);
+        }
+
+      } catch (error) {
+
+        alert(error.message);
+
+      } finally {
+
+        button.disabled = false;
+      }
+    };
+
+    for (const child of [...library.children]) {
+
+      if (
+        child.tagName === "H2" ||
+        child.tagName === "P" ||
+        child.querySelector("#gallerySearch")
+      ) {
+
+        child.classList.add("ws19-hidden");
+      }
+    }
+
+    organizePanels();
+
+    const observer = new MutationObserver(() => {
+
+      filterCards();
+
     });
 
-    $("wlImport").onclick = importLibrary;
-
-    const observer = new MutationObserver(
-      decorateDownloads
-    );
-
-    observer.observe(gallery, {
+    observer.observe($("mediaGallery"), {
       childList: true
     });
 
-    decorateDownloads();
+    let previousToken = token();
 
-    analyze();
+    setInterval(() => {
+
+      const nextToken = token();
+
+      if (nextToken !== previousToken) {
+
+        previousToken = nextToken;
+
+        generation++;
+
+        tripIds = null;
+        selectedTrip = null;
+
+        if (!importBusy()) {
+          navigate("home");
+        }
+      }
+
+      if (
+        $("wcsPanel") &&
+        $("wcsPanel").parentElement !== library
+      ) {
+
+        library.appendChild($("wcsPanel"));
+
+        show(
+          "wcsPanel",
+          view === "advanced"
+        );
+      }
+
+    }, 1000);
+
+    navigate("home");
 
     console.log(
-      "Wanders Library 12.0 — Smart Import Ready"
+      "Wanders Library 19.0 — Personal Edition Ready"
     );
+
+    return true;
   }
 
+  function start() {
 
-// ==========================================
-// WANDERS LIBRARY 15.0
-// TURBO IMPORT ENGINE
-// ==========================================
+    let attempts = 0;
 
-const TURBO_CHUNK = 16 * 1024 * 1024;
-const TURBO_RETRIES = 4;
+    const timer = setInterval(() => {
 
-const turboWait = ms =>
-  new Promise(resolve => setTimeout(resolve, ms));
-
-let turboHashModule = null;
-
-// HASH INCREMENTAL PARA ARCHIVOS GRANDES
-
-checksum = async function(file) {
-
-  if (cancelled) {
-    throw new Error("Importación detenida.");
-  }
-
-  if (file.size <= 64 * 1024 * 1024) {
-
-    const buffer = await file.arrayBuffer();
-
-    const hash = await crypto.subtle.digest(
-      "SHA-256", buffer
-    );
-
-    return Array.from(new Uint8Array(hash))
-      .map(n => n.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
-  if (!turboHashModule) {
-
-    turboHashModule = await import(
-      "https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/+esm"
-    );
-  }
-
-  const hasher =
-    await turboHashModule.createSHA256();
-
-  hasher.init();
-
-  for (
-    let offset = 0;
-    offset < file.size;
-    offset += TURBO_CHUNK
-  ) {
-
-    if (cancelled) {
-      throw new Error("Importación detenida.");
-    }
-
-    const chunk = file.slice(
-      offset,
-      Math.min(offset + TURBO_CHUNK, file.size)
-    );
-
-    hasher.update(
-      new Uint8Array(await chunk.arrayBuffer())
-    );
-
-    status(
-      "Verificando duplicados · " +
-      file.name + " · " +
-      Math.round(
-        Math.min(offset + TURBO_CHUNK, file.size)
-        / file.size * 100
-      ) + "%"
-    );
-  }
-
-  return hasher.digest("hex");
-};
-
-// TRANSFERENCIA POR BLOQUES
-
-function turboPut(
-  session, body, range, type, onProgress
-) {
-
-  return new Promise((resolve, reject) => {
-
-    const xhr = new XMLHttpRequest();
-
-    activeXHR = xhr;
-
-    xhr.open("PUT", session);
-
-    xhr.timeout = 180000;
-
-    xhr.setRequestHeader(
-      "Content-Type", type
-    );
-
-    xhr.setRequestHeader(
-      "Content-Range", range
-    );
-
-    xhr.upload.onprogress = event => {
-
-      if (event.lengthComputable && onProgress) {
-        onProgress(event.loaded);
-      }
-    };
-
-    xhr.onload = () => {
-
-      activeXHR = null;
-
-      resolve({
-        status: xhr.status,
-        range: xhr.getResponseHeader("Range"),
-        body: xhr.responseText
-      });
-    };
-
-    xhr.onerror = xhr.ontimeout = () => {
-
-      activeXHR = null;
-
-      reject(
-        new Error("Conexión interrumpida.")
-      );
-    };
-
-    xhr.onabort = () => {
-
-      activeXHR = null;
-
-      reject(
-        new Error("Importación detenida.")
-      );
-    };
-
-    xhr.send(body);
-  });
-}
-
-function turboOffset(range) {
-
-  const match = /bytes=0-(\d+)/i.exec(
-    range || ""
-  );
-
-  return match ? Number(match[1]) + 1 : 0;
-}
-
-function turboVerify(result, file) {
-
-  const uploaded = JSON.parse(result.body);
-
-  if (
-    !uploaded.id ||
-    String(uploaded.size) !== String(file.size)
-  ) {
-
-    throw new Error(
-      "No se pudo verificar el respaldo."
-    );
-  }
-
-  return uploaded;
-}
-
-// NUEVO MOTOR DE IMPORTACIÓN
-
-uploadFile = async function(
-  file, folderId, token, onProgress
-) {
-
-  check(token);
-
-  const type = mediaType(file);
-
-  const response = await request(
-    UPLOAD +
-    "?uploadType=resumable" +
-    "&fields=id,name,size,sha256Checksum",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Upload-Content-Type": type,
-        "X-Upload-Content-Length":
-          String(file.size)
-      },
-      body: JSON.stringify({
-        name: file.name,
-        mimeType: type,
-        parents: [folderId],
-        modifiedTime:
-          new Date(file.lastModified).toISOString()
-      })
-    },
-    token
-  );
-
-  const session = response.headers.get("Location");
-
-  if (!session) {
-
-    throw new Error(
-      "Drive no inició la transferencia."
-    );
-  }
-
-  if (file.size === 0) {
-
-    const result = await turboPut(
-      session,
-      file,
-      "bytes */0",
-      type
-    );
-
-    if (result.status >= 200 &&
-        result.status < 300) {
-
-      return turboVerify(result, file);
-    }
-
-    throw new Error(
-      "Archivo vacío: HTTP " + result.status
-    );
-  }
-
-  let offset = 0;
-  let retries = 0;
-
-  while (offset < file.size) {
-
-    check(token);
-
-    const end = Math.min(
-      offset + TURBO_CHUNK,
-      file.size
-    );
-
-    const chunk = file.slice(
-      offset, end, type
-    );
-
-    try {
-
-      const result = await turboPut(
-        session,
-        chunk,
-        "bytes " + offset + "-" +
-        (end - 1) + "/" + file.size,
-        type,
-        loaded => {
-
-          const fraction =
-            (offset + loaded) / file.size;
-
-          onProgress(
-            Math.min(1, fraction)
-          );
-
-          status(
-            "Turbo Import · " + file.name +
-            " · " +
-            Math.round(fraction * 100) + "%"
-          );
-        }
-      );
-
-      if (
-        result.status >= 200 &&
-        result.status < 300
-      ) {
-
-        onProgress(1);
-
-        return turboVerify(result, file);
+      if (init() || ++attempts >= 150) {
+        clearInterval(timer);
       }
 
-      if (result.status === 308) {
-
-        const next = turboOffset(result.range);
-
-        if (next <= offset || next > file.size) {
-
-          throw new Error(
-            "Drive no confirmó el bloque."
-          );
-        }
-
-        offset = next;
-        retries = 0;
-
-        continue;
-      }
-
-      throw new Error(
-        "Subida HTTP " + result.status
-      );
-
-    } catch (error) {
-
-      check(token);
-
-      if (
-        /HTTP (400|401|403|404|410)/.test(
-          error.message
-        )
-      ) {
-        throw error;
-      }
-
-      retries++;
-
-      if (retries > TURBO_RETRIES) {
-        throw error;
-      }
-
-      status(
-        "Recuperando conexión · Intento " +
-        retries + " de " + TURBO_RETRIES
-      );
-
-      await turboWait(
-        Math.min(30000, 1500 * 2 ** retries)
-      );
-
-      check(token);
-
-      let recovered;
-
-      try {
-
-        recovered = await turboPut(
-          session,
-          null,
-          "bytes */" + file.size,
-          type
-        );
-
-      } catch (recoveryError) {
-
-        if (cancelled) throw recoveryError;
-
-        continue;
-      }
-
-      if (
-        recovered.status >= 200 &&
-        recovered.status < 300
-      ) {
-
-        onProgress(1);
-
-        return turboVerify(recovered, file);
-      }
-
-      if (recovered.status === 308) {
-
-        offset = turboOffset(recovered.range);
-
-        onProgress(offset / file.size);
-
-        continue;
-      }
-
-      if (
-        [401,403,404,410].includes(
-          recovered.status
-        )
-      ) {
-
-        throw new Error(
-          "Subida HTTP " + recovered.status
-        );
-      }
-    }
+    }, 100);
   }
-
-  throw new Error(
-    "Respaldo pendiente de confirmación."
-  );
-};
-
-// ACTUALIZAR IDENTIDAD DEL IMPORTADOR
-
-const turboOriginalInit = init;
-
-init = function() {
-
-  turboOriginalInit();
-
-  const panel = $("wlLibrary");
-
-  if (!panel) return;
-
-  const eyebrow =
-    panel.querySelector(".wl-eyebrow");
-
-  if (eyebrow) {
-
-    eyebrow.textContent =
-      "WANDERS LIBRARY 15.0";
-  }
-
-  const heading = panel.querySelector("h2");
-
-  if (heading) {
-
-    heading.textContent = "Turbo Import";
-  }
-
-  console.log(
-    "Wanders Library 15.0 — Turbo Engine Ready"
-  );
-};
-
-
-// ==========================================
-// WANDERS LIBRARY 15.1
-// TURBO SPEED
-// ==========================================
-
-const turbo15List = listFiles;
-const turbo15Folder = getFolder;
-const turbo15Hash = checksum;
-const turbo15Upload = uploadFile;
-const turbo15Init = init;
-const turbo15Progress = progress;
-
-const turbo15Folders = new Map();
-const turbo15Candidates = new Map();
-
-let turbo15Bytes = 0;
-let turbo15Started = 0;
-let turbo15Total = 0;
-
-function turbo15Key(parent, name) {
-  return JSON.stringify([parent, name]);
-}
-
-function turbo15Add(folder, item) {
-  if (!turbo15Candidates.has(folder)) {
-    turbo15Candidates.set(folder, new Map());
-  }
-
-  const index = turbo15Candidates.get(folder);
-  const key = JSON.stringify([
-    item.name,
-    String(item.size)
-  ]);
-
-  if (!index.has(key)) {
-    index.set(key, []);
-  }
-
-  index.get(key).push(item);
-}
-
-getFolder = async function(name, parent, token) {
-  const key = turbo15Key(parent, name);
-
-  if (turbo15Folders.has(key)) {
-    return turbo15Folders.get(key);
-  }
-
-  const id = await turbo15Folder(
-    name, parent, token
-  );
-
-  turbo15Folders.set(key, id);
-
-  return id;
-};
-
-async function turbo15Index(folder, token) {
-  if (turbo15Candidates.has(folder)) {
-    return turbo15Candidates.get(folder);
-  }
-
-  const existing = await turbo15List(
-    "trashed = false and '" +
-    escapeQuery(folder) + "' in parents",
-    "id,name,size,sha256Checksum",
-    token
-  );
-
-  turbo15Candidates.set(folder, new Map());
-
-  existing.forEach(item => {
-    turbo15Add(folder, item);
-  });
-
-  return turbo15Candidates.get(folder);
-}
-
-function turbo15Time(seconds) {
-  if (!Number.isFinite(seconds)) {
-    return "Calculando...";
-  }
-
-  seconds = Math.max(0, Math.ceil(seconds));
-
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-
-  return h
-    ? h + " h " + m + " min"
-    : m
-      ? m + " min " + s + " s"
-      : s + " s";
-}
-
-function turbo15Metrics(current = 0) {
-  const panel = $("wlTurboMetrics");
-
-  if (!panel || !turbo15Started) return;
-
-  const elapsed = Math.max(
-    0.1,
-    (performance.now() - turbo15Started) / 1000
-  );
-
-  const bytes = turbo15Bytes + current;
-  const speed = bytes / elapsed;
-
-  panel.textContent =
-    (speed / 1048576).toFixed(2) +
-    " MB/s · " +
-    formatSize(bytes) +
-    " transferidos";
-}
-
-progress = function(value) {
-  turbo15Progress(value);
-
-  const panel = $("wlTurboETA");
-
-  if (!panel || !turbo15Started) return;
-
-  const elapsed =
-    (performance.now() - turbo15Started) / 1000;
-
-  if (value > 0 && elapsed > 2) {
-    panel.textContent =
-      "Tiempo restante estimado: " +
-      turbo15Time(
-        elapsed * (100 - value) / value
-      );
-  }
-};
-
-let turbo15FolderForFile = null;
-   
-const unified17Cache = new Map();
-
-function unified17Normalize(value) {
-  return String(value || "")
-    .normalize("NFC")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-async function unified17Folders(parent, token) {
-  return listFiles(
-    "trashed = false and mimeType = '" +
-    FOLDER + "' and '" +
-    escapeQuery(parent) + "' in parents",
-    "id,name",
-    token
-  );
-}
-
-async function unified17Index(token) {
-
-  const camera = unified17Normalize(
-    $("wlCamera").value
-  );
-
-  const memory = unified17Normalize(
-    $("wlMemory").value
-  );
-
-  const key = JSON.stringify([
-    token, camera, memory
-  ]);
-
-  if (unified17Cache.has(key)) {
-    return unified17Cache.get(key);
-  }
-
-  const index = new Map();
-  const visited = new Set();
-
-  async function scan(parent) {
-
-    check(token);
-
-    if (visited.has(parent)) return;
-
-    visited.add(parent);
-
-    const entries = await listFiles(
-      "trashed = false and '" +
-      escapeQuery(parent) + "' in parents",
-      "id,name,size,mimeType,sha256Checksum",
-      token
-    );
-
-    for (const item of entries) {
-
-      if (item.mimeType === FOLDER) {
-        await scan(item.id);
-        continue;
-      }
-
-      if (!item.sha256Checksum) continue;
-
-      const hashKey = JSON.stringify([
-        item.name,
-        String(item.size)
-      ]);
-
-      if (!index.has(hashKey)) {
-        index.set(hashKey, []);
-      }
-
-      index.get(hashKey).push(item);
-    }
-  }
-
-  const roots = (
-    await unified17Folders("root", token)
-  ).filter(item =>
-    unified17Normalize(item.name) ===
-    "wanders studio"
-  );
-
-  for (const root of roots) {
-
-    const originals = (
-      await unified17Folders(root.id, token)
-    ).filter(item =>
-      unified17Normalize(item.name) ===
-      "originales"
-    );
-
-    for (const original of originals) {
-
-      for (const year of await unified17Folders(
-        original.id, token
-      )) {
-
-        for (const trip of await unified17Folders(
-          year.id, token
-        )) {
-
-          for (const cam of await unified17Folders(
-            trip.id, token
-          )) {
-
-            if (
-              unified17Normalize(cam.name) !== camera
-            ) continue;
-
-            for (const card of await unified17Folders(
-              cam.id, token
-            )) {
-
-              if (
-                unified17Normalize(card.name) !== memory
-              ) continue;
-
-              await scan(card.id);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  check(token);
-
-  unified17Cache.set(key, index);
-
-  return index;
-}
-
-async function unified17Find(file, hash, token) {
-
-  if (!hash) return null;
-
-  const index = await unified17Index(token);
-
-  const key = JSON.stringify([
-    file.name,
-    String(file.size)
-  ]);
-
-  const candidates = index.get(key) || [];
-
-  return candidates.find(item =>
-    item.sha256Checksum.toLowerCase() ===
-    hash.toLowerCase()
-  ) || null;
-}
-
-
-checksum = async function(file) {
-  const token = driveToken;
-
-  if (!turbo15FolderForFile) {
-    return turbo15Hash(file);
-  }
-
-  const index = await turbo15Index(
-    turbo15FolderForFile, token
-  );
-
-  const key = JSON.stringify([
-    file.name,
-    String(file.size)
-  ]);
-
-  const candidates = index.get(key) || [];
-
-  if (!candidates.length) {
-    return null;
-  }
-
-  return turbo15Hash(file);
-};
-
-uploadFile = async function(
-  file, folderId, token, onProgress
-) {
-  const result = await turbo15Upload(
-    file,
-    folderId,
-    token,
-    fraction => {
-      onProgress(fraction);
-
-      turbo15Metrics(
-        file.size * fraction
-      );
-    }
-  );
-
-  turbo15Bytes += file.size;
-
-  turbo15Add(folderId, result);
-
-  turbo15Metrics();
-
-  return result;
-};
-
-const turbo15GetFolder = getFolder;
-
-getFolder = async function(name, parent, token) {
-  const id = await turbo15GetFolder(
-    name, parent, token
-  );
-
-  turbo15FolderForFile = id;
-
-  return id;
-};
-
-init = function() {
-  turbo15Init();
-   
-if ($("wlLibrary") && !$("wlQuickImport")) {
-
-  const quick = document.createElement("div");
-
-  quick.id = "wlQuickImport";
-
-  quick.style.cssText = `
-    padding:16px;
-    margin:16px 0;
-    border:1px solid #648C76;
-    border-radius:16px;
-    background:#A4C3AD;
-    color:#183B40;
-  `;
-
-  quick.innerHTML = `
-    <small>WANDERS QUICK IMPORT</small>
-
-    <h3>Importación rápida</h3>
-
-    <p>
-      Importa fotos y videos desde tu iPhone,
-      Archivos o una cámara compatible.
-    </p>
-
-    <button id="wlQuickPhotos">
-      Fotos y videos
-    </button>
-
-    <button id="wlQuickFiles">
-      Desde Archivos
-    </button>
-
-    <input
-      id="wlQuickPicker"
-      type="file"
-      accept="image/*,video/*"
-      multiple
-      hidden
-    >
-
-    <p>
-      Selecciona tu viaje y cámara antes
-      de iniciar el respaldo.
-    </p>
-  `;
-
-  $("wlLibrary").prepend(quick);
-
-  $("wlQuickPhotos").onclick = () => {
-
-    if (busy) return;
-
-    $("wlQuickPicker").click();
-  };
-
-  $("wlQuickFiles").onclick = () => {
-
-    if (busy) return;
-
-    $("wlFiles").click();
-  };
-
-  $("wlQuickPicker").onchange = event => {
-
-    if (busy) return;
-
-    $("wlComplete").checked = false;
-
-    selectFiles(event.target.files);
-
-    event.target.value = "";
-
-    $("wlAlbum").scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
-  };
-}
-
-
-  const panel = $("wlLibrary");
-
-  if (!panel) return;
-
-  const eyebrow =
-    panel.querySelector(".wl-eyebrow");
-
-  if (eyebrow) {
-    eyebrow.textContent =
-      "WANDERS LIBRARY 15.1";
-  }
-
-  const heading = panel.querySelector("h2");
-
-  if (heading) {
-    heading.textContent = "Turbo Speed";
-  }
-
-  const metrics = document.createElement("p");
-
-  metrics.id = "wlTurboMetrics";
-  metrics.style.fontWeight = "600";
-  metrics.textContent = "Velocidad de transferencia";
-
-  const eta = document.createElement("p");
-
-  eta.id = "wlTurboETA";
-  eta.textContent = "Tiempo restante: --";
-
-  $("wlProgress").after(metrics, eta);
-
-  const originalImport = $("wlImport").onclick;
-
-  $("wlImport").onclick = async function(event) {
-    if (busy) return;
-
-    turbo15Folders.clear();
-    turbo15Candidates.clear();
-     unified17Cache.clear();
-
-    turbo15FolderForFile = null;
-    turbo15Bytes = 0;
-    turbo15Started = performance.now();
-
-    turbo15Total = selectedFiles().reduce(
-      (sum, file) => sum + file.size, 0
-    );
-
-    metrics.textContent =
-      "Preparando transferencia...";
-
-    eta.textContent =
-      "Calculando tiempo restante...";
-
-    try {
-      await originalImport.call(this, event);
-    } finally {
-      turbo15Metrics();
-
-      turbo15Started = 0;
-
-      eta.textContent =
-        files.length
-          ? files.length + " archivos pendientes"
-          : "Transferencia finalizada";
-    }
-  };
-
-  console.log(
-    "Wanders Library 15.1 — Turbo Speed Ready"
-  );
-};
 
   if (document.readyState === "loading") {
 
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener(
+      "DOMContentLoaded", start
+    );
 
   } else {
 
-    init();
+    start();
   }
 
 })();
