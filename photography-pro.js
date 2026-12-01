@@ -255,7 +255,225 @@
     };
   }
 
+  
   function magicEditPro() {
+    if (!originalPixels) return;
+
+    checkSource();
+
+    const a = analyzePhoto();
+    if (!a) return;
+
+    const intensity = limit(
+      Number(el("autoIntensity")?.value || 0) / 100,
+      0, 1
+    );
+
+    const pixels = originalPixels.data;
+
+    const step = Math.max(
+      4,
+      Math.floor(pixels.length / 60000 / 4) * 4
+    );
+
+    let count = 0;
+    let cool = 0;
+    let warm = 0;
+    let green = 0;
+    let blue = 0;
+    let neutral = 0;
+    let clipped = 0;
+
+    for (let i = 0; i < pixels.length; i += step) {
+
+      if (pixels[i + 3] < 128) continue;
+
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+
+      const lum =
+        r * .299 + g * .587 + b * .114;
+
+      if (lum < 12 || lum > 248) continue;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+
+      count++;
+
+      if ((g + b) / 2 - r > 18) cool++;
+
+      if (r > b + 12 && r > g + 5) warm++;
+
+      if (g > b + 10) green++;
+
+      if (b > g + 10) blue++;
+
+      if (max - min < 18) neutral++;
+
+      if (max > 248) clipped++;
+    }
+
+    if (!count) return;
+
+    const coolRatio = cool / count;
+    const warmRatio = warm / count;
+    const greenRatio = green / count;
+    const blueRatio = blue / count;
+    const neutralRatio = neutral / count;
+    const clippedRatio = clipped / count;
+
+    const range = a.high - a.low;
+
+    const underwater =
+      coolRatio > .45 &&
+      a.missingRed > 14 &&
+      warmRatio < .22;
+
+    const greenWater =
+      underwater &&
+      greenRatio > blueRatio &&
+      a.g > a.b + 5;
+
+    const blueWater =
+      underwater && !greenWater;
+
+    const protection = limit(
+      1 - warmRatio * 1.8 - clippedRatio * .5,
+      .25,
+      1
+    );
+
+    let profile = "Natural Light";
+
+    if (greenWater) {
+      profile = "Green Water";
+    } else if (blueWater) {
+      profile = "Blue Water";
+    } else if (warmRatio > .22) {
+      profile = "Strobe & Land";
+    }
+
+    const correction = {
+      brightness: limit(
+        (118 - a.luminance) * .10,
+        -6, 9
+      ),
+
+      contrast: limit(
+        (155 - range) * .065,
+        0, 10
+      ),
+
+      saturation: 0,
+
+      red: 0,
+
+      warmth: 0,
+
+      tint: 0,
+
+      ambiance: 3,
+
+      shadows: limit(
+        (45 - a.low) * .20,
+        0, 9
+      ),
+
+      highlights: -limit(
+        (a.high - 195) * .30,
+        0, 16
+      ),
+
+      structure: 3,
+
+      sharpness: 3,
+
+      dehaze: 0
+    };
+
+    if (underwater) {
+
+      correction.red = limit(
+        a.missingRed * .58 * protection,
+        0, 38
+      );
+
+      correction.ambiance = 5;
+
+      correction.dehaze = limit(
+        (155 - range) * .065,
+        0, 9
+      );
+
+      correction.saturation = limit(
+        neutralRatio * 5,
+        0, 3
+      );
+
+      correction.structure = 5;
+
+      if (greenWater) {
+
+        correction.tint = limit(
+          (a.g - a.b) * .35,
+          0, 15
+        );
+
+        correction.warmth = -2;
+
+        correction.saturation -= 2;
+
+      } else {
+
+        correction.warmth = limit(
+          (a.b - a.r) * .07,
+          0, 7
+        );
+      }
+
+    } else {
+
+      correction.red = 0;
+
+      correction.saturation = 1;
+
+      correction.dehaze = 0;
+
+      correction.structure = 2;
+    }
+
+    if (clippedRatio > .08) {
+      correction.highlights -= 5;
+      correction.saturation = Math.min(
+        correction.saturation,
+        0
+      );
+    }
+
+    Object.keys(correction).forEach(key => {
+
+      correction[key] = Math.round(
+        correction[key] * intensity
+      );
+
+    });
+
+    writeState(correction, true);
+
+    remember();
+
+    status(
+      "Magic Edit 3.0 · " +
+      profile +
+      " · " +
+      Math.round(intensity * 100) +
+      "% · Natural Ocean Color"
+    );
+  }
+
+
     if (!originalPixels) return;
 
     checkSource();
@@ -435,7 +653,7 @@
       </div>
 
       <button id="wpMagic" type="button">
-        ✦ Magic Edit 2.0
+        ✦ Magic Edit 3.0
       </button>
 
       <p class="wp-label">Ocean Presets</p>
