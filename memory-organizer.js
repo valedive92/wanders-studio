@@ -472,9 +472,38 @@ memories = [...grouped.values()].map(memory => ({
 
     try {
 
-      const files = await walk(
-        memory.id,expected,new Set()
-      );
+
+const visited = new Set();
+const allFiles = [];
+
+for (const id of memory.sourceIds || [memory.id]) {
+
+  check(expected);
+
+  allFiles.push(
+    ...await walk(id, expected, visited)
+  );
+}
+
+const uniqueFiles = new Map();
+
+for (const file of allFiles) {
+
+  const key = file.sha256Checksum
+    ? JSON.stringify([
+        file.name,
+        file.sha256Checksum,
+        file.size
+      ])
+    : file.id;
+
+  if (!uniqueFiles.has(key)) {
+    uniqueFiles.set(key, file);
+  }
+}
+
+const files = [...uniqueFiles.values()];
+
 
       if (run !== session) return;
 
