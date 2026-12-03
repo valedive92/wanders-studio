@@ -4014,642 +4014,732 @@ if (document.readyState === "loading") {
 }
 
 // ==========================================
-// WANDERS — SMART TAGS PRO 14.0
-// BUSQUEDA GLOBAL DE FAUNA MARINA
+// WANDERS — PHOTO ADVISOR PRO 15.0
+// AI + MAGIC EDIT INTEGRATION
 // ==========================================
 
-function smartTagsPro() {
+function photoAdvisorPro() {
 
-  if ($("wstPanel")) return;
+  if ($("wpaPanel")) return;
 
-  const anchor = $("waiTitle")?.closest(".waiCard");
+  const generateButton = $("waiGenerate");
+  const result = $("waiResult");
 
-  if (!anchor) return;
+  if (!generateButton || !result) return;
 
-  const normalize = value =>
-    String(value || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .trim();
+  const settings = [
+
+    ["brightness", "Brillo", -25, 25],
+    ["contrast", "Contraste", -20, 25],
+    ["saturation", "Saturación", -20, 20],
+    ["red", "Recuperación de rojos", 0, 40],
+    ["warmth", "Temperatura", -25, 25],
+    ["tint", "Matiz", -20, 20],
+    ["shadows", "Sombras", -20, 30],
+    ["highlights", "Altas luces", -30, 20],
+    ["structure", "Estructura", 0, 20],
+    ["sharpness", "Nitidez", 0, 20],
+    ["dehaze", "Eliminar neblina", 0, 20],
+    ["ambiance", "Ambiente", -15, 20]
+
+  ];
 
   const style = document.createElement("style");
 
   style.textContent = `
-    #wstPanel {
+
+    #wpaPanel {
       border:1px solid #A4C3AD;
-      border-radius:20px;
-      padding:20px;
+      border-radius:18px;
+      padding:16px;
       margin:16px 0;
       background:#F4F3EE;
       color:#183B40;
     }
 
-    #wstPanel[hidden] {
+    #wpaPanel[hidden] {
       display:none !important;
     }
 
-    #wstPanel input,
-    #wstPanel select {
+    #wpaAnalyze,
+    #wpaApply {
       width:100%;
-      min-width:0;
-      padding:12px;
-      border:1px solid #A4C3AD;
-      border-radius:12px;
-      color:#183B40;
-      background:#F4F3EE;
-      font:inherit;
-    }
-
-    .wstControls {
-      display:grid;
-      grid-template-columns:2fr 1fr;
-      gap:8px;
-      margin:12px 0;
-    }
-
-    #wstLoad {
-      width:100%;
-      background:#A4C3AD;
+      background:#A4C3AD !important;
+      color:#183B40 !important;
       font-weight:600;
+      margin-top:12px;
     }
 
-    #wstGrid {
-      display:grid;
-      grid-template-columns:
-        repeat(3,minmax(0,1fr));
-      gap:12px;
-      margin-top:16px;
+    .wpaSetting {
+      padding:10px 0;
+      border-bottom:1px solid #A4C3AD;
     }
 
-    .wstCard {
-      overflow:hidden;
-      border:1px solid #A4C3AD;
-      border-radius:16px;
-      background:#F4F3EE;
-      min-width:0;
+    .wpaSetting div {
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      font-size:14px;
     }
 
-    .wstCard img,
-    .wstPlaceholder {
-      display:block;
+    .wpaSetting input {
       width:100%;
-      aspect-ratio:4/3;
-      object-fit:cover;
-      background:#A4C3AD;
+      margin-top:8px;
+      accent-color:#648C76;
     }
 
-    .wstPlaceholder {
-      display:grid;
-      place-items:center;
-      font-size:30px;
-    }
-
-    .wstBody {
-      padding:12px;
+    .wpaSection {
+      margin:16px 0;
       overflow-wrap:anywhere;
     }
 
-    .wstBody h3 {
-      font-size:15px;
-      margin:0 0 5px;
+    .wpaSection h3 {
+      font-size:16px;
+      margin:0 0 6px;
     }
 
-    .wstBody em,
-    .wstBody small {
-      display:block;
-      font-size:11px;
-      margin-bottom:6px;
+    .wpaSection p {
+      font-size:14px;
+      line-height:1.65;
+      white-space:pre-wrap;
     }
 
-    .wstBody button {
-      width:100%;
-      margin-top:8px;
-    }
-
-    #wstMore {
-      width:100%;
-      margin-top:14px;
-    }
-
-    @media(max-width:600px) {
-      #wstGrid {
-        grid-template-columns:
-          repeat(2,minmax(0,1fr));
-      }
-
-      .wstControls {
-        grid-template-columns:1fr;
-      }
-
-      #wstPanel {
-        padding:14px;
-      }
-    }
   `;
 
   document.head.appendChild(style);
 
-  const panel = document.createElement("section");
+  const panel = document.createElement("div");
 
-  panel.id = "wstPanel";
+  panel.id = "wpaPanel";
   panel.hidden = true;
 
   panel.innerHTML = `
-    <small>WANDERS · SMART TAGS PRO</small>
 
-    <h2>Explora tu fauna marina</h2>
+    <small>WANDERS · PHOTO ADVISOR PRO</small>
+
+    <h3>Tu asesor de fotografía submarina</h3>
 
     <p>
-      Encuentra fotografías y videos
-      por especie en Google Drive.
+      Analiza la imagen y obtén ajustes
+      naturales para Magic Edit.
     </p>
 
-    <button id="wstLoad">
-      Actualizar etiquetas de Drive
+    <button id="wpaAnalyze">
+      ✦ Analizar fotografía
     </button>
 
-    <div class="wstControls">
+    <p id="wpaStatus" role="status"></p>
 
-      <input id="wstSearch"
-        type="search"
-        placeholder="Tiburón, jurel, manta...">
+    <div id="wpaResults" hidden>
 
-      <select id="wstType">
-        <option value="all">
-          Todos los archivos
-        </option>
-        <option value="image">
-          Fotografías
-        </option>
-        <option value="video">
-          Videos
-        </option>
-      </select>
+      <div id="wpaDiagnosis"></div>
+
+      <h3>Ajustes recomendados</h3>
+
+      <div id="wpaSettings"></div>
+
+      <button id="wpaApply">
+        Aplicar en Magic Edit
+      </button>
+
+      <small>
+        Puedes modificar los valores antes
+        de aplicarlos. No se sobrescribe
+        el archivo original.
+      </small>
 
     </div>
 
-    <select id="wstSpecies">
-      <option value="">
-        Todas las especies
-      </option>
-    </select>
-
-    <p id="wstStatus" role="status">
-      Conecta Google Drive para consultar
-      tus archivos etiquetados.
-    </p>
-
-    <strong id="wstCount"></strong>
-
-    <div id="wstGrid"></div>
-
-    <button id="wstMore" hidden>
-      Mostrar más archivos
-    </button>
   `;
 
-  anchor.before(panel);
+  generateButton.after(panel);
 
-  let files = [];
-  let loadedToken = null;
-  let loadedOwner = null;
-  let run = 0;
-  let limit = 24;
+  let recommendations = null;
+  let analyzedPhoto = null;
+  let analyzedOwner = null;
+  let analyzedSession = null;
+  let running = false;
+  let applying = false;
 
-  const token = () =>
-    typeof driveToken !== "undefined"
-      ? driveToken
-      : null;
+  function active() {
 
-  const owner = () =>
-    auth?.currentUser?.uid || null;
+    const button = document.querySelector(
+      "[data-wai-mode].active"
+    );
 
-  function clearResults() {
-
-    run++;
-    files = [];
-    loadedToken = null;
-    loadedOwner = null;
-    limit = 24;
-
-    $("wstGrid").replaceChildren();
-    $("wstCount").textContent = "";
-    $("wstMore").hidden = true;
-    $("wstLoad").disabled = false;
-
-    $("wstSpecies").replaceChildren(
-      new Option("Todas las especies", "")
+    return /photo advisor/i.test(
+      button?.textContent || ""
     );
 
   }
 
-  function check(expected, uid, currentRun) {
+  function clearAdvisor() {
+
+    recommendations = null;
+    analyzedPhoto = null;
+    analyzedOwner = null;
+    analyzedSession = null;
+
+    $("wpaResults").hidden = true;
+    $("wpaDiagnosis").replaceChildren();
+    $("wpaSettings").replaceChildren();
+    $("wpaStatus").textContent = "";
+
+  }
+
+  function validResult() {
 
     return (
-      expected &&
-      token() === expected &&
-      owner() === uid &&
-      run === currentRun
+      recommendations &&
+      analyzedPhoto === photo &&
+      analyzedOwner === auth?.currentUser?.uid &&
+      analyzedSession === session
     );
 
   }
 
-  function make(tag, text) {
+  function bounds(id, low, high) {
 
-    const node = document.createElement(tag);
+    const input = $(id);
 
-    if (text !== undefined) {
-      node.textContent = text;
+    if (input) {
+
+      if (input.min !== "") {
+
+        const min = Number(input.min);
+
+        if (Number.isFinite(min)) {
+          low = Math.max(low, min);
+        }
+
+      }
+
+      if (input.max !== "") {
+
+        const max = Number(input.max);
+
+        if (Number.isFinite(max)) {
+          high = Math.min(high, max);
+        }
+
+      }
+
     }
 
-    return node;
+    if (low > high) {
+      throw new Error(
+        "Rango no compatible: " + id
+      );
+    }
+
+    return [low, high];
 
   }
 
-  function render() {
+  function safeValue(value, low, high) {
+
+    const number = Number(value);
+
+    return Number.isFinite(number)
+      ? Math.max(
+          low,
+          Math.min(high, Math.round(number))
+        )
+      : Math.max(low, Math.min(high, 0));
+
+  }
+
+  function parseAdvisor(text) {
+
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+
+    if (start < 0 || end <= start) {
+
+      throw new Error(
+        "La IA no devolvió ajustes válidos."
+      );
+
+    }
+
+    const data = JSON.parse(
+      text.slice(start, end + 1)
+    );
 
     if (
-      loadedToken !== token() ||
-      loadedOwner !== owner()
+      !data ||
+      !data.adjustments ||
+      typeof data.adjustments !== "object" ||
+      Array.isArray(data.adjustments)
     ) {
 
-      clearResults();
-
-      $("wstStatus").textContent =
-        "Actualiza las etiquetas de Drive.";
-
-      return;
+      throw new Error(
+        "No se recibieron recomendaciones."
+      );
 
     }
 
-    const query = normalize(
-      $("wstSearch").value
-    );
-
-    const type = $("wstType").value;
-    const species = $("wstSpecies").value;
-
-    const filtered = files.filter(file => {
-
-      const p = file.appProperties || {};
-
-      const haystack = normalize([
-        file.name,
-        p.marineSpecies,
-        p.marineScientific,
-        p.marineCategory,
-        p.marineLocation,
-        p.marineFamily
-      ].join(" "));
-
-      const key = normalize(
-        p.marineScientific ||
-        p.marineSpecies
-      );
-
-      return (
-        haystack.includes(query) &&
-        (type === "all" ||
-          file.mimeType.startsWith(type + "/")) &&
-        (!species || species === key)
-      );
-
-    });
-
-    const grid = $("wstGrid");
-
-    grid.replaceChildren();
-
-    $("wstCount").textContent =
-      filtered.length + " archivos encontrados";
-
-    $("wstMore").hidden =
-      filtered.length <= limit;
-
-    const expected = loadedToken;
-    const uid = loadedOwner;
-
-    filtered.slice(0, limit).forEach(file => {
-
-      const p = file.appProperties || {};
-
-      const card = make("article");
-      card.className = "wstCard";
-
-      const placeholder = make(
-        "div",
-        file.mimeType.startsWith("video/")
-          ? "🎬" : "🐠"
-      );
-
-      placeholder.className = "wstPlaceholder";
-
-      if (file.thumbnailLink) {
-
-        const img = make("img");
-
-        img.src = file.thumbnailLink;
-        img.loading = "lazy";
-        img.alt = file.name;
-
-        img.onerror = () =>
-          img.replaceWith(placeholder);
-
-        card.appendChild(img);
-
-      } else {
-
-        card.appendChild(placeholder);
-
-      }
-
-      const body = make("div");
-      body.className = "wstBody";
-
-      body.append(
-        make("h3",
-          p.marineSpecies ||
-          "Especie registrada"
-        ),
-        make("em", p.marineScientific || ""),
-        make("small", file.name),
-        make("small",
-          file.mimeType.startsWith("video/")
-            ? "Video" : "Fotografía"
-        )
-      );
-
-      if (p.marineLocation) {
-        body.appendChild(
-          make("small", p.marineLocation)
-        );
-      }
-
-      if (p.marineConfidence) {
-        body.appendChild(
-          make("small",
-            "Confianza IA: " +
-            p.marineConfidence
-          )
-        );
-      }
-
-      const view = make(
-        "button", "Ver original"
-      );
-
-      view.onclick = () => {
-
-        if (
-          token() !== expected ||
-          owner() !== uid
-        ) return;
-
-        window.open(
-          "https://drive.google.com/open?id=" +
-          encodeURIComponent(file.id),
-          "_blank",
-          "noopener,noreferrer"
-        );
-
-      };
-
-      body.appendChild(view);
-
-      card.appendChild(body);
-      grid.appendChild(card);
-
-    });
-
-    if (!filtered.length) {
-      grid.appendChild(
-        make("p",
-          "No hay archivos con esas etiquetas."
-        )
-      );
-    }
+    return data;
 
   }
 
-  async function load() {
+  function addSection(parent, title, text) {
 
-    const expected = token();
-    const uid = owner();
+    if (
+      typeof text !== "string" ||
+      !text.trim()
+    ) return;
 
-    if (!expected || !uid) {
+    const section =
+      document.createElement("div");
 
-      clearResults();
+    section.className = "wpaSection";
 
-      $("wstStatus").textContent =
-        "Conecta Google Drive e inicia " +
-        "sesión en Wanders Cloud.";
+    const heading =
+      document.createElement("h3");
+
+    heading.textContent = title;
+
+    const content =
+      document.createElement("p");
+
+    content.textContent = text;
+
+    section.append(heading, content);
+
+    parent.appendChild(section);
+
+  }
+
+  function display(data) {
+
+    const diagnosis = $("wpaDiagnosis");
+    const sliders = $("wpaSettings");
+
+    diagnosis.replaceChildren();
+    sliders.replaceChildren();
+
+    addSection(
+      diagnosis, "Evaluación general",
+      data.summary
+    );
+
+    addSection(
+      diagnosis, "Color e iluminación",
+      data.color
+    );
+
+    addSection(
+      diagnosis, "Composición y enfoque",
+      data.composition
+    );
+
+    addSection(
+      diagnosis, "Consejos para tu próximo buceo",
+      data.captureAdvice
+    );
+
+    recommendations = {};
+
+    settings.forEach(
+      ([id, label, low, high]) => {
+
+        if (!$(id)) return;
+
+        [low, high] =
+          bounds(id, low, high);
+
+        const value = safeValue(
+          data.adjustments[id],
+          low,
+          high
+        );
+
+        recommendations[id] = value;
+
+        const row =
+          document.createElement("div");
+
+        row.className = "wpaSetting";
+
+        const heading =
+          document.createElement("div");
+
+        const name =
+          document.createElement("span");
+
+        name.textContent = label;
+
+        const output =
+          document.createElement("strong");
+
+        output.textContent = value;
+
+        const slider =
+          document.createElement("input");
+
+        slider.type = "range";
+        slider.min = low;
+        slider.max = high;
+        slider.step = 1;
+        slider.value = value;
+
+        slider.setAttribute(
+          "aria-label", label
+        );
+
+        slider.oninput = () => {
+
+          recommendations[id] =
+            Number(slider.value);
+
+          output.textContent =
+            slider.value;
+
+        };
+
+        heading.append(name, output);
+
+        row.append(heading, slider);
+
+        sliders.appendChild(row);
+
+      }
+    );
+
+    $("wpaResults").hidden = false;
+
+  }
+
+  async function analyze() {
+
+    if (running || applying || busy) return;
+
+    if (!photo) {
+
+      $("wpaStatus").textContent =
+        "Agrega una fotografía primero.";
 
       return;
 
     }
 
-    clearResults();
+    const user = auth?.currentUser;
 
-    const currentRun = run;
+    if (!user) {
 
-    $("wstLoad").disabled = true;
+      $("wpaStatus").textContent =
+        "Inicia sesión en Wanders Cloud.";
 
-    $("wstStatus").textContent =
-      "Consultando etiquetas existentes...";
+      return;
+
+    }
+
+    clearAdvisor();
+
+    const currentPhoto = photo;
+    const currentSession = session;
+    const uid = user.uid;
+
+    const context =
+      $("waiText")?.value.trim() || "";
+
+    running = true;
+
+    setBusy(true);
+
+    $("wpaAnalyze").disabled = true;
+
+    $("wpaStatus").textContent =
+      "Analizando luz, color y composición…";
 
     try {
 
-      let next = "";
-      const found = new Map();
+      const ranges = {};
 
-      do {
+      settings.forEach(
+        ([id, label, low, high]) => {
 
-        const params = new URLSearchParams({
+          if ($(id)) {
 
-          q:
-            "trashed = false and " +
-            "(mimeType contains 'image/' or " +
-            "mimeType contains 'video/')",
+            ranges[id] =
+              bounds(id, low, high);
 
-          fields:
-            "nextPageToken,files(" +
-            "id,name,mimeType,thumbnailLink," +
-            "appProperties,modifiedTime)",
-
-          pageSize: "1000",
-          orderBy: "modifiedTime desc"
-
-        });
-
-        if (next) {
-          params.set("pageToken", next);
-        }
-
-        const response = await driveFetch(
-          "https://www.googleapis.com/drive/v3/files?" +
-          params
-        );
-
-        const data = await response.json();
-
-        if (!check(
-          expected, uid, currentRun
-        )) return;
-
-        (data.files || []).forEach(file => {
-
-          const p = file.appProperties || {};
-
-          if (
-            p.marineSpecies ||
-            p.marineScientific
-          ) {
-            found.set(file.id, file);
           }
 
-        });
+        }
+      );
 
-        next = data.nextPageToken || "";
+      const prompt = `
 
-        $("wstStatus").textContent =
-          found.size +
-          " archivos etiquetados encontrados...";
+Eres especialista en fotografía submarina.
 
-      } while (next);
+Analiza esta fotografía y recomienda
+una edición natural, moderada y realista.
 
-      if (!check(
-        expected, uid, currentRun
-      )) return;
+Respeta los colores de los animales,
+la transparencia del agua y la iluminación.
 
-      files = [...found.values()];
+No apliques cambios extremos.
+No inventes información EXIF.
+No afirmes conocer el enfoque exacto
+a partir de una imagen reducida.
 
-      loadedToken = expected;
-      loadedOwner = uid;
+Contexto:
+${JSON.stringify(context)}
 
-      const species = new Map();
+Rangos permitidos de edición:
+${JSON.stringify(ranges)}
 
-      files.forEach(file => {
+Todos los valores son ajustes absolutos
+con respecto a la fotografía original.
+Cero significa no aplicar ese ajuste.
 
-        const p = file.appProperties || {};
+Devuelve exclusivamente JSON válido
+con esta estructura:
 
-        const key = normalize(
-          p.marineScientific ||
-          p.marineSpecies
-        );
+{
+  "summary": "Evaluación general",
+  "color": "Consejos de color e iluminación",
+  "composition": "Composición y enfoque",
+  "captureAdvice": "Consejos para futuras fotografías",
+  "adjustments": {
+    "brightness": 0,
+    "contrast": 0,
+    "saturation": 0,
+    "red": 0,
+    "warmth": 0,
+    "tint": 0,
+    "shadows": 0,
+    "highlights": 0,
+    "structure": 0,
+    "sharpness": 0,
+    "dehaze": 0,
+    "ambiance": 0
+  }
+}
 
-        if (key) {
-          species.set(
-            key,
-            p.marineSpecies ||
-            p.marineScientific
-          );
+Responde en español.
+Usa exclusivamente valores dentro
+de los rangos permitidos.
+Prioriza la naturalidad.
+
+`;
+
+      const aiModel = await getModel();
+
+      const reduced = await resizeImage(
+        currentPhoto, 1024, .85
+      );
+
+      const image = {
+
+        inlineData: {
+
+          mimeType: "image/jpeg",
+
+          data: reduced.split(",")[1]
+
         }
 
-      });
+      };
 
-      [...species.entries()]
-        .sort((a,b) =>
-          a[1].localeCompare(b[1], "es")
-        )
-        .forEach(([key, name]) => {
+      const response =
+        await aiModel.generateContent(
+          [prompt, image]
+        );
 
-          $("wstSpecies").add(
-            new Option(name, key)
-          );
+      if (
+        photo !== currentPhoto ||
+        auth?.currentUser?.uid !== uid ||
+        session !== currentSession ||
+        !active()
+      ) return;
 
-        });
+      const data = parseAdvisor(
+        response.response.text()
+      );
 
-      $("wstStatus").textContent =
-        files.length
-          ? "Biblioteca de especies actualizada."
-          : "Todavía no tienes archivos " +
-            "con etiquetas marinas en Drive.";
+      display(data);
 
-      render();
+      analyzedPhoto = currentPhoto;
+      analyzedOwner = uid;
+      analyzedSession = currentSession;
+
+      $("wpaStatus").textContent =
+        "✓ Análisis terminado.";
 
     } catch (error) {
 
-      if (run !== currentRun) return;
+      if (
+        session === currentSession &&
+        active()
+      ) {
 
-      $("wstStatus").textContent =
-        "No se pudo consultar Drive: " +
-        error.message;
+        $("wpaStatus").textContent =
+          "No se pudo analizar: " +
+          error.message;
+
+      }
 
     } finally {
 
-      if (run === currentRun) {
-        $("wstLoad").disabled = false;
-      }
+      running = false;
+
+      setBusy(false);
+
+      $("wpaAnalyze").disabled = false;
 
     }
 
   }
 
-  $("wstLoad").onclick = load;
+  async function apply() {
 
-  $("wstSearch").oninput = () => {
-    limit = 24;
-    render();
-  };
+    if (running || applying || busy) return;
 
-  $("wstType").onchange = () => {
-    limit = 24;
-    render();
-  };
+    if (!validResult()) {
 
-  $("wstSpecies").onchange = () => {
-    limit = 24;
-    render();
-  };
+      $("wpaStatus").textContent =
+        "Realiza un nuevo análisis.";
 
-  $("wstMore").onclick = () => {
-    limit += 24;
-    render();
-  };
-
-  const previousSelect = selectMode;
-
-  selectMode = function(nextMode) {
-
-    previousSelect(nextMode);
-
-    panel.hidden = mode !== "tags";
-
-    if (panel.hidden) {
-      clearResults();
       return;
+
     }
 
     if (
-      loadedToken !== token() ||
-      loadedOwner !== owner()
+      typeof importPhoto !== "function" ||
+      typeof updateProValues !== "function" ||
+      typeof scheduleRender !== "function"
     ) {
-      clearResults();
+
+      $("wpaStatus").textContent =
+        "Editor no disponible.";
+
+      return;
+
     }
+
+    if (
+      !confirm(
+        "¿Abrir esta fotografía en Magic Edit? " +
+        "Se reemplazará la edición activa, " +
+        "pero no el archivo original."
+      )
+    ) return;
+
+    applying = true;
+
+    const currentPhoto = analyzedPhoto;
+
+    const values = {
+      ...recommendations
+    };
+
+    $("wpaApply").disabled = true;
+
+    try {
+
+      await importPhoto(
+        currentPhoto,
+        currentPhoto.name || "wanders-photo.jpg"
+      );
+
+      if (!validResult()) return;
+
+      settings.forEach(
+        ([id, label, low, high]) => {
+
+          const input = $(id);
+
+          if (
+            !input ||
+            !Object.hasOwn(values, id)
+          ) return;
+
+          [low, high] =
+            bounds(id, low, high);
+
+          input.value = safeValue(
+            values[id], low, high
+          );
+
+        }
+      );
+
+      showingOriginal = false;
+
+      updateProValues();
+
+      scheduleRender();
+
+      openSection("editor");
+
+    } catch (error) {
+
+      $("wpaStatus").textContent =
+        "No se pudieron aplicar los ajustes: " +
+        error.message;
+
+      alert(error.message);
+
+    } finally {
+
+      applying = false;
+
+      $("wpaApply").disabled = false;
+
+    }
+
+  }
+
+  $("wpaAnalyze").onclick = analyze;
+
+  $("wpaApply").onclick = apply;
+
+  const previousMode = selectMode;
+
+  selectMode = function(nextMode) {
+
+    previousMode(nextMode);
+
+    const enabled = active();
+
+    panel.hidden = !enabled;
+
+    generateButton.hidden = enabled;
+
+    generateButton.style.display =
+      enabled ? "none" : "";
+
+    clearAdvisor();
 
   };
 
-  panel.hidden = mode !== "tags";
+  $("waiPhoto")?.addEventListener(
+    "change", clearAdvisor
+  );
 
-  setInterval(() => {
+  $("waiRemove")?.addEventListener(
+    "click", clearAdvisor
+  );
 
-    if (loadedToken && (
-      loadedToken !== token() ||
-      loadedOwner !== owner()
-    )) {
+  $("waiClear")?.addEventListener(
+    "click", clearAdvisor
+  );
 
-      clearResults();
+  panel.hidden = !active();
 
-      $("wstStatus").textContent =
-        "La conexión cambió. Actualiza Drive.";
+  if (active()) {
 
-    }
+    generateButton.hidden = true;
 
-  }, 1500);
+    generateButton.style.display = "none";
+
+  }
 
   console.log(
-    "Wanders Smart Tags Pro 14.0 — Ready"
+    "Wanders Photo Advisor Pro 15.0 — Ready"
   );
 
 }
@@ -4658,11 +4748,13 @@ if (document.readyState === "loading") {
 
   document.addEventListener(
     "DOMContentLoaded",
-    smartTagsPro
+    photoAdvisorPro
   );
 
 } else {
 
-  smartTagsPro();
+  photoAdvisorPro();
 
 }
+
+
