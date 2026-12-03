@@ -4758,3 +4758,413 @@ if (document.readyState === "loading") {
 }
 
 
+
+// ==========================================
+// WANDERS — CREATOR AI + OCEAN FACTS 16.0
+// ==========================================
+
+function creatorOceanPro() {
+
+  if ($("wcoPanel")) return;
+
+  if (!tools.caption || !tools.facts) return;
+
+  const input = $("waiText");
+
+  if (!input) return;
+
+  const creatorPrompt = `
+Eres un creador de contenido especializado
+en buceo, viajes y fotografía submarina.
+
+Escribe contenido auténtico, natural,
+positivo y profesional.
+
+Respeta el estilo Wanders:
+Explore. Capture. Create.
+
+Evita clichés, dramatismo y frases
+motivacionales exageradas.
+
+No inventes experiencias, destinos,
+profundidades ni especies observadas.
+
+Si hay una fotografía, utiliza sus
+características visibles sin inventar
+detalles.
+
+Respeta el formato, idioma y tono
+solicitados por el usuario.
+
+Para reels, incluye gancho inicial,
+secuencia de escenas y cierre.
+
+Para publicaciones educativas, diferencia
+hechos de información incierta.
+
+Entrega contenido listo para copiar.
+`;
+
+  const factsPrompt = `
+Actúa como divulgador de biología marina
+especializado en educación para buzos.
+
+Explica los temas de manera clara,
+interesante y científicamente prudente.
+
+Cuando corresponda, incluye:
+
+- Nombre común y científico.
+- Características físicas.
+- Hábitat y distribución.
+- Alimentación y comportamiento.
+- Reproducción.
+- Conservación y amenazas.
+- Curiosidades.
+- Cómo reconocer la especie durante un buceo.
+
+No inventes cifras ni referencias.
+No afirmes haber consultado fuentes externas.
+Aclara qué información necesita verificación.
+
+Adapta la extensión al formato solicitado.
+
+Promueve la observación responsable,
+sin tocar ni perseguir fauna marina.
+`;
+
+  const panel = document.createElement("div");
+
+  panel.id = "wcoPanel";
+  panel.hidden = true;
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+
+    #wcoPanel {
+      margin:14px 0;
+      padding:14px;
+      border:1px solid #A4C3AD;
+      border-radius:14px;
+      background:#F4F3EE;
+      color:#183B40;
+    }
+
+    #wcoPanel[hidden] {
+      display:none !important;
+    }
+
+    .wcoFields {
+      display:grid;
+      grid-template-columns:
+        repeat(2,minmax(0,1fr));
+      gap:10px;
+    }
+
+    #wcoPanel label {
+      display:block;
+      font-size:12px;
+    }
+
+    #wcoPanel select {
+      width:100%;
+      min-width:0;
+      margin:6px 0;
+      padding:10px;
+      border:1px solid #A4C3AD;
+      border-radius:10px;
+      background:#F4F3EE;
+      color:#183B40;
+      font:inherit;
+    }
+
+    @media(max-width:600px) {
+
+      .wcoFields {
+        grid-template-columns:1fr;
+      }
+
+    }
+
+  `;
+
+  document.head.appendChild(style);
+
+  panel.innerHTML = `
+
+    <div class="wcoFields">
+
+      <label>
+        Formato
+        <select id="wcoFormat"></select>
+      </label>
+
+      <label>
+        Estilo
+        <select id="wcoTone"></select>
+      </label>
+
+      <label>
+        Idioma
+        <select id="wcoLanguage">
+          <option value="Español">
+            Español
+          </option>
+          <option value="Inglés">
+            Inglés
+          </option>
+          <option value="Español e inglés">
+            Bilingüe
+          </option>
+        </select>
+      </label>
+
+      <label id="wcoMarineLabel" hidden>
+        Mi colección marina
+        <select id="wcoMarine">
+          <option value="">
+            Elegir especie
+          </option>
+        </select>
+      </label>
+
+    </div>
+
+  `;
+
+  input.before(panel);
+
+  const formats = {
+    caption: [
+      "Caption corto",
+      "Caption educativo",
+      "Guion para Reel de 15 segundos",
+      "Guion para Reel de 30 segundos",
+      "Carrusel de Instagram",
+      "Historia de Instagram",
+      "Tres opciones de caption"
+    ],
+    facts: [
+      "Ficha educativa completa",
+      "Cinco datos curiosos",
+      "Guía de identificación para buzos",
+      "Comparación entre especies",
+      "Explicación breve",
+      "Preguntas de aprendizaje con respuestas"
+    ]
+  };
+
+  const tones = {
+    caption: [
+      "Natural y positivo",
+      "Cinematográfico",
+      "Educativo",
+      "Divertido",
+      "Profesional",
+      "Minimalista"
+    ],
+    facts: [
+      "Claro y educativo",
+      "Científico",
+      "Principiante",
+      "Avanzado"
+    ]
+  };
+
+  function fillSelect(node, options) {
+
+    node.replaceChildren();
+
+    options.forEach(value => {
+      node.add(new Option(value, value));
+    });
+
+  }
+
+  function updatePrompt() {
+
+    if (
+      mode !== "caption" &&
+      mode !== "facts"
+    ) return;
+
+    const base = mode === "caption"
+      ? creatorPrompt
+      : factsPrompt;
+
+    tools[mode].prompt = base + `
+
+Formato solicitado:
+${$("wcoFormat").value}
+
+Estilo:
+${$("wcoTone").value}
+
+Idioma:
+${$("wcoLanguage").value}
+
+Utiliza el idioma solicitado, incluso
+si otra instrucción general pide español.
+
+`;
+
+  }
+
+  function loadSpecies() {
+
+    const select = $("wcoMarine");
+
+    select.replaceChildren(
+      new Option("Elegir especie", "")
+    );
+
+    try {
+
+      const uid = auth?.currentUser?.uid;
+
+      if (!uid) return;
+
+      const species = new Map();
+
+      readCollection().forEach(item => {
+
+        if (item.owner !== uid) return;
+
+        const name =
+          item.data?.commonName;
+
+        const scientific =
+          item.data?.scientificName;
+
+        if (!name) return;
+
+        const label = scientific
+          ? name + " (" + scientific + ")"
+          : name;
+
+        species.set(
+          scientific || name,
+          label
+        );
+
+      });
+
+      [...species.values()]
+        .sort((a,b) =>
+          a.localeCompare(b, "es")
+        )
+        .forEach(label => {
+
+          select.add(
+            new Option(label, label)
+          );
+
+        });
+
+    } catch (error) {
+
+      console.warn(
+        "Marine Collection no disponible.",
+        error
+      );
+
+    }
+
+  }
+
+  function refresh() {
+
+    const enabled =
+      mode === "caption" ||
+      mode === "facts";
+
+    panel.hidden = !enabled;
+
+    if (!enabled) {
+
+      $("wcoMarine").replaceChildren(
+        new Option("Elegir especie", "")
+      );
+
+      return;
+
+    }
+
+    fillSelect(
+      $("wcoFormat"),
+      formats[mode]
+    );
+
+    fillSelect(
+      $("wcoTone"),
+      tones[mode]
+    );
+
+    $("wcoMarineLabel").hidden = false;
+
+    loadSpecies();
+
+    updatePrompt();
+
+  }
+
+  [
+    "wcoFormat",
+    "wcoTone",
+    "wcoLanguage"
+  ].forEach(id => {
+
+    $(id).onchange = updatePrompt;
+
+  });
+
+  $("wcoMarine").onchange = () => {
+
+    if (!auth?.currentUser) return;
+
+    const selected =
+      $("wcoMarine").value;
+
+    if (!selected) return;
+
+    const text = input.value.trim();
+
+    input.value = text
+      ? text + "\nEspecie: " + selected
+      : "Especie: " + selected;
+
+    updatePrompt();
+
+  };
+
+  const previousMode = selectMode;
+
+  selectMode = function(nextMode) {
+
+    previousMode(nextMode);
+
+    refresh();
+
+  };
+
+  refresh();
+
+  console.log(
+    "Wanders Creator AI + Ocean Facts 16.0 — Ready"
+  );
+
+}
+
+if (document.readyState === "loading") {
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    creatorOceanPro
+  );
+
+} else {
+
+  creatorOceanPro();
+
+}
