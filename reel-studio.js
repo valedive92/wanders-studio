@@ -76,7 +76,162 @@
     });
   }
 
-  function inspectVideo(url) {
+  
+function inspectVideo(url) {
+
+  return new Promise((resolve, reject) => {
+
+    const video = document.createElement("video");
+
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+
+    video.setAttribute("playsinline", "");
+    video.setAttribute("webkit-playsinline", "");
+    video.setAttribute("muted", "");
+
+    let finished = false;
+    let timer;
+
+    function finish(error, result) {
+
+      if (finished) return;
+
+      finished = true;
+
+      clearTimeout(timer);
+
+      video.onloadedmetadata = null;
+      video.onerror = null;
+
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+
+      if (error) reject(error);
+      else resolve(result);
+
+    }
+
+    function placeholder() {
+
+      const canvas =
+        document.createElement("canvas");
+
+      canvas.width = 160;
+      canvas.height = 90;
+
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#183B40";
+      ctx.fillRect(0, 0, 160, 90);
+
+      ctx.fillStyle = "#A4C3AD";
+
+      ctx.beginPath();
+      ctx.moveTo(69, 30);
+      ctx.lineTo(69, 60);
+      ctx.lineTo(95, 45);
+      ctx.closePath();
+      ctx.fill();
+
+      return canvas.toDataURL(
+        "image/jpeg", .85
+      );
+
+    }
+
+    timer = setTimeout(() => {
+
+      finish(new Error(
+        "No se pudo leer el video a tiempo."
+      ));
+
+    }, 45000);
+
+    video.onerror = () => {
+
+      finish(new Error(
+        "El navegador no puede leer este video. " +
+        "Código: " + (video.error?.code || "?")
+      ));
+
+    };
+
+    video.onloadedmetadata = () => {
+
+      const duration = video.duration;
+
+      if (
+        !Number.isFinite(duration) ||
+        duration <= 0 ||
+        !video.videoWidth ||
+        !video.videoHeight
+      ) {
+
+        finish(new Error(
+          "Información de video inválida."
+        ));
+
+        return;
+
+      }
+
+      let thumb = placeholder();
+
+      if (video.readyState >= 2) {
+
+        try {
+
+          const canvas =
+            document.createElement("canvas");
+
+          canvas.width = 160;
+          canvas.height = 90;
+
+          const ctx = canvas.getContext("2d");
+
+          const scale = Math.max(
+            160 / video.videoWidth,
+            90 / video.videoHeight
+          );
+
+          const w = video.videoWidth * scale;
+          const h = video.videoHeight * scale;
+
+          ctx.drawImage(
+            video,
+            (160 - w) / 2,
+            (90 - h) / 2,
+            w, h
+          );
+
+          thumb = canvas.toDataURL(
+            "image/jpeg", .8
+          );
+
+        } catch (_) {
+          // La miniatura no impide importar.
+        }
+
+      }
+
+      finish(null, {
+        duration,
+        thumb
+      });
+
+    };
+
+    video.src = url;
+    video.load();
+
+  });
+
+}
+
     return new Promise((resolve, reject) => {
       const video = document.createElement("video");
 
