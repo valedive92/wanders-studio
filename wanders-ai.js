@@ -2533,3 +2533,111 @@ window.wandersAddProfileButton =
 console.log(
   "Wanders Ocean ID Pro 12.0 — Ready"
 );
+
+// ==========================================
+// WANDERS AI — SMART FALLBACK 12.1
+// ==========================================
+
+getModel = async function() {
+
+  const ai = getAI(getApp(), {
+    backend: new GoogleAIBackend()
+  });
+
+  const models = [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite"
+  ];
+
+  return {
+
+    async generateContent(...args) {
+
+      const owner = auth?.currentUser?.uid;
+      const activeSession = session;
+
+      if (!owner) {
+        throw new Error(
+          "Inicia sesión en Wanders Cloud."
+        );
+      }
+
+      for (let i = 0; i < models.length; i++) {
+
+        if (
+          auth?.currentUser?.uid !== owner ||
+          session !== activeSession
+        ) {
+          throw new Error("La sesión cambió.");
+        }
+
+        try {
+
+          const activeModel = getGenerativeModel(
+            ai,
+            { model: models[i] }
+          );
+
+          console.log(
+            "Wanders AI — Modelo:",
+            models[i]
+          );
+
+          const response =
+            await activeModel.generateContent(
+              ...args
+            );
+
+          if (
+            auth?.currentUser?.uid !== owner ||
+            session !== activeSession
+          ) {
+            throw new Error("La sesión cambió.");
+          }
+
+          return response;
+
+        } catch (error) {
+
+          const message = String(
+            error?.message || error
+          );
+
+          const temporary =
+            /\b(500|502|503|504|429|404)\b|high demand|overloaded|unavailable|not found/i
+              .test(message);
+
+          if (!temporary) throw error;
+
+          console.warn(
+            "Modelo no disponible:",
+            models[i]
+          );
+
+          if (i === models.length - 1) {
+
+            throw new Error(
+              "Los modelos de Ocean Intelligence " +
+              "no están disponibles temporalmente. " +
+              "Intenta nuevamente más tarde."
+            );
+
+          }
+
+          await new Promise(resolve =>
+            setTimeout(resolve, 1500)
+          );
+
+        }
+
+      }
+
+    }
+
+  };
+
+};
+
+console.log(
+  "Wanders AI Smart Fallback 12.1 — Ready"
+);
