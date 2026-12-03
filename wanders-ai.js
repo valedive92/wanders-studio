@@ -2641,3 +2641,720 @@ getModel = async function() {
 console.log(
   "Wanders AI Smart Fallback 12.1 — Ready"
 );
+
+// ==========================================
+// WANDERS — MARINE COLLECTION PRO 13.0
+// ==========================================
+
+function marineCollectionPro() {
+
+  if (!$("waiCollectionList")) return;
+  if ($("marineProView")) return;
+
+  const list = $("waiCollectionList");
+
+  const normalize = value => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ");
+
+  const make = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+
+  const photoURL = item =>
+    typeof item.image === "string" &&
+    /^data:image\/(jpeg|png|webp);base64,/.test(item.image)
+      ? item.image
+      : null;
+
+  const dateText = item => {
+    const date = new Date(item.date);
+    return Number.isNaN(date.getTime())
+      ? "Sin fecha registrada"
+      : date.toLocaleDateString("es-MX");
+  };
+
+  const destination = item => {
+    const value = String(
+      item.data?.location || ""
+    ).trim();
+
+    return /desconocid|no especificad|no disponible|sin datos|no indicad/i
+      .test(value) ? "" : value;
+  };
+
+  const speciesKey = item => {
+
+    const scientific = normalize(
+      item.data?.scientificName
+    );
+
+    if (
+      scientific &&
+      !/desconocid|unknown|no determinad|no disponible|sin identificar|inciert/
+        .test(scientific)
+    ) {
+      return scientific;
+    }
+
+    return "unconfirmed:" + item.id;
+
+  };
+
+  const style = make("style");
+
+  style.textContent = `
+    #marineProView {
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      margin:16px 0;
+    }
+
+    #marineProView button {
+      flex:1;
+    }
+
+    #marineProView button.active {
+      background:#A4C3AD;
+      border-color:#648C76;
+    }
+
+    #marineProStats {
+      display:grid;
+      grid-template-columns:
+        repeat(3,minmax(0,1fr));
+      gap:8px;
+      margin:12px 0;
+    }
+
+    #marineProStats > div {
+      background:#A4C3AD;
+      color:#183B40;
+      padding:15px 8px;
+      border-radius:14px;
+      text-align:center;
+    }
+
+    #marineProStats strong {
+      display:block;
+      font-size:26px;
+    }
+
+    #marineProStats small {
+      font-size:10px;
+    }
+
+    .mpSpeciesCard {
+      background:#F4F3EE;
+      color:#183B40;
+      border:1px solid #A4C3AD;
+      border-radius:18px;
+      overflow:hidden;
+      min-width:0;
+    }
+
+    .mpSpeciesCard > img,
+    .mpPlaceholder {
+      width:100%;
+      aspect-ratio:4/3;
+      object-fit:cover;
+      display:block;
+    }
+
+    .mpPlaceholder {
+      display:grid;
+      place-items:center;
+      background:#A4C3AD;
+      font-size:32px;
+    }
+
+    .mpBody {
+      padding:12px;
+      overflow-wrap:anywhere;
+    }
+
+    .mpBody h3 {
+      font-size:16px;
+      margin:0 0 6px;
+    }
+
+    .mpBody em {
+      font-size:12px;
+    }
+
+    .mpBody p {
+      font-size:12px;
+      margin:10px 0;
+    }
+
+    .mpBody button {
+      width:100%;
+      margin-top:8px;
+    }
+
+    .mpSighting {
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex-wrap:wrap;
+      border:1px solid #A4C3AD;
+      padding:12px;
+      border-radius:12px;
+      margin:10px 0;
+    }
+
+    .mpSighting img {
+      width:80px;
+      height:80px;
+      object-fit:cover;
+      border-radius:9px;
+    }
+
+    .mpSightingInfo {
+      flex:1;
+      min-width:120px;
+      overflow-wrap:anywhere;
+      font-size:13px;
+    }
+
+    #marineProHome {
+      background:#A4C3AD;
+      color:#183B40;
+      border:1px solid #648C76;
+      border-radius:16px;
+      width:100%;
+      padding:16px;
+      margin:8px 0 16px;
+      font:inherit;
+      font-weight:600;
+      cursor:pointer;
+    }
+
+    @media(max-width:600px) {
+      #waiCollectionList.mpGrouped {
+        grid-template-columns:
+          repeat(2,minmax(0,1fr));
+        gap:10px;
+      }
+
+      .mpBody {
+        padding:10px;
+      }
+
+      .mpBody h3 {
+        font-size:14px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const stats = make("div");
+  stats.id = "marineProStats";
+
+  const tabs = make("div");
+  tabs.id = "marineProView";
+
+  const speciesButton = make(
+    "button", "Especies"
+  );
+
+  const sightingsButton = make(
+    "button", "Todos los avistamientos"
+  );
+
+  tabs.append(speciesButton, sightingsButton);
+
+  list.before(stats, tabs);
+
+  let grouped = true;
+
+  const previousRender = renderCollection;
+
+  function records() {
+
+    const uid = auth?.currentUser?.uid;
+
+    if (!uid) return [];
+
+    return readCollection().filter(item =>
+      item.owner === uid && item.data
+    );
+
+  }
+
+  function filtered(items) {
+
+    const search = normalize(
+      $("waiSearch")?.value
+    );
+
+    const category =
+      $("marineCategory")?.value || "";
+
+    const place =
+      $("marineDestination")?.value || "";
+
+    const order =
+      $("marineOrder")?.value || "recent";
+
+    return items.filter(item => {
+
+      const data = item.data;
+
+      const haystack = normalize([
+        data.commonName,
+        data.scientificName,
+        data.category,
+        data.family,
+        destination(item),
+        item.context,
+        ...(Array.isArray(data.tags)
+          ? data.tags : [])
+      ].join(" "));
+
+      return (
+        haystack.includes(search) &&
+        (!category ||
+          data.category === category) &&
+        (!place ||
+          destination(item) === place) &&
+        (order !== "favorite" ||
+          item.favorite)
+      );
+
+    });
+
+  }
+
+  function drawStats(items) {
+
+    const species = new Set(
+      items.map(speciesKey).filter(
+        key => !key.startsWith("unconfirmed:")
+      )
+    );
+
+    const places = new Set(
+      items.map(destination)
+        .map(normalize)
+        .filter(Boolean)
+    );
+
+    stats.replaceChildren();
+
+    [
+      [species.size, "Especies propuestas"],
+      [items.length, "Avistamientos"],
+      [places.size, "Destinos"]
+    ].forEach(([number, label]) => {
+
+      const box = make("div");
+
+      box.append(
+        make("strong", number),
+        make("small", label)
+      );
+
+      stats.appendChild(box);
+
+    });
+
+  }
+
+  function showSpecies(items) {
+
+    const owner = auth?.currentUser?.uid;
+
+    if (!owner || !items.length) return;
+
+    const detail = $("waiCollectionDetail");
+    const body = $("waiCollectionDetailBody");
+
+    if (!detail || !body) return;
+
+    const first = items[0];
+
+    detail.hidden = false;
+
+    renderSpecies(
+      first.data,
+      photoURL(first),
+      body
+    );
+
+    body.appendChild(
+      make("h3",
+        "Mis avistamientos (" +
+        items.length + ")"
+      )
+    );
+
+    items.forEach(item => {
+
+      const row = make(
+        "div", undefined, "mpSighting"
+      );
+
+      const imageURL = photoURL(item);
+
+      if (imageURL) {
+
+        const image = make("img");
+        image.src = imageURL;
+        image.alt = item.data.commonName || "";
+        row.appendChild(image);
+
+      }
+
+      const info = make(
+        "div", undefined, "mpSightingInfo"
+      );
+
+      info.append(
+        make("strong",
+          item.mediaType === "video"
+            ? "Video"
+            : "Fotografía"
+        ),
+        make("p", dateText(item)),
+        make("p",
+          destination(item) ||
+          "Ubicación no registrada"
+        )
+      );
+
+      if (item.context) {
+        info.appendChild(
+          make("p", item.context)
+        );
+      }
+
+      if (
+        item.mediaType === "video" &&
+        Number.isFinite(item.videoTime)
+      ) {
+        info.appendChild(
+          make("small",
+            "Fotograma: " +
+            item.videoTime.toFixed(1) +
+            " segundos"
+          )
+        );
+      }
+
+      row.appendChild(info);
+
+      if (item.driveFileId) {
+
+        const open = make(
+          "button", "Ver original"
+        );
+
+        open.onclick = () => {
+
+          if (
+            auth?.currentUser?.uid !== owner
+          ) return;
+
+          window.open(
+            "https://drive.google.com/open?id=" +
+            encodeURIComponent(item.driveFileId),
+            "_blank",
+            "noopener,noreferrer"
+          );
+
+        };
+
+        row.appendChild(open);
+
+      }
+
+      body.appendChild(row);
+
+    });
+
+    detail.scrollIntoView({
+      behavior:"smooth",
+      block:"start"
+    });
+
+  }
+
+  function drawGrouped(items) {
+
+    const owner = auth?.currentUser?.uid;
+
+    const groups = new Map();
+
+    filtered(items).forEach(item => {
+
+      const key = speciesKey(item);
+
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+
+      groups.get(key).push(item);
+
+    });
+
+    const entries = [...groups.values()];
+
+    entries.forEach(group =>
+      group.sort((a,b) =>
+        String(b.date || "")
+          .localeCompare(String(a.date || ""))
+      )
+    );
+
+    const order =
+      $("marineOrder")?.value || "recent";
+
+    entries.sort((a,b) =>
+
+      order === "name"
+
+        ? String(a[0].data.commonName || "")
+            .localeCompare(
+              String(b[0].data.commonName || ""),
+              "es"
+            )
+
+        : String(b[0].date || "")
+            .localeCompare(String(a[0].date || ""))
+
+    );
+
+    list.replaceChildren();
+
+    $("waiCollectionCount").textContent =
+      entries.length + " fichas";
+
+    if (!entries.length) {
+
+      list.appendChild(
+        make("p",
+          "Todavía no hay avistamientos para mostrar."
+        )
+      );
+
+      return;
+
+    }
+
+    entries.forEach(group => {
+
+      const first = group[0];
+
+      const card = make(
+        "article", undefined, "mpSpeciesCard"
+      );
+
+      const withPhoto = group.find(photoURL);
+
+      if (withPhoto) {
+
+        const img = make("img");
+
+        img.src = photoURL(withPhoto);
+        img.alt = first.data.commonName || "";
+        img.loading = "lazy";
+
+        card.appendChild(img);
+
+      } else {
+
+        card.appendChild(
+          make("div", "🐠", "mpPlaceholder")
+        );
+
+      }
+
+      const body = make(
+        "div", undefined, "mpBody"
+      );
+
+      body.append(
+        make("h3",
+          first.data.commonName ||
+          "Especie sin identificar"
+        ),
+        make("em",
+          first.data.scientificName || ""
+        ),
+        make("p",
+          group.length +
+          (group.length === 1
+            ? " avistamiento"
+            : " avistamientos")
+        )
+      );
+
+      const view = make(
+        "button", "Ver ficha y encuentros"
+      );
+
+      view.onclick = () => {
+
+        if (
+          auth?.currentUser?.uid !== owner
+        ) return;
+
+        const key = speciesKey(first);
+
+        const all = records()
+          .filter(item =>
+            speciesKey(item) === key
+          )
+          .sort((a,b) =>
+            String(b.date || "")
+              .localeCompare(
+                String(a.date || "")
+              )
+          );
+
+        showSpecies(all);
+
+      };
+
+      body.appendChild(view);
+      card.appendChild(body);
+      list.appendChild(card);
+
+    });
+
+  }
+
+  renderCollection = function() {
+
+    // Conserva los filtros y funciones anteriores.
+    previousRender();
+
+    list.classList.toggle(
+      "mpGrouped", grouped
+    );
+
+    speciesButton.classList.toggle(
+      "active", grouped
+    );
+
+    sightingsButton.classList.toggle(
+      "active", !grouped
+    );
+
+    const items = records();
+
+    drawStats(items);
+
+    if (grouped) {
+      drawGrouped(items);
+    }
+
+  };
+
+  function refresh() {
+
+    $("waiCollectionDetail").hidden = true;
+
+    $("waiCollectionDetailBody")
+      .replaceChildren();
+
+    renderCollection();
+
+  }
+
+  speciesButton.onclick = () => {
+
+    grouped = true;
+    refresh();
+
+  };
+
+  sightingsButton.onclick = () => {
+
+    grouped = false;
+    refresh();
+
+  };
+
+  [
+    "waiSearch",
+    "marineCategory",
+    "marineDestination",
+    "marineOrder"
+  ].forEach(id => {
+
+    const node = $(id);
+
+    if (!node) return;
+
+    if (id === "waiSearch") {
+      node.oninput = refresh;
+    } else {
+      node.onchange = refresh;
+    }
+
+  });
+
+  // Acceso directo desde Inicio.
+
+  const homeButton = make(
+    "button", "🐚 Marine Collection"
+  );
+
+  homeButton.id = "marineProHome";
+
+  $("waiLaunch")?.after(homeButton);
+
+  homeButton.onclick = () => {
+
+    if (busy) return;
+
+    openSection("wandersAI");
+    selectMode("collection");
+
+  };
+
+  // Evita estadísticas duplicadas.
+
+  if ($("marineTotal")) {
+
+    const oldStats =
+      $("marineTotal").closest(".marineStats");
+
+    if (oldStats) {
+      oldStats.style.display = "none";
+    }
+
+  }
+
+  if (mode === "collection") {
+    renderCollection();
+  }
+
+  console.log(
+    "Wanders Marine Collection Pro 13.0 — Ready"
+  );
+
+}
+
+if (document.readyState === "loading") {
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    marineCollectionPro
+  );
+
+} else {
+
+  marineCollectionPro();
+
+}
