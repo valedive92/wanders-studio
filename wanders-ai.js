@@ -2230,3 +2230,306 @@ window.wandersSaveMarineResult = function (
 console.log(
   "Wanders AI Connect 11.0 — Ready"
 );
+
+// ==========================================
+// WANDERS — OCEAN ID PRO 12.0
+// FICHA CIENTIFICA AMPLIADA
+// ==========================================
+
+window.wandersMarineProfile = async function(data) {
+
+  const uid = auth?.currentUser?.uid;
+  const currentSession = session;
+
+  if (!uid) {
+    throw new Error("Inicia sesión en Wanders Cloud.");
+  }
+
+  if (busy) {
+    throw new Error("Hay otro análisis en proceso.");
+  }
+
+  const name = String(data?.scientificName || "").trim();
+
+  if (!name || /desconocid|sin identificar|no determinad|no disponible|unknown|inciert/i.test(name)) {
+    throw new Error("Identifica primero una especie concreta.");
+  }
+
+  setBusy(true);
+
+  try {
+
+    const aiModel = await getModel();
+
+    const prompt = `
+Actúa como especialista en biología marina.
+
+Elabora una ficha educativa en español sobre
+el siguiente taxón propuesto:
+
+${JSON.stringify({
+  commonName: data.commonName,
+  scientificName: name,
+  confidence: data.confidence
+})}
+
+La identificación procede de una IA y no
+debe considerarse una confirmación científica.
+
+Incluye:
+
+1. Taxonomía y características físicas.
+2. Tamaño habitual y máximo conocido.
+3. Hábitat y rango de profundidad.
+4. Distribución geográfica.
+5. Alimentación.
+6. Comportamiento y reproducción.
+7. Cómo reconocerlo durante un buceo.
+8. Diferencias con especies similares.
+9. Conservación y amenazas.
+10. Tres curiosidades interesantes.
+
+Usa lenguaje claro para buzos y fotógrafos.
+No inventes cifras, fuentes ni referencias.
+Si desconoces un dato, indícalo.
+No afirmes haber consultado fuentes externas.
+Aclara cualquier incertidumbre taxonómica.
+
+Responde en secciones de texto con encabezados.
+`;
+
+    const response = await aiModel.generateContent(
+      [prompt]
+    );
+
+    if (
+      auth?.currentUser?.uid !== uid ||
+      session !== currentSession
+    ) {
+      throw new Error("La sesión cambió.");
+    }
+
+    const answer = response.response.text();
+
+    if (!answer?.trim()) {
+      throw new Error("No se recibió información.");
+    }
+
+    return answer;
+
+  } finally {
+
+    setBusy(false);
+
+  }
+
+};
+
+
+function wandersProfileButton(data, target) {
+
+  if (!data || !target) return;
+
+  if (target.querySelector(".wmpProfile")) return;
+
+  const panel = document.createElement("div");
+  panel.className = "wmpProfile";
+
+  panel.style.cssText = `
+    margin:18px 0;
+    padding:16px;
+    border:1px solid #A4C3AD;
+    border-radius:16px;
+    background:#F4F3EE;
+    color:#183B40;
+  `;
+
+  const button = document.createElement("button");
+
+  button.type = "button";
+
+  button.textContent =
+    "✦ Conocer más sobre esta especie";
+
+  button.style.cssText = `
+    display:block;
+    width:100%;
+    padding:14px;
+    border:1px solid #648C76;
+    border-radius:12px;
+    background:#A4C3AD;
+    color:#183B40;
+    font:inherit;
+    font-weight:600;
+    cursor:pointer;
+  `;
+
+  const output = document.createElement("div");
+
+  output.style.cssText = `
+    margin-top:14px;
+    font-size:14px;
+    line-height:1.75;
+    overflow-wrap:anywhere;
+  `;
+
+  output.hidden = true;
+
+  const note = document.createElement("small");
+
+  note.textContent =
+    "Información educativa generada por IA. " +
+    "Verifica los datos con fuentes especializadas.";
+
+  note.style.cssText =
+    "display:block;margin-top:12px;";
+
+  panel.append(button, output, note);
+
+  target.appendChild(panel);
+
+  const owner = auth?.currentUser?.uid;
+  const initialSession = session;
+
+  let profile = data.extendedProfile || "";
+  let loading = false;
+
+  button.onclick = async () => {
+
+    if (
+      !owner ||
+      auth?.currentUser?.uid !== owner ||
+      session !== initialSession ||
+      !panel.isConnected
+    ) {
+      return;
+    }
+
+    if (loading) return;
+
+    if (profile) {
+
+      output.hidden = !output.hidden;
+
+      if (!output.hidden) {
+        renderText(profile, output);
+      }
+
+      button.textContent = output.hidden
+        ? "✦ Ver ficha científica"
+        : "Ocultar ficha científica";
+
+      return;
+    }
+
+    loading = true;
+
+    button.disabled = true;
+
+    button.textContent =
+      "Consultando información marina…";
+
+    output.hidden = false;
+
+    output.textContent =
+      "Preparando ficha científica ampliada…";
+
+    try {
+
+      profile = await window.wandersMarineProfile(
+        data
+      );
+
+      if (
+        !panel.isConnected ||
+        auth?.currentUser?.uid !== owner ||
+        session !== initialSession
+      ) return;
+
+      data.extendedProfile = profile;
+
+      output.replaceChildren();
+
+      renderText(profile, output);
+
+      button.textContent =
+        "Ocultar ficha científica";
+
+      try {
+
+        const collection = readCollection();
+
+        const stored = collection.filter(item =>
+          item.owner === owner &&
+          item.data?.scientificName ===
+          data.scientificName
+        );
+
+        if (stored.length && !marineCloudBusy) {
+
+          stored.forEach(item => {
+            item.data.extendedProfile = profile;
+          });
+
+          writeCollection(collection);
+
+        }
+
+      } catch (error) {
+
+        console.warn(
+          "Ficha visible; guardado local no confirmado.",
+          error
+        );
+
+      }
+
+    } catch (error) {
+
+      if (panel.isConnected) {
+
+        output.textContent = error.message;
+
+        button.textContent =
+          "Volver a intentar";
+
+      }
+
+    } finally {
+
+      loading = false;
+      button.disabled = false;
+
+    }
+
+  };
+
+}
+
+
+// Integración con fichas existentes
+
+const renderSpeciesBeforePro = renderSpecies;
+
+renderSpecies = function(data, imageURL, target) {
+
+  renderSpeciesBeforePro(
+    data,
+    imageURL,
+    target
+  );
+
+  wandersProfileButton(data, target);
+
+};
+
+
+// Disponible para fotografías y videos
+
+window.wandersAddProfileButton =
+  wandersProfileButton;
+
+
+console.log(
+  "Wanders Ocean ID Pro 12.0 — Ready"
+);
