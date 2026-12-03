@@ -4012,3 +4012,657 @@ if (document.readyState === "loading") {
   smartTagsPro();
 
 }
+
+// ==========================================
+// WANDERS — SMART TAGS PRO 14.0
+// BUSQUEDA GLOBAL DE FAUNA MARINA
+// ==========================================
+
+function smartTagsPro() {
+
+  if ($("wstPanel")) return;
+
+  const anchor = $("waiTitle")?.closest(".waiCard");
+
+  if (!anchor) return;
+
+  const normalize = value =>
+    String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+  const style = document.createElement("style");
+
+  style.textContent = `
+    #wstPanel {
+      border:1px solid #A4C3AD;
+      border-radius:20px;
+      padding:20px;
+      margin:16px 0;
+      background:#F4F3EE;
+      color:#183B40;
+    }
+
+    #wstPanel[hidden] {
+      display:none !important;
+    }
+
+    #wstPanel input,
+    #wstPanel select {
+      width:100%;
+      min-width:0;
+      padding:12px;
+      border:1px solid #A4C3AD;
+      border-radius:12px;
+      color:#183B40;
+      background:#F4F3EE;
+      font:inherit;
+    }
+
+    .wstControls {
+      display:grid;
+      grid-template-columns:2fr 1fr;
+      gap:8px;
+      margin:12px 0;
+    }
+
+    #wstLoad {
+      width:100%;
+      background:#A4C3AD;
+      font-weight:600;
+    }
+
+    #wstGrid {
+      display:grid;
+      grid-template-columns:
+        repeat(3,minmax(0,1fr));
+      gap:12px;
+      margin-top:16px;
+    }
+
+    .wstCard {
+      overflow:hidden;
+      border:1px solid #A4C3AD;
+      border-radius:16px;
+      background:#F4F3EE;
+      min-width:0;
+    }
+
+    .wstCard img,
+    .wstPlaceholder {
+      display:block;
+      width:100%;
+      aspect-ratio:4/3;
+      object-fit:cover;
+      background:#A4C3AD;
+    }
+
+    .wstPlaceholder {
+      display:grid;
+      place-items:center;
+      font-size:30px;
+    }
+
+    .wstBody {
+      padding:12px;
+      overflow-wrap:anywhere;
+    }
+
+    .wstBody h3 {
+      font-size:15px;
+      margin:0 0 5px;
+    }
+
+    .wstBody em,
+    .wstBody small {
+      display:block;
+      font-size:11px;
+      margin-bottom:6px;
+    }
+
+    .wstBody button {
+      width:100%;
+      margin-top:8px;
+    }
+
+    #wstMore {
+      width:100%;
+      margin-top:14px;
+    }
+
+    @media(max-width:600px) {
+      #wstGrid {
+        grid-template-columns:
+          repeat(2,minmax(0,1fr));
+      }
+
+      .wstControls {
+        grid-template-columns:1fr;
+      }
+
+      #wstPanel {
+        padding:14px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+
+  const panel = document.createElement("section");
+
+  panel.id = "wstPanel";
+  panel.hidden = true;
+
+  panel.innerHTML = `
+    <small>WANDERS · SMART TAGS PRO</small>
+
+    <h2>Explora tu fauna marina</h2>
+
+    <p>
+      Encuentra fotografías y videos
+      por especie en Google Drive.
+    </p>
+
+    <button id="wstLoad">
+      Actualizar etiquetas de Drive
+    </button>
+
+    <div class="wstControls">
+
+      <input id="wstSearch"
+        type="search"
+        placeholder="Tiburón, jurel, manta...">
+
+      <select id="wstType">
+        <option value="all">
+          Todos los archivos
+        </option>
+        <option value="image">
+          Fotografías
+        </option>
+        <option value="video">
+          Videos
+        </option>
+      </select>
+
+    </div>
+
+    <select id="wstSpecies">
+      <option value="">
+        Todas las especies
+      </option>
+    </select>
+
+    <p id="wstStatus" role="status">
+      Conecta Google Drive para consultar
+      tus archivos etiquetados.
+    </p>
+
+    <strong id="wstCount"></strong>
+
+    <div id="wstGrid"></div>
+
+    <button id="wstMore" hidden>
+      Mostrar más archivos
+    </button>
+  `;
+
+  anchor.before(panel);
+
+  let files = [];
+  let loadedToken = null;
+  let loadedOwner = null;
+  let run = 0;
+  let limit = 24;
+
+  const token = () =>
+    typeof driveToken !== "undefined"
+      ? driveToken
+      : null;
+
+  const owner = () =>
+    auth?.currentUser?.uid || null;
+
+  function clearResults() {
+
+    run++;
+    files = [];
+    loadedToken = null;
+    loadedOwner = null;
+    limit = 24;
+
+    $("wstGrid").replaceChildren();
+    $("wstCount").textContent = "";
+    $("wstMore").hidden = true;
+    $("wstLoad").disabled = false;
+
+    $("wstSpecies").replaceChildren(
+      new Option("Todas las especies", "")
+    );
+
+  }
+
+  function check(expected, uid, currentRun) {
+
+    return (
+      expected &&
+      token() === expected &&
+      owner() === uid &&
+      run === currentRun
+    );
+
+  }
+
+  function make(tag, text) {
+
+    const node = document.createElement(tag);
+
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+
+    return node;
+
+  }
+
+  function render() {
+
+    if (
+      loadedToken !== token() ||
+      loadedOwner !== owner()
+    ) {
+
+      clearResults();
+
+      $("wstStatus").textContent =
+        "Actualiza las etiquetas de Drive.";
+
+      return;
+
+    }
+
+    const query = normalize(
+      $("wstSearch").value
+    );
+
+    const type = $("wstType").value;
+    const species = $("wstSpecies").value;
+
+    const filtered = files.filter(file => {
+
+      const p = file.appProperties || {};
+
+      const haystack = normalize([
+        file.name,
+        p.marineSpecies,
+        p.marineScientific,
+        p.marineCategory,
+        p.marineLocation,
+        p.marineFamily
+      ].join(" "));
+
+      const key = normalize(
+        p.marineScientific ||
+        p.marineSpecies
+      );
+
+      return (
+        haystack.includes(query) &&
+        (type === "all" ||
+          file.mimeType.startsWith(type + "/")) &&
+        (!species || species === key)
+      );
+
+    });
+
+    const grid = $("wstGrid");
+
+    grid.replaceChildren();
+
+    $("wstCount").textContent =
+      filtered.length + " archivos encontrados";
+
+    $("wstMore").hidden =
+      filtered.length <= limit;
+
+    const expected = loadedToken;
+    const uid = loadedOwner;
+
+    filtered.slice(0, limit).forEach(file => {
+
+      const p = file.appProperties || {};
+
+      const card = make("article");
+      card.className = "wstCard";
+
+      const placeholder = make(
+        "div",
+        file.mimeType.startsWith("video/")
+          ? "🎬" : "🐠"
+      );
+
+      placeholder.className = "wstPlaceholder";
+
+      if (file.thumbnailLink) {
+
+        const img = make("img");
+
+        img.src = file.thumbnailLink;
+        img.loading = "lazy";
+        img.alt = file.name;
+
+        img.onerror = () =>
+          img.replaceWith(placeholder);
+
+        card.appendChild(img);
+
+      } else {
+
+        card.appendChild(placeholder);
+
+      }
+
+      const body = make("div");
+      body.className = "wstBody";
+
+      body.append(
+        make("h3",
+          p.marineSpecies ||
+          "Especie registrada"
+        ),
+        make("em", p.marineScientific || ""),
+        make("small", file.name),
+        make("small",
+          file.mimeType.startsWith("video/")
+            ? "Video" : "Fotografía"
+        )
+      );
+
+      if (p.marineLocation) {
+        body.appendChild(
+          make("small", p.marineLocation)
+        );
+      }
+
+      if (p.marineConfidence) {
+        body.appendChild(
+          make("small",
+            "Confianza IA: " +
+            p.marineConfidence
+          )
+        );
+      }
+
+      const view = make(
+        "button", "Ver original"
+      );
+
+      view.onclick = () => {
+
+        if (
+          token() !== expected ||
+          owner() !== uid
+        ) return;
+
+        window.open(
+          "https://drive.google.com/open?id=" +
+          encodeURIComponent(file.id),
+          "_blank",
+          "noopener,noreferrer"
+        );
+
+      };
+
+      body.appendChild(view);
+
+      card.appendChild(body);
+      grid.appendChild(card);
+
+    });
+
+    if (!filtered.length) {
+      grid.appendChild(
+        make("p",
+          "No hay archivos con esas etiquetas."
+        )
+      );
+    }
+
+  }
+
+  async function load() {
+
+    const expected = token();
+    const uid = owner();
+
+    if (!expected || !uid) {
+
+      clearResults();
+
+      $("wstStatus").textContent =
+        "Conecta Google Drive e inicia " +
+        "sesión en Wanders Cloud.";
+
+      return;
+
+    }
+
+    clearResults();
+
+    const currentRun = run;
+
+    $("wstLoad").disabled = true;
+
+    $("wstStatus").textContent =
+      "Consultando etiquetas existentes...";
+
+    try {
+
+      let next = "";
+      const found = new Map();
+
+      do {
+
+        const params = new URLSearchParams({
+
+          q:
+            "trashed = false and " +
+            "(mimeType contains 'image/' or " +
+            "mimeType contains 'video/')",
+
+          fields:
+            "nextPageToken,files(" +
+            "id,name,mimeType,thumbnailLink," +
+            "appProperties,modifiedTime)",
+
+          pageSize: "1000",
+          orderBy: "modifiedTime desc"
+
+        });
+
+        if (next) {
+          params.set("pageToken", next);
+        }
+
+        const response = await driveFetch(
+          "https://www.googleapis.com/drive/v3/files?" +
+          params
+        );
+
+        const data = await response.json();
+
+        if (!check(
+          expected, uid, currentRun
+        )) return;
+
+        (data.files || []).forEach(file => {
+
+          const p = file.appProperties || {};
+
+          if (
+            p.marineSpecies ||
+            p.marineScientific
+          ) {
+            found.set(file.id, file);
+          }
+
+        });
+
+        next = data.nextPageToken || "";
+
+        $("wstStatus").textContent =
+          found.size +
+          " archivos etiquetados encontrados...";
+
+      } while (next);
+
+      if (!check(
+        expected, uid, currentRun
+      )) return;
+
+      files = [...found.values()];
+
+      loadedToken = expected;
+      loadedOwner = uid;
+
+      const species = new Map();
+
+      files.forEach(file => {
+
+        const p = file.appProperties || {};
+
+        const key = normalize(
+          p.marineScientific ||
+          p.marineSpecies
+        );
+
+        if (key) {
+          species.set(
+            key,
+            p.marineSpecies ||
+            p.marineScientific
+          );
+        }
+
+      });
+
+      [...species.entries()]
+        .sort((a,b) =>
+          a[1].localeCompare(b[1], "es")
+        )
+        .forEach(([key, name]) => {
+
+          $("wstSpecies").add(
+            new Option(name, key)
+          );
+
+        });
+
+      $("wstStatus").textContent =
+        files.length
+          ? "Biblioteca de especies actualizada."
+          : "Todavía no tienes archivos " +
+            "con etiquetas marinas en Drive.";
+
+      render();
+
+    } catch (error) {
+
+      if (run !== currentRun) return;
+
+      $("wstStatus").textContent =
+        "No se pudo consultar Drive: " +
+        error.message;
+
+    } finally {
+
+      if (run === currentRun) {
+        $("wstLoad").disabled = false;
+      }
+
+    }
+
+  }
+
+  $("wstLoad").onclick = load;
+
+  $("wstSearch").oninput = () => {
+    limit = 24;
+    render();
+  };
+
+  $("wstType").onchange = () => {
+    limit = 24;
+    render();
+  };
+
+  $("wstSpecies").onchange = () => {
+    limit = 24;
+    render();
+  };
+
+  $("wstMore").onclick = () => {
+    limit += 24;
+    render();
+  };
+
+  const previousSelect = selectMode;
+
+  selectMode = function(nextMode) {
+
+    previousSelect(nextMode);
+
+    panel.hidden = mode !== "tags";
+
+    if (panel.hidden) {
+      clearResults();
+      return;
+    }
+
+    if (
+      loadedToken !== token() ||
+      loadedOwner !== owner()
+    ) {
+      clearResults();
+    }
+
+  };
+
+  panel.hidden = mode !== "tags";
+
+  setInterval(() => {
+
+    if (loadedToken && (
+      loadedToken !== token() ||
+      loadedOwner !== owner()
+    )) {
+
+      clearResults();
+
+      $("wstStatus").textContent =
+        "La conexión cambió. Actualiza Drive.";
+
+    }
+
+  }, 1500);
+
+  console.log(
+    "Wanders Smart Tags Pro 14.0 — Ready"
+  );
+
+}
+
+if (document.readyState === "loading") {
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    smartTagsPro
+  );
+
+} else {
+
+  smartTagsPro();
+
+}
