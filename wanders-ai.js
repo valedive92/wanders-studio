@@ -5356,3 +5356,480 @@ if (document.readyState === "loading") {
   installDirectCreatorAI();
 
 }
+
+// ==========================================
+// WANDERS — CREATIVE WORKFLOW 18.0
+// EDITOR → CREATOR AI
+// ==========================================
+
+function creativeWorkflow18() {
+
+  if (document.getElementById("wc18Style")) {
+    return;
+  }
+
+  let returnSection = null;
+  let preparing = false;
+  let workflowUser = null;
+
+  const style = document.createElement("style");
+
+  style.id = "wc18Style";
+
+  style.textContent = `
+
+    .wc18Button {
+
+      background:#A4C3AD!important;
+      color:#183B40!important;
+      border:1px solid #648C76!important;
+      border-radius:12px;
+      padding:12px;
+      margin:8px 0;
+      font:inherit;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+      width:100%;
+
+    }
+
+    .wc18Button:disabled {
+
+      opacity:.5;
+
+    }
+
+    #wc18Return[hidden] {
+
+      display:none!important;
+
+    }
+
+    #wc18Return {
+
+      background:#F4F3EE!important;
+      color:#183B40!important;
+
+    }
+
+  `;
+
+  document.head.appendChild(style);
+
+  function makeButton(id, text) {
+
+    const button =
+      document.createElement("button");
+
+    button.id = id;
+    button.type = "button";
+
+    button.className = "wc18Button";
+
+    button.textContent = text;
+
+    return button;
+
+  }
+
+  function imageBlob(canvas) {
+
+    return new Promise((resolve, reject) => {
+
+      canvas.toBlob(blob => {
+
+        if (!blob) {
+
+          reject(new Error(
+            "No se pudo preparar la imagen."
+          ));
+
+          return;
+
+        }
+
+        resolve(blob);
+
+      }, "image/jpeg", .92);
+
+    });
+
+  }
+
+  function scaledCanvas(source, width, height) {
+
+    const scale = Math.min(
+      1, 1600 / Math.max(width, height)
+    );
+
+    const output =
+      document.createElement("canvas");
+
+    output.width = Math.max(
+      1, Math.round(width * scale)
+    );
+
+    output.height = Math.max(
+      1, Math.round(height * scale)
+    );
+
+    const ctx = output.getContext("2d");
+
+    ctx.drawImage(
+      source,
+      0,
+      0,
+      output.width,
+      output.height
+    );
+
+    return output;
+
+  }
+
+  async function prepareEditedPhoto() {
+
+    const workspace =
+      document.getElementById(
+        "editorWorkspace"
+      );
+
+    const canvas =
+      document.getElementById("photoCanvas");
+
+    if (
+      !workspace ||
+      workspace.hidden ||
+      !canvas ||
+      !canvas.width ||
+      !canvas.height
+    ) {
+
+      throw new Error(
+        "Abre y edita una fotografía primero."
+      );
+
+    }
+
+    if (
+      typeof showingOriginal !== "undefined"
+    ) {
+
+      showingOriginal = false;
+
+    }
+
+    if (
+      typeof renderPhoto === "function"
+    ) {
+
+      renderPhoto();
+
+    }
+
+    const output = scaledCanvas(
+      canvas,
+      canvas.width,
+      canvas.height
+    );
+
+    if (
+      typeof window.wandersApplyWatermark
+      === "function"
+    ) {
+
+      await window.wandersApplyWatermark(
+        output
+      );
+
+    }
+
+    const blob = await imageBlob(output);
+
+    return new File(
+      [blob],
+      "wanders-edited-preview.jpg",
+      {type:"image/jpeg"}
+    );
+
+  }
+
+  async function prepareVideoFrame() {
+
+    const video =
+      document.getElementById("videoSource");
+
+    if (
+      !video ||
+      video.readyState < 2 ||
+      !video.videoWidth ||
+      !video.videoHeight
+    ) {
+
+      throw new Error(
+        "Reproduce un video primero."
+      );
+
+    }
+
+    video.pause();
+
+    const seconds = video.currentTime;
+
+    const output = scaledCanvas(
+      video,
+      video.videoWidth,
+      video.videoHeight
+    );
+
+    const blob = await imageBlob(output);
+
+    return {
+
+      file: new File(
+        [blob],
+        "wanders-video-frame.jpg",
+        {type:"image/jpeg"}
+      ),
+
+      seconds
+
+    };
+
+  }
+
+  async function sendToCreator(source, button) {
+
+    if (preparing || busy) return;
+
+    if (!auth?.currentUser) {
+
+      alert(
+        "Inicia sesión en Wanders Cloud."
+      );
+
+      return;
+
+    }
+
+    const expectedUser = auth.currentUser.uid;
+    const expectedSession = session;
+
+    const originalLabel = button.textContent;
+
+    preparing = true;
+    button.disabled = true;
+
+    button.textContent = "Preparando contenido…";
+
+    try {
+
+      let file;
+      let context;
+
+      if (source === "editor") {
+
+        file = await prepareEditedPhoto();
+
+        context =
+          "Crea contenido para Instagram " +
+          "basado en esta fotografía submarina " +
+          "editada.";
+
+      } else {
+
+        const frame =
+          await prepareVideoFrame();
+
+        file = frame.file;
+
+        context =
+          "Crea un caption para un video " +
+          "submarino. La imagen adjunta es " +
+          "un fotograma del segundo " +
+          frame.seconds.toFixed(1) +
+          ". No inventes lo que sucede " +
+          "en el resto del video.";
+
+      }
+
+      if (
+        session !== expectedSession ||
+        auth?.currentUser?.uid !== expectedUser
+      ) {
+
+        throw new Error(
+          "La sesión cambió."
+        );
+
+      }
+
+      if (busy) {
+
+        throw new Error(
+          "Hay otro análisis en proceso."
+        );
+
+      }
+
+      returnSection = source;
+      workflowUser = expectedUser;
+
+      openSection("wandersAI");
+
+      selectMode("caption");
+
+      selectPhoto(file);
+
+      $("waiText").value = context;
+
+      const back = $("wc18Return");
+
+      if (back) {
+
+        back.hidden = false;
+
+        back.textContent =
+          source === "editor"
+            ? "← Regresar a Magic Edit"
+            : "← Regresar a Video Studio";
+
+      }
+
+      status(
+        source === "editor"
+          ? "✓ Fotografía editada preparada."
+          : "✓ Fotograma de video preparado."
+      );
+
+    } catch (error) {
+
+      alert(error.message);
+
+    } finally {
+
+      preparing = false;
+
+      button.disabled = false;
+
+      button.textContent = originalLabel;
+
+    }
+
+  }
+
+  function installButtons() {
+
+    const editor =
+      document.getElementById(
+        "editorWorkspace"
+      );
+
+    if (
+      editor &&
+      !$("wc18PhotoCreator")
+    ) {
+
+      const button = makeButton(
+        "wc18PhotoCreator",
+        "✦ Crear caption con IA"
+      );
+
+      button.onclick = () =>
+        sendToCreator("editor", button);
+
+      const sidebar =
+        editor.querySelector(
+          ".editor-sidebar"
+        );
+
+      if (sidebar) {
+
+        sidebar.appendChild(button);
+
+      }
+
+    }
+
+    const video =
+      document.getElementById(
+        "videoWorkspace"
+      );
+
+    if (
+      video &&
+      !$("wc18VideoCreator")
+    ) {
+
+      const button = makeButton(
+        "wc18VideoCreator",
+        "✦ Crear caption del video"
+      );
+
+      button.onclick = () =>
+        sendToCreator("video", button);
+
+      video.appendChild(button);
+
+    }
+
+    const generate = $("waiGenerate");
+
+    if (
+      generate &&
+      !$("wc18Return")
+    ) {
+
+      const back = makeButton(
+        "wc18Return",
+        "← Regresar al editor"
+      );
+
+      back.hidden = true;
+
+      back.onclick = () => {
+
+        if (
+          !returnSection ||
+          auth?.currentUser?.uid !== workflowUser
+        ) {
+
+          back.hidden = true;
+
+          return;
+
+        }
+
+        openSection(returnSection);
+
+      };
+
+      generate.insertAdjacentElement(
+        "afterend", back
+      );
+
+    }
+
+  }
+
+  installButtons();
+
+  console.log(
+    "Wanders Creative Workflow 18.0 — Ready"
+  );
+
+}
+
+if (document.readyState === "loading") {
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    creativeWorkflow18
+  );
+
+} else {
+
+  creativeWorkflow18();
+
+}
