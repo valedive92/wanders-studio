@@ -5168,3 +5168,191 @@ if (document.readyState === "loading") {
   creatorOceanPro();
 
 }
+
+// ==========================================
+// WANDERS — DIRECT CREATOR AI 17.0
+// ==========================================
+
+window.wandersOpenCreatorAI = async function (
+  fileId, filename
+) {
+
+  if (busy) {
+    throw new Error(
+      "Hay un análisis en proceso."
+    );
+  }
+
+  if (!auth?.currentUser) {
+    throw new Error(
+      "Inicia sesión en Wanders Cloud."
+    );
+  }
+
+  const expectedUser = auth.currentUser.uid;
+  const expectedSession = session;
+  const expectedToken = driveToken;
+
+  if (!expectedToken) {
+    throw new Error(
+      "Conecta Google Drive."
+    );
+  }
+
+  const blob = await getDriveBlob(fileId);
+
+  if (
+    driveToken !== expectedToken ||
+    session !== expectedSession ||
+    auth?.currentUser?.uid !== expectedUser
+  ) {
+    throw new Error(
+      "La sesión cambió."
+    );
+  }
+
+  if (busy) {
+    throw new Error(
+      "Hay un análisis en proceso."
+    );
+  }
+
+  if (!blob.type.startsWith("image/")) {
+    throw new Error(
+      "Formato de imagen no compatible."
+    );
+  }
+
+  const file = new File(
+    [blob],
+    filename || "wanders.jpg",
+    {type: blob.type}
+  );
+
+  openSection("wandersAI");
+
+  selectMode("caption");
+
+  $("waiText").value = "";
+
+  resetResult();
+
+  selectPhoto(file);
+
+  status(
+    "✓ Fotografía importada desde Galería. " +
+    "Selecciona el estilo y genera tu caption."
+  );
+
+};
+
+function installDirectCreatorAI() {
+
+  const gallery =
+    document.getElementById("mediaGallery");
+
+  if (!gallery) return;
+
+  function refreshCreatorButtons() {
+
+    gallery.querySelectorAll(
+      "[data-file-id]"
+    ).forEach(card => {
+
+      const type = card.dataset.type || "";
+      const name = card.dataset.name || "";
+
+      if (!type.startsWith("image")) return;
+
+      if (/\.(thm|lrv)$/i.test(name)) return;
+
+      if (
+        card.querySelector(".wandersCreatorDirect")
+      ) return;
+
+      const button =
+        document.createElement("button");
+
+      button.type = "button";
+
+      button.className =
+        "wandersCreatorDirect";
+
+      button.textContent = "✦ Crear con IA";
+
+      button.style.cssText = `
+        background:#A4C3AD;
+        color:#183B40;
+        border:1px solid #648C76;
+        border-radius:12px;
+        padding:10px 12px;
+        margin:6px 0;
+        font-family:inherit;
+        font-size:12px;
+        font-weight:600;
+        cursor:pointer;
+        width:100%;
+      `;
+
+      button.onclick = async event => {
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (button.disabled) return;
+
+        button.disabled = true;
+        button.textContent = "Preparando foto…";
+
+        try {
+
+          await window.wandersOpenCreatorAI(
+            card.dataset.fileId,
+            card.dataset.name
+          );
+
+        } catch (error) {
+
+          alert(error.message);
+
+        } finally {
+
+          button.disabled = false;
+
+          button.textContent =
+            "✦ Crear con IA";
+
+        }
+
+      };
+
+      card.appendChild(button);
+
+    });
+
+  }
+
+  refreshCreatorButtons();
+
+  const observer = new MutationObserver(
+    refreshCreatorButtons
+  );
+
+  observer.observe(gallery, {
+    childList: true
+  });
+
+}
+
+if (document.readyState === "loading") {
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    installDirectCreatorAI
+  );
+
+} else {
+
+  installDirectCreatorAI();
+
+}
