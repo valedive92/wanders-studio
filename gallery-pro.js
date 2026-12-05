@@ -1623,6 +1623,73 @@
   // ==========================================
 
   function applyFilters() {
+    
+    // WANDERS — CERRAR ÁLBUM
+
+    const gallery = $("mediaGallery");
+    const title = $("sgCollectionTitle");
+
+    let closeAlbum = $("sgCloseAlbum");
+
+    if (!closeAlbum && title) {
+
+      closeAlbum = document.createElement("button");
+
+      closeAlbum.id = "sgCloseAlbum";
+
+      closeAlbum.style.cssText = `
+        background:#183B40;
+        color:#F4F3EE;
+        border:0;
+        border-radius:12px;
+        padding:12px 18px;
+        margin:12px 0;
+        cursor:pointer;
+        font-family:inherit;
+      `;
+
+      title.insertAdjacentElement(
+        "afterend", closeAlbum
+      );
+
+    }
+
+    const isOpen = currentAlbum !== "all";
+
+    if (closeAlbum && gallery) {
+
+      gallery.style.display = isOpen
+        ? "" : "none";
+
+      closeAlbum.textContent = isOpen
+        ? "← Cerrar álbum"
+        : "Ver todos los archivos";
+
+      closeAlbum.onclick = () => {
+
+        if (currentAlbum !== "all") {
+
+          currentAlbum = "all";
+          selected.clear();
+          refresh();
+
+        } else {
+
+          gallery.style.display =
+            gallery.style.display === "none"
+              ? "" : "none";
+
+          closeAlbum.textContent =
+            gallery.style.display === "none"
+              ? "Ver todos los archivos"
+              : "Ocultar archivos";
+
+        }
+
+      };
+
+    }
+
 
     const album = data.albums.find(
 
