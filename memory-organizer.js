@@ -1438,7 +1438,49 @@ editButton.onclick = () =>
           "Formato no compatible con este navegador.";
       };
 
+      
+      // WANDERS ORIGINAL QUALITY
+
+      const showQuality = () => {
+
+        if (
+          run !== previewVersion ||
+          !$("wmoDialog").open
+        ) return;
+
+        const width = kind === "video"
+          ? element.videoWidth
+          : element.naturalWidth;
+
+        const height = kind === "video"
+          ? element.videoHeight
+          : element.naturalHeight;
+
+        if (!width || !height) return;
+
+        $("wmoDetails").textContent =
+          dateLabel(dateKey(file)) +
+          " · " + formatSize(blob.size) +
+          " · " + width + " × " + height +
+          " · Archivo original";
+
+      };
+
+      element.addEventListener(
+        kind === "video"
+          ? "loadedmetadata"
+          : "load",
+        showQuality,
+        {once: true}
+      );
+
+      element.style.width = "100%";
+      element.style.height = "auto";
+      element.style.objectFit = "contain";
+      element.style.maxHeight = "70vh";
+
       element.src = previewURL;
+
 
       viewer.appendChild(element);
 
