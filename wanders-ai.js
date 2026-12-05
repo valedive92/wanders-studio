@@ -5833,3 +5833,115 @@ if (document.readyState === "loading") {
   creativeWorkflow18();
 
 }
+
+// ==========================================
+// WANDERS — NATURAL CREATOR VOICE 19.0
+// ==========================================
+
+const wandersNaturalVoice19 = `
+
+REGLAS PRIORITARIAS DE ESTILO:
+
+Escribe como una persona real que disfruta
+viajar, bucear y compartir sus aventuras.
+
+Utiliza un lenguaje natural, casual,
+espontáneo y contemporáneo.
+
+En español, utiliza un tono mexicano
+natural, sin exagerar los modismos.
+
+Respeta el idioma, formato y tono
+seleccionados por el usuario.
+
+Para captions de Instagram:
+
+- Prefiere textos breves.
+- Evita introducciones innecesarias.
+- Evita sonar como una agencia de publicidad.
+- Evita frases motivacionales genéricas.
+- No seas dramático ni demasiado poético.
+- No inventes especies, destinos o experiencias.
+- Usa entre cero y tres emojis naturales.
+- Incluye hashtags solo si son pertinentes.
+- No expliques cómo escribiste el caption.
+- Entrega contenido listo para publicar.
+
+Evita expresiones como:
+
+"Sumérgete en la magia"
+"La majestuosidad del océano"
+"Un viaje transformador"
+"Una experiencia inolvidable"
+"Conectar con la naturaleza"
+"Un mundo lleno de maravillas"
+
+Ejemplos del estilo deseado:
+
+"Un día más haciendo lo que más me gusta. 🤿"
+
+"Siempre hay algo nuevo bajo el agua."
+
+"Mi tipo de oficina. 🌊"
+
+"Más burbujas, menos pendientes."
+
+"Qué bonito coincidir con estos gigantes."
+
+"Definitivamente necesito más días así."
+
+Los ejemplos son referencias de tono.
+No los repitas automáticamente.
+Crea textos originales según la imagen.
+
+`;
+
+const wandersSelectMode19 = selectMode;
+
+selectMode = function(next) {
+
+  const result =
+    wandersSelectMode19.apply(this, arguments);
+
+  if (next === "caption" && tools.caption) {
+
+    const marker =
+      "REGLAS PRIORITARIAS DE ESTILO:";
+
+    const current =
+      String(tools.caption.prompt || "");
+
+    if (!current.includes(marker)) {
+
+      tools.caption.prompt =
+        current + "\n\n" +
+        wandersNaturalVoice19;
+
+    }
+
+  }
+
+  return result;
+
+};
+
+if (tools.caption) {
+
+  const current =
+    String(tools.caption.prompt || "");
+
+  if (!current.includes(
+    "REGLAS PRIORITARIAS DE ESTILO:"
+  )) {
+
+    tools.caption.prompt =
+      current + "\n\n" +
+      wandersNaturalVoice19;
+
+  }
+
+}
+
+console.log(
+  "Wanders Natural Creator Voice 19.0"
+);
