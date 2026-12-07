@@ -463,3 +463,224 @@
 
 })();
 v
+
+// ==========================================
+// WANDERS — EXPORT TO CREATOR HUB
+// ==========================================
+
+(() => {
+
+  "use strict";
+
+  let pending = null;
+  let pendingTimer = null;
+
+  function install() {
+
+    if (
+      document.getElementById(
+        "wandersExportHub"
+      )
+    ) return;
+
+    if (
+      typeof downloadBlob !== "function"
+    ) return;
+
+    const originalDownload = downloadBlob;
+
+    downloadBlob = function(blob, filename) {
+
+      if (pending) {
+
+        const job = pending;
+
+        pending = null;
+
+        clearTimeout(pendingTimer);
+
+        job.button.disabled = false;
+
+        job.button.textContent =
+          "✦ Exportar a Creator Hub";
+
+        if (
+          blob instanceof Blob &&
+          blob.type.startsWith("image/") &&
+          job.token === driveToken
+        ) {
+
+          try {
+
+            window.wandersReceiveEdition(
+              blob,
+              filename,
+              "Magic Edit"
+            );
+
+            return;
+
+          } catch (error) {
+
+            alert(
+              error.message +
+              " Se descargará la fotografía."
+            );
+
+          }
+
+        }
+
+      }
+
+      return originalDownload.apply(
+        this, arguments
+      );
+
+    };
+
+    const workspace =
+      document.getElementById(
+        "editorWorkspace"
+      );
+
+    const sidebar =
+      workspace?.querySelector(
+        ".editor-sidebar"
+      );
+
+    if (!sidebar) return;
+
+    const button =
+      document.createElement("button");
+
+    button.id = "wandersExportHub";
+    button.type = "button";
+
+    button.textContent =
+      "✦ Exportar a Creator Hub";
+
+    button.style.cssText = `
+      width:100%;
+      padding:13px;
+      margin:10px 0;
+      border:1px solid #648C76;
+      border-radius:12px;
+      background:#183B40;
+      color:#F4F3EE;
+      font:inherit;
+      font-size:13px;
+      font-weight:600;
+      cursor:pointer;
+    `;
+
+    button.onclick = () => {
+
+      if (pending) return;
+
+      if (
+        typeof window.wandersReceiveEdition
+          !== "function"
+      ) {
+
+        alert(
+          "Actualiza Creator Hub primero."
+        );
+
+        return;
+
+      }
+
+      if (!originalImage) {
+
+        alert(
+          "Abre una fotografía primero."
+        );
+
+        return;
+
+      }
+
+      const exportButton =
+        document.getElementById("wpExport") ||
+        document.getElementById("wmExport") ||
+        document.getElementById(
+          "mobileExportPhoto"
+        );
+
+      if (!exportButton) {
+
+        alert(
+          "No se encontró el exportador."
+        );
+
+        return;
+
+      }
+
+      pending = {
+        button,
+        token: driveToken
+      };
+
+      button.disabled = true;
+
+      button.textContent =
+        "Preparando máxima calidad…";
+
+      pendingTimer = setTimeout(() => {
+
+        pending = null;
+
+        button.disabled = false;
+
+        button.textContent =
+          "✦ Exportar a Creator Hub";
+
+        alert(
+          "No se recibió la exportación. " +
+          "Utiliza el exportador habitual."
+        );
+
+      }, 60000);
+
+      try {
+
+        exportButton.click();
+
+      } catch (error) {
+
+        pending = null;
+
+        clearTimeout(pendingTimer);
+
+        button.disabled = false;
+
+        button.textContent =
+          "✦ Exportar a Creator Hub";
+
+        alert(error.message);
+
+      }
+
+    };
+
+    sidebar.appendChild(button);
+
+  }
+
+  if (
+    document.readyState === "loading"
+  ) {
+
+    document.addEventListener(
+      "DOMContentLoaded", install
+    );
+
+  } else {
+
+    install();
+
+  }
+
+})();
