@@ -1238,9 +1238,16 @@ async function loadDriveGallery() {
 
     if (driveToken !== token) return;
 
-    gallery.replaceChildren();
+   gallery.replaceChildren();
 
-    let photos = 0;
+files = files.filter(file =>
+  !/\.(thm|lrv)$/i.test(file.name)
+);
+
+const galleryFragment =
+  document.createDocumentFragment();
+
+let photos = 0;
 
     let videos = 0;
 
@@ -1365,9 +1372,9 @@ img.decoding = "async";
 
       card.appendChild(actions);
 
-      gallery.appendChild(card);
+      galleryFragment.appendChild(card);
     });
-
+gallery.appendChild(galleryFragment);
     $("photoCount").textContent = photos;
 
     $("videoCount").textContent = videos;
