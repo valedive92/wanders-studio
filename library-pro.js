@@ -479,6 +479,319 @@
     analyze();
   }
 
+// ==========================================
+// WANDERS — EXISTING MEMORY SELECTOR 24.0
+// ==========================================
+
+let existingMemory24 = null;
+
+function installMemorySelector24() {
+
+  if ($("wlExistingMemory24")) return;
+
+  const panel = document.createElement("div");
+
+  panel.id = "wlExistingMemory24";
+
+  panel.style.cssText = `
+    background:#A4C3AD;
+    border:1px solid #648C76;
+    border-radius:16px;
+    padding:16px;
+    margin:16px 0;
+    color:#183B40;
+  `;
+
+  panel.innerHTML = `
+
+    <strong>Destino de importación</strong>
+
+    <button type="button" id="wlFindMemory24"
+      style="width:100%;margin:12px 0">
+
+      📁 Agregar a una memoria existente
+
+    </button>
+
+    <select id="wlMemoryList24" hidden>
+      <option value="">Seleccionar memoria</option>
+    </select>
+
+    <p id="wlMemoryDestination24">
+      Crear nueva memoria
+    </p>
+
+    <button type="button" id="wlNewMemory24">
+      + Crear nueva memoria
+    </button>
+
+  `;
+
+  $("wlAlbum").before(panel);
+
+  const select = $("wlMemoryList24");
+
+  let memories = [];
+  let accountToken = null;
+  let loading = false;
+
+  function resetDestination() {
+
+    existingMemory24 = null;
+
+    $("wlMemoryDestination24").textContent =
+      "Crear nueva memoria";
+
+    select.value = "";
+
+  }
+
+  $("wlFindMemory24").onclick = async () => {
+
+    if (busy || loading) return;
+
+    if (!driveToken) {
+      status("Conecta Google Drive primero.");
+      return;
+    }
+
+    loading = true;
+    accountToken = driveToken;
+
+    const button = $("wlFindMemory24");
+
+    button.disabled = true;
+
+    button.textContent = "Buscando memorias…";
+
+    resetDestination();
+
+    memories = [];
+
+    select.hidden = true;
+
+    try {
+
+      async function folders(parent) {
+
+        if (driveToken !== accountToken) {
+          throw new Error("La conexión cambió.");
+        }
+
+        return listFiles(
+          "trashed = false and mimeType = '" +
+          FOLDER + "' and '" +
+          escapeQuery(parent) + "' in parents",
+          "id,name",
+          accountToken
+        );
+
+      }
+
+      const roots = (await folders("root"))
+        .filter(item =>
+          item.name === "Wanders Studio"
+        );
+
+      for (const root of roots) {
+
+        const originals = (await folders(root.id))
+          .filter(item =>
+            item.name === "Originales"
+          );
+
+        for (const original of originals) {
+
+          for (const year of await folders(original.id)) {
+
+            for (const trip of await folders(year.id)) {
+
+              for (const camera of await folders(trip.id)) {
+
+                for (const memory of await folders(camera.id)) {
+
+                  memories.push({
+
+                    id: memory.id,
+
+                    year: year.name,
+
+                    trip: trip.name,
+
+                    camera: camera.name,
+
+                    memory: memory.name
+
+                  });
+
+                }
+
+              }
+
+            }
+
+          }
+
+        }
+
+      }
+
+      if (driveToken !== accountToken) {
+        throw new Error("La conexión cambió.");
+      }
+
+      select.replaceChildren(
+        new Option("Seleccionar memoria", "")
+      );
+
+      memories.sort((a,b) =>
+        a.trip.localeCompare(b.trip)
+      );
+
+      memories.forEach((memory,index) => {
+
+        select.appendChild(new Option(
+
+          memory.trip + " / " +
+          memory.year + " / " +
+          memory.camera + " / " +
+          memory.memory,
+
+          String(index)
+
+        ));
+
+      });
+
+      select.hidden = false;
+
+      status(
+        memories.length +
+        " memorias disponibles."
+      );
+
+    } catch (error) {
+
+      resetDestination();
+
+      status(error.message);
+
+    } finally {
+
+      loading = false;
+
+      button.disabled = false;
+
+      button.textContent =
+        "📁 Agregar a una memoria existente";
+
+    }
+
+  };
+
+  select.onchange = () => {
+
+    if (busy) return;
+
+    if (
+      select.value === "" ||
+      driveToken !== accountToken
+    ) {
+
+      resetDestination();
+
+      return;
+
+    }
+
+    const memory =
+      memories[Number(select.value)];
+
+    if (!memory) return;
+
+    function setValue(id, value) {
+
+      const field = $(id);
+
+      if (field.tagName === "SELECT") {
+
+        const exists =
+          Array.from(field.options).some(
+            option => option.value === value
+          );
+
+        if (!exists) {
+
+          field.appendChild(
+            new Option(value,value)
+          );
+
+        }
+
+      }
+
+      field.value = value;
+
+    }
+
+    setValue("wlAlbum", memory.trip);
+
+    setValue("wlYear", memory.year);
+
+    setValue("wlCamera", memory.camera);
+
+    setValue("wlMemory", memory.memory);
+
+    $("wlDuplicates").checked = true;
+
+    existingMemory24 = {
+      ...memory,
+      token: accountToken
+    };
+
+    $("wlMemoryDestination24").textContent =
+      "✓ Guardar en: " +
+      memory.trip + " / " +
+      memory.camera + " / " +
+      memory.memory;
+
+    status(
+      "Memoria seleccionada. Agrega tus archivos."
+    );
+
+  };
+
+  $("wlNewMemory24").onclick = () => {
+
+    if (busy || loading) return;
+
+    resetDestination();
+
+    $("wlAlbum").value = "";
+
+    $("wlMemory").value = "";
+
+    select.hidden = true;
+
+    $("wlAlbum").focus();
+
+  };
+
+  ["wlAlbum","wlYear","wlCamera","wlMemory"]
+    .forEach(id => {
+
+      $(id).addEventListener(
+        "input", resetDestination
+      );
+
+      $(id).addEventListener(
+        "change", resetDestination
+      );
+
+    });
+
+}
+
   async function importLibrary() {
 
     if (busy) return;
