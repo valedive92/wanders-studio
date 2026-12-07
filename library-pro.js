@@ -527,12 +527,7 @@ function installMemorySelector24() {
 
   `;
 
-  $("wlLibrary").prepend(panel);
-
-panel.style.display = "block";
-panel.style.width = "100%";
-panel.style.boxSizing = "border-box";
-panel.hidden = false;
+  $("wlAlbum").before(panel);
 
   const select = $("wlMemoryList24");
 
