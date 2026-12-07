@@ -1,34 +1,76 @@
-
-/* WANDERS LIBRARY 12.0
-   SMART IMPORT — CAMERA MEMORY EDITION */
+/* WANDERS LIBRARY — RECOVERY 25.0 */
 
 (() => {
   "use strict";
 
   const $ = id => document.getElementById(id);
-
-  const API =
-    "https://www.googleapis.com/drive/v3/files";
-
-  const UPLOAD =
-    "https://www.googleapis.com/upload/drive/v3/files";
-
+  const API = "https://www.googleapis.com/drive/v3/files";
+  const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
   const STORAGE = "wanders-gallery-pro-v1";
   const FOLDER = "application/vnd.google-apps.folder";
+  const CHUNK = 16 * 1024 * 1024;
 
   let files = [];
   let busy = false;
   let cancelled = false;
   let activeXHR = null;
+  let hashModule = null;
+  let started = 0;
+  let transferred = 0;
 
-  const status = text => {
-    $("wlStatus").textContent = text;
+  const wait = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+  const status = message => {
+    $("wlStatus").textContent = message;
   };
 
+  function formatSize(bytes) {
+    if (bytes >= 1024 ** 3) {
+      return (bytes / 1024 ** 3).toFixed(2) + " GB";
+    }
+    return (bytes / 1024 ** 2).toFixed(1) + " MB";
+  }
+
   function progress(value) {
+    value = Math.max(0, Math.min(100, value));
+
     $("wlProgress").value = value;
-    $("wlPercent").textContent =
-      Math.round(value) + "%";
+    $("wlPercent").textContent = Math.round(value) + "%";
+
+    if (!started || !value) return;
+
+    const elapsed = (performance.now() - started) / 1000;
+
+    if (elapsed > 2) {
+      const seconds = Math.ceil(
+        elapsed * (100 - value) / value
+      );
+
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = seconds % 60;
+
+      $("wlTurboETA").textContent =
+        "Tiempo restante estimado: " +
+        h + " h " + m + " min " + s + " s";
+    }
+  }
+
+  function metrics(current = 0) {
+    if (!started) return;
+
+    const elapsed = Math.max(
+      0.1,
+      (performance.now() - started) / 1000
+    );
+
+    const bytes = transferred + current;
+
+    $("wlTurboMetrics").textContent =
+      (bytes / elapsed / 1048576).toFixed(2) +
+      " MB/s · " + formatSize(bytes) +
+      " transferidos";
   }
 
   function extension(file) {
@@ -36,27 +78,30 @@
   }
 
   function classify(file) {
-
     const ext = extension(file);
 
-    if (["lrv","thm","wav","srt","lrf",
-         "xmp","xml","aae","gyro","gpx"]
-        .includes(ext)) return "aux";
+    if ([
+      "lrv","thm","wav","srt","lrf",
+      "xmp","xml","aae","gyro","gpx"
+    ].includes(ext)) return "aux";
 
-    if (["cr2","cr3","dng","arw","nef",
-         "raf","rw2","orf"].includes(ext))
-      return "raw";
+    if ([
+      "cr2","cr3","dng","arw","nef",
+      "raf","rw2","orf"
+    ].includes(ext)) return "raw";
 
     if (["insv","insp"].includes(ext))
       return "insta";
 
-    if (["jpg","jpeg","png","heic","heif",
-         "webp","tif","tiff","bmp"].includes(ext))
-      return "photo";
+    if ([
+      "jpg","jpeg","png","heic","heif",
+      "webp","tif","tiff","bmp"
+    ].includes(ext)) return "photo";
 
-    if (["mp4","mov","m4v","webm","avi",
-         "mts","m2ts","mkv"].includes(ext))
-      return "video";
+    if ([
+      "mp4","mov","m4v","webm","avi",
+      "mts","m2ts","mkv"
+    ].includes(ext)) return "video";
 
     if (file.type.startsWith("image/"))
       return "photo";
@@ -68,30 +113,27 @@
   }
 
   function mediaType(file) {
-
     const ext = extension(file);
 
     const types = {
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      png: "image/png",
-      heic: "image/heic",
-      heif: "image/heif",
-      webp: "image/webp",
-      tif: "image/tiff",
-      tiff: "image/tiff",
-      mp4: "video/mp4",
-      mov: "video/quicktime",
-      m4v: "video/x-m4v",
-      webm: "video/webm",
-      wav: "audio/wav"
+      jpg:"image/jpeg",
+      jpeg:"image/jpeg",
+      png:"image/png",
+      heic:"image/heic",
+      heif:"image/heif",
+      webp:"image/webp",
+      tif:"image/tiff",
+      tiff:"image/tiff",
+      mp4:"video/mp4",
+      mov:"video/quicktime",
+      m4v:"video/x-m4v",
+      webm:"video/webm",
+      wav:"audio/wav"
     };
 
-    const category = classify(file);
-
-    if (["aux","raw","insta","other"]
-        .includes(category)) {
-
+    if ([
+      "aux","raw","insta","other"
+    ].includes(classify(file))) {
       return ext === "wav"
         ? "audio/wav"
         : "application/octet-stream";
@@ -102,59 +144,52 @@
       "application/octet-stream";
   }
 
-  function formatSize(bytes) {
-
-    if (bytes >= 1024 ** 3)
-      return (bytes / 1024 ** 3).toFixed(2) + " GB";
-
-    return (bytes / 1024 ** 2).toFixed(1) + " MB";
-  }
-
   function escapeQuery(value) {
-
     return String(value)
       .replace(/\\/g, "\\\\")
       .replace(/'/g, "\\'");
   }
 
   function check(token) {
-
-    if (cancelled)
+    if (cancelled) {
       throw new Error("Importación detenida.");
+    }
 
-    if (!token || driveToken !== token)
-      throw new Error("La conexión con Drive cambió.");
+    if (!token || driveToken !== token) {
+      throw new Error(
+        "La conexión con Google Drive cambió."
+      );
+    }
   }
 
   async function request(url, options, token) {
-
     check(token);
 
     const response = await driveFetch(url, options);
 
     check(token);
 
-    if (!response.ok)
+    if (!response.ok) {
       throw new Error("Drive HTTP " + response.status);
+    }
 
     return response;
   }
 
   async function listFiles(query, fields, token) {
-
     const result = [];
     let pageToken = "";
 
     do {
-
       const params = new URLSearchParams({
-        q: query,
-        fields: "nextPageToken,files(" + fields + ")",
-        pageSize: "1000"
+        q:query,
+        fields:"nextPageToken,files(" + fields + ")",
+        pageSize:"1000"
       });
 
-      if (pageToken)
+      if (pageToken) {
         params.set("pageToken", pageToken);
+      }
 
       const response = await request(
         API + "?" + params, {}, token
@@ -172,7 +207,6 @@
   }
 
   async function getFolder(name, parent, token) {
-
     const query =
       "trashed = false" +
       " and mimeType = '" + FOLDER + "'" +
@@ -183,20 +217,21 @@
       query, "id,name", token
     );
 
-    if (existing.length)
+    if (existing.length) {
       return existing[0].id;
+    }
 
     const response = await request(
       API + "?fields=id,name",
       {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json"
         },
-        body: JSON.stringify({
+        body:JSON.stringify({
           name,
-          mimeType: FOLDER,
-          parents: [parent]
+          mimeType:FOLDER,
+          parents:[parent]
         })
       },
       token
@@ -204,44 +239,78 @@
 
     const folder = await response.json();
 
-    if (!folder.id)
+    if (!folder.id) {
       throw new Error("No se pudo crear la carpeta.");
+    }
 
     return folder.id;
   }
 
-  async function checksum(file) {
+  async function checksum(file, token) {
+    check(token);
 
-    if (file.size > 64 * 1024 * 1024)
-      return null;
+    if (file.size <= 64 * 1024 * 1024) {
+      const buffer = await file.arrayBuffer();
 
-    const buffer = await file.arrayBuffer();
+      const hash = await crypto.subtle.digest(
+        "SHA-256", buffer
+      );
 
-    const hash = await crypto.subtle.digest(
-      "SHA-256", buffer
-    );
+      check(token);
 
-    return Array.from(new Uint8Array(hash))
-      .map(n => n.toString(16).padStart(2, "0"))
-      .join("");
+      return Array.from(new Uint8Array(hash))
+        .map(n => n.toString(16).padStart(2,"0"))
+        .join("");
+    }
+
+    if (!hashModule) {
+      hashModule = await import(
+        "https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/+esm"
+      );
+    }
+
+    const hasher = await hashModule.createSHA256();
+
+    hasher.init();
+
+    for (
+      let offset = 0;
+      offset < file.size;
+      offset += CHUNK
+    ) {
+      check(token);
+
+      const chunk = file.slice(
+        offset,
+        Math.min(offset + CHUNK, file.size)
+      );
+
+      hasher.update(
+        new Uint8Array(await chunk.arrayBuffer())
+      );
+
+      status(
+        "Verificando duplicados · " + file.name
+      );
+    }
+
+    return hasher.digest("hex");
   }
 
   function readGallery() {
-
     const data = JSON.parse(
       localStorage.getItem(STORAGE) || "{}"
     );
 
     return {
       ...data,
-      albums: data.albums || [],
-      favorites: data.favorites || [],
-      tags: data.tags || {}
+      albums:data.albums || [],
+      favorites:data.favorites || [],
+      tags:data.tags || {}
     };
   }
 
   function updateAlbum(name, ids) {
-
     if (!ids.length) return;
 
     const data = readGallery();
@@ -251,28 +320,30 @@
     );
 
     if (!album) {
-
       album = {
-        id: crypto.randomUUID(),
+        id:crypto.randomUUID(),
         name,
-        files: [],
-        created: Date.now()
+        files:[],
+        created:Date.now()
       };
 
       data.albums.push(album);
     }
 
     album.files = [
-      ...new Set([...(album.files || []), ...ids])
+      ...new Set([
+        ...(album.files || []),
+        ...ids
+      ])
     ];
 
     localStorage.setItem(
-      STORAGE, JSON.stringify(data)
+      STORAGE,
+      JSON.stringify(data)
     );
   }
 
   function selectedFiles() {
-
     const complete = $("wlComplete").checked;
 
     return files.filter(file =>
@@ -283,14 +354,13 @@
   }
 
   function analyze() {
-
     const counts = {
-      photo: 0,
-      video: 0,
-      raw: 0,
-      insta: 0,
-      aux: 0,
-      other: 0
+      photo:0,
+      video:0,
+      raw:0,
+      insta:0,
+      aux:0,
+      other:0
     };
 
     files.forEach(file => {
@@ -300,7 +370,7 @@
     const selected = selectedFiles();
 
     const bytes = selected.reduce(
-      (sum, file) => sum + file.size, 0
+      (sum,file) => sum + file.size, 0
     );
 
     $("wlFileInfo").textContent =
@@ -321,7 +391,6 @@
   }
 
   function selectFiles(incoming) {
-
     if (busy) return;
 
     files = Array.from(incoming);
@@ -339,7 +408,6 @@
   }
 
   function relativeFolders(file) {
-
     const path = file.webkitRelativePath || "";
 
     if (!path) return [];
@@ -354,29 +422,93 @@
     );
   }
 
+  function put(session, body, range, type, onProgress) {
+    return new Promise((resolve,reject) => {
+      const xhr = new XMLHttpRequest();
+
+      activeXHR = xhr;
+
+      xhr.open("PUT", session);
+      xhr.timeout = 180000;
+
+      xhr.setRequestHeader("Content-Type", type);
+      xhr.setRequestHeader("Content-Range", range);
+
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable && onProgress) {
+          onProgress(event.loaded);
+        }
+      };
+
+      xhr.onload = () => {
+        activeXHR = null;
+
+        resolve({
+          status:xhr.status,
+          range:xhr.getResponseHeader("Range"),
+          body:xhr.responseText
+        });
+      };
+
+      xhr.onerror = xhr.ontimeout = () => {
+        activeXHR = null;
+        reject(new Error("Conexión interrumpida."));
+      };
+
+      xhr.onabort = () => {
+        activeXHR = null;
+        reject(new Error("Importación detenida."));
+      };
+
+      xhr.send(body);
+    });
+  }
+
+  function offsetFromRange(range) {
+    const match = /bytes=0-(\d+)/i.exec(range || "");
+
+    return match ? Number(match[1]) + 1 : 0;
+  }
+
+  function verifyUpload(result,file) {
+    const uploaded = JSON.parse(result.body);
+
+    if (
+      !uploaded.id ||
+      String(uploaded.size) !== String(file.size)
+    ) {
+      throw new Error(
+        "No se pudo verificar el respaldo."
+      );
+    }
+
+    return uploaded;
+  }
+
   async function uploadFile(
     file, folderId, token, onProgress
   ) {
+    check(token);
 
     const type = mediaType(file);
 
     const response = await request(
       UPLOAD +
-      "?uploadType=resumable&fields=id,name,size,sha256Checksum",
+      "?uploadType=resumable" +
+      "&fields=id,name,size,sha256Checksum",
       {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Upload-Content-Type": type,
-          "X-Upload-Content-Length": String(file.size)
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "X-Upload-Content-Type":type,
+          "X-Upload-Content-Length":String(file.size)
         },
-        body: JSON.stringify({
-          name: file.name,
-          mimeType: type,
-          parents: [folderId],
-          modifiedTime: new Date(
-            file.lastModified
-          ).toISOString()
+        body:JSON.stringify({
+          name:file.name,
+          mimeType:type,
+          parents:[folderId],
+          modifiedTime:
+            new Date(file.lastModified).toISOString()
         })
       },
       token
@@ -384,80 +516,135 @@
 
     const session = response.headers.get("Location");
 
-    if (!session)
-      throw new Error("Drive no inició la subida.");
+    if (!session) {
+      throw new Error(
+        "Drive no inició la transferencia."
+      );
+    }
 
-    return new Promise((resolve, reject) => {
+    if (!file.size) {
+      const result = await put(
+        session,file,"bytes */0",type
+      );
 
+      if (result.status >= 200 && result.status < 300) {
+        return verifyUpload(result,file);
+      }
+
+      throw new Error(
+        "Archivo vacío: HTTP " + result.status
+      );
+    }
+
+    let offset = 0;
+    let retries = 0;
+
+    while (offset < file.size) {
       check(token);
 
-      const xhr = new XMLHttpRequest();
+      const end = Math.min(
+        offset + CHUNK,file.size
+      );
 
-      activeXHR = xhr;
+      const chunk = file.slice(offset,end,type);
 
-      xhr.open("PUT", session);
+      try {
+        const result = await put(
+          session,
+          chunk,
+          "bytes " + offset + "-" +
+          (end - 1) + "/" + file.size,
+          type,
+          loaded => {
+            const fraction =
+              (offset + loaded) / file.size;
 
-      xhr.setRequestHeader("Content-Type", type);
+            onProgress(Math.min(1,fraction));
 
-      xhr.upload.onprogress = event => {
+            metrics(offset + loaded);
 
-        if (event.lengthComputable)
-          onProgress(event.loaded / event.total);
-      };
+            status(
+              "Turbo Import · " + file.name +
+              " · " +
+              Math.round(fraction * 100) + "%"
+            );
+          }
+        );
 
-      xhr.onload = () => {
+        if (
+          result.status >= 200 &&
+          result.status < 300
+        ) {
+          onProgress(1);
+          return verifyUpload(result,file);
+        }
 
-        activeXHR = null;
+        if (result.status === 308) {
+          const next = offsetFromRange(result.range);
 
-        if (xhr.status < 200 || xhr.status >= 300) {
+          if (next <= offset || next > file.size) {
+            throw new Error(
+              "Drive no confirmó el bloque."
+            );
+          }
 
-          reject(
-            new Error("Subida HTTP " + xhr.status)
+          offset = next;
+          retries = 0;
+          continue;
+        }
+
+        throw new Error(
+          "Subida HTTP " + result.status
+        );
+
+      } catch(error) {
+        check(token);
+
+        if (/HTTP (401|403|404)/.test(error.message)) {
+          throw error;
+        }
+
+        if (++retries > 4) throw error;
+
+        status(
+          "Recuperando transferencia · " +
+          file.name
+        );
+
+        await wait(1000 * 2 ** (retries - 1));
+
+        check(token);
+
+        const recovered = await put(
+          session,
+          null,
+          "bytes */" + file.size,
+          type
+        );
+
+        if (
+          recovered.status >= 200 &&
+          recovered.status < 300
+        ) {
+          return verifyUpload(recovered,file);
+        }
+
+        if (recovered.status === 308) {
+          offset = offsetFromRange(recovered.range);
+        } else {
+          throw new Error(
+            "Recuperación HTTP " + recovered.status
           );
-
-          return;
         }
+      }
+    }
 
-        try {
-
-          check(token);
-
-          const uploaded = JSON.parse(xhr.responseText);
-
-          if (!uploaded.id)
-            throw new Error("Drive no devolvió el ID.");
-
-          if (String(uploaded.size) !== String(file.size))
-            throw new Error("Tamaño de respaldo no verificado.");
-
-          resolve(uploaded);
-
-        } catch (error) {
-
-          reject(error);
-        }
-      };
-
-      xhr.onerror = () => {
-
-        activeXHR = null;
-
-        reject(new Error("Conexión interrumpida."));
-      };
-
-      xhr.onabort = () => {
-
-        activeXHR = null;
-
-        reject(new Error("Importación detenida."));
-      };
-
-      xhr.send(file);
-    });
+    throw new Error(
+      "No se confirmó la finalización del archivo."
+    );
   }
 
   function lockUI(value) {
-
     busy = value;
 
     [
@@ -469,9 +656,11 @@
       "wlMemory",
       "wlComplete",
       "wlDuplicates",
-      "wlClear"
+      "wlClear",
+      "wlQuickPhotos",
+      "wlQuickFiles"
     ].forEach(id => {
-      $(id).disabled = value;
+      if ($(id)) $(id).disabled = value;
     });
 
     $("wlStop").disabled = !value;
@@ -480,7 +669,6 @@
   }
 
   async function importLibrary() {
-
     if (busy) return;
 
     const batch = selectedFiles();
@@ -491,143 +679,119 @@
       typeof driveToken === "undefined" ||
       !driveToken
     ) {
-
       status("Conecta Google Drive primero.");
-      return;
-    }
-
-    const albumName = $("wlAlbum").value.trim();
-
-    const memoryName = $("wlMemory").value.trim();
-
-    if (!albumName || !memoryName) {
-
-      status("Escribe el viaje y el nombre de la memoria.");
       return;
     }
 
     const token = driveToken;
 
+    const albumName = $("wlAlbum").value.trim();
+    const memoryName = $("wlMemory").value.trim();
     const year = $("wlYear").value;
-
     const camera = $("wlCamera").value;
-
     const detect = $("wlDuplicates").checked;
 
+    if (!albumName || !memoryName) {
+      status(
+        "Escribe el viaje y el nombre de la memoria."
+      );
+      return;
+    }
+
     const pending = new Set(batch);
-
     const galleryIds = [];
-
     const errors = [];
-
     const folderCache = new Map();
-
     const duplicateCache = new Map();
 
     let imported = 0;
     let duplicates = 0;
-    let unchecked = 0;
     let processedBytes = 0;
 
     const totalBytes = batch.reduce(
-      (sum, file) => sum + file.size, 0
+      (sum,file) => sum + file.size,0
     );
 
     cancelled = false;
+    started = performance.now();
+    transferred = 0;
 
     lockUI(true);
-
     progress(0);
 
     $("wlErrors").textContent = "";
 
-    try {
+    async function folder(name,parent) {
+      const key = JSON.stringify([parent,name]);
 
+      if (!folderCache.has(key)) {
+        folderCache.set(
+          key,
+          await getFolder(name,parent,token)
+        );
+      }
+
+      return folderCache.get(key);
+    }
+
+    async function knownFiles(folderId) {
+      if (!duplicateCache.has(folderId)) {
+        const entries = await listFiles(
+          "trashed = false and '" +
+          escapeQuery(folderId) + "' in parents",
+          "id,name,size,sha256Checksum",
+          token
+        );
+
+        const index = new Map();
+
+        entries.forEach(item => {
+          const key = JSON.stringify([
+            item.name,String(item.size)
+          ]);
+
+          if (!index.has(key)) index.set(key,[]);
+
+          index.get(key).push(item);
+        });
+
+        duplicateCache.set(folderId,index);
+      }
+
+      return duplicateCache.get(folderId);
+    }
+
+    try {
       status("Preparando respaldo en Google Drive…");
 
-      const root = await getFolder(
-        "Wanders Studio", "root", token
+      const root = await folder(
+        "Wanders Studio","root"
       );
 
-      const originals = await getFolder(
-        "Originales", root, token
+      const originals = await folder(
+        "Originales",root
       );
 
-      const yearFolder = await getFolder(
-        year, originals, token
+      const yearFolder = await folder(
+        year,originals
       );
 
-      const tripFolder = await getFolder(
-        albumName, yearFolder, token
+      const tripFolder = await folder(
+        albumName,yearFolder
       );
 
-      const cameraFolder = await getFolder(
-        camera, tripFolder, token
+      const cameraFolder = await folder(
+        camera,tripFolder
       );
 
-      const memoryFolder = await getFolder(
-        memoryName, cameraFolder, token
+      const memoryFolder = await folder(
+        memoryName,cameraFolder
       );
-
-      async function destination(file) {
-
-        let parent = memoryFolder;
-
-        for (const part of relativeFolders(file)) {
-
-          const key = parent + "|" + part;
-
-          if (!folderCache.has(key)) {
-
-            folderCache.set(
-              key,
-              await getFolder(part, parent, token)
-            );
-          }
-
-          parent = folderCache.get(key);
-        }
-
-        return parent;
-      }
-
-      async function knownFiles(folderId) {
-
-        if (!duplicateCache.has(folderId)) {
-
-          const existing = await listFiles(
-            "trashed = false and '" +
-            escapeQuery(folderId) + "' in parents",
-            "id,name,size,sha256Checksum",
-            token
-          );
-
-          const known = new Map();
-
-          existing.forEach(item => {
-
-            if (item.sha256Checksum) {
-
-              known.set(
-                item.name + "|" +
-                item.sha256Checksum.toLowerCase(),
-                item.id
-              );
-            }
-          });
-
-          duplicateCache.set(folderId, known);
-        }
-
-        return duplicateCache.get(folderId);
-      }
 
       for (let i = 0; i < batch.length; i++) {
-
         check(token);
 
         const file = batch[i];
-
         const category = classify(file);
 
         status(
@@ -636,209 +800,137 @@
         );
 
         try {
+          let folderId = memoryFolder;
 
-      const folderId = await destination(file);
-turbo15FolderForFile = folderId;
+          for (const part of relativeFolders(file)) {
+            folderId = await folder(part,folderId);
+          }
 
+          let previous = null;
           let hash = null;
-          let known = null;
+          let index = null;
+
+          const key = JSON.stringify([
+            file.name,String(file.size)
+          ]);
 
           if (detect) {
+            index = await knownFiles(folderId);
 
-            
-const candidateIndex = await unified17Index(token);
+            const candidates = (index.get(key) || [])
+              .filter(item => item.sha256Checksum);
 
-const candidateKey = JSON.stringify([
-  file.name,
-  String(file.size)
-]);
+            if (candidates.length) {
+              hash = await checksum(file,token);
 
-const candidates =
-  candidateIndex.get(candidateKey) || [];
-
-hash = candidates.length
-  ? await turbo15Hash(file)
-  : null;
-
-const previous = await unified17Find(
-  file, hash, token
-);
-
-if (previous) {
-
-  duplicates++;
-
-  if (["photo","video"].includes(category)) {
-    galleryIds.push(previous.id);
-  }
-
-  pending.delete(file);
-
-  processedBytes += file.size;
-
-  progress(
-    100 * processedBytes /
-    Math.max(1, totalBytes)
-  );
-
-  $("wlSummary").textContent =
-    imported + " respaldados · " +
-    duplicates + " duplicados omitidos · " +
-    pending.size + " pendientes";
-
-  continue;
-}
-
-
-            check(token);
-
-            if (hash) {
-
-              known = await knownFiles(folderId);
-
-            } else {
-
-              unchecked++;
+              previous = candidates.find(item =>
+                item.sha256Checksum.toLowerCase() ===
+                hash.toLowerCase()
+              );
             }
           }
 
-          const key = file.name + "|" + hash;
-
           let id;
 
-          if (hash && known && known.has(key)) {
-
-            id = known.get(key);
-
+          if (previous) {
+            id = previous.id;
             duplicates++;
-
           } else {
-
             const uploaded = await uploadFile(
               file,
               folderId,
               token,
               fraction => {
-
                 progress(
                   100 *
                   (processedBytes + file.size * fraction) /
-                  Math.max(1, totalBytes)
+                  Math.max(1,totalBytes)
                 );
               }
             );
 
-            id = uploaded.id;
-
             if (
               hash &&
               uploaded.sha256Checksum &&
-              uploaded.sha256Checksum.toLowerCase() !== hash
+              uploaded.sha256Checksum.toLowerCase() !==
+              hash.toLowerCase()
             ) {
-
               throw new Error(
                 "La comprobación de integridad no coincide."
               );
             }
 
-            if (known && uploaded.sha256Checksum) {
-
-              known.set(
-                file.name + "|" +
-                uploaded.sha256Checksum.toLowerCase(),
-                id
-              );
-            }
+            id = uploaded.id;
 
             imported++;
+            transferred += file.size;
+
+            if (index) {
+              if (!index.has(key)) index.set(key,[]);
+              index.get(key).push(uploaded);
+            }
           }
 
           if (["photo","video"].includes(category)) {
-
             galleryIds.push(id);
           }
 
           pending.delete(file);
+          processedBytes += file.size;
 
-        } catch (error) {
+          progress(
+            100 * processedBytes /
+            Math.max(1,totalBytes)
+          );
 
-          if (cancelled || driveToken !== token)
-            throw error;
+          metrics();
 
-          errors.push(file.name + ": " + error.message);
+          $("wlSummary").textContent =
+            imported + " respaldados · " +
+            duplicates + " duplicados omitidos · " +
+            pending.size + " pendientes";
 
-          if (/HTTP (401|403|429)/.test(error.message))
-            throw error;
+        } catch(error) {
+          errors.push(
+            file.name + ": " + error.message
+          );
+
+          throw error;
         }
-
-        processedBytes += file.size;
-
-        progress(
-          100 * processedBytes / Math.max(1, totalBytes)
-        );
-
-        $("wlSummary").textContent =
-          imported + " respaldados · " +
-          duplicates + " duplicados omitidos · " +
-          pending.size + " pendientes";
       }
 
       status(
-        pending.size
-          ? "Importación terminada con archivos pendientes."
-          : "Respaldo terminado. Verifica los originales."
+        "Respaldo terminado. Verifica los originales."
       );
 
-    } catch (error) {
-
+    } catch(error) {
       status(error.message);
 
     } finally {
-
       files = Array.from(pending);
 
       if (driveToken === token) {
-
         try {
+          updateAlbum(albumName,galleryIds);
 
-          updateAlbum(albumName, galleryIds);
+          if (!pending.size) {
+            if (typeof loadDriveGallery === "function") {
+              await loadDriveGallery();
+            }
 
-          if (
-            typeof window.wandersRefreshGallery === "function"
-          ) {
-
-            window.wandersRefreshGallery();
+            if (
+              typeof window.wandersRefreshGallery ===
+              "function"
+            ) {
+              window.wandersRefreshGallery();
+            }
           }
 
-    if (
-  pending.size === 0 &&
-  typeof loadDriveGallery === "function"
-) {
-
-  await loadDriveGallery();
-
-}
-
-        } catch (error) {
-
+        } catch(error) {
           errors.push(
             "Actualizar galería: " + error.message
           );
         }
-
-      } else {
-
-        errors.push(
-          "La cuenta cambió. Verifica los archivos en Drive."
-        );
-      }
-
-      if (unchecked) {
-
-        errors.push(
-          unchecked +
-          " archivos grandes sin detección previa de duplicados."
-        );
       }
 
       $("wlSummary").textContent =
@@ -848,6 +940,14 @@ if (previous) {
 
       $("wlErrors").textContent = errors.join("\n");
 
+      $("wlTurboETA").textContent =
+        files.length
+          ? files.length + " archivos pendientes"
+          : "Transferencia finalizada";
+
+      metrics();
+
+      started = 0;
       cancelled = false;
       activeXHR = null;
 
@@ -855,29 +955,22 @@ if (previous) {
     }
   }
 
-  async function downloadOriginal(card, button) {
-
-    if (
-      typeof driveToken === "undefined" ||
-      !driveToken
-    ) {
-
+  async function downloadOriginal(card,button) {
+    if (!driveToken) {
       alert("Conecta Google Drive primero.");
       return;
     }
 
     const token = driveToken;
-
     const id = card.dataset.fileId;
 
     button.disabled = true;
-
     button.textContent = "Descargando…";
 
     try {
-
       const response = await driveFetch(
-        API + "/" + encodeURIComponent(id) + "?fields=name",
+        API + "/" + encodeURIComponent(id) +
+        "?fields=name",
         {}
       );
 
@@ -885,31 +978,29 @@ if (previous) {
 
       const blob = await getDriveBlob(id);
 
-      if (driveToken !== token)
-        throw new Error("La cuenta de Drive cambió.");
+      if (driveToken !== token) {
+        throw new Error(
+          "La cuenta de Drive cambió."
+        );
+      }
 
-      downloadBlob(blob, metadata.name);
+      downloadBlob(blob,metadata.name);
 
-    } catch (error) {
-
+    } catch(error) {
       alert(error.message);
 
     } finally {
-
       button.disabled = false;
-
       button.textContent = "Descargar original";
     }
   }
 
   function decorateDownloads() {
-
     const gallery = $("mediaGallery");
 
     if (!gallery) return;
 
     Array.from(gallery.children).forEach(card => {
-
       if (
         !card.dataset.fileId ||
         card.querySelector(".wl-download")
@@ -918,14 +1009,11 @@ if (previous) {
       const button = document.createElement("button");
 
       button.className = "wl-download";
-
       button.textContent = "Descargar original";
 
       button.onclick = event => {
-
         event.stopPropagation();
-
-        downloadOriginal(card, button);
+        downloadOriginal(card,button);
       };
 
       card.appendChild(button);
@@ -933,8 +1021,11 @@ if (previous) {
   }
 
   function installStyles() {
+    if ($("wlRecoveryStyles")) return;
 
     const style = document.createElement("style");
+
+    style.id = "wlRecoveryStyles";
 
     style.textContent = `
       #wlLibrary {
@@ -1072,6 +1163,15 @@ if (previous) {
         font-size:12px;
       }
 
+      #wlQuickImport {
+        padding:16px;
+        margin:16px 0;
+        border:1px solid #648C76;
+        border-radius:16px;
+        background:#A4C3AD;
+        color:#183B40;
+      }
+
       .wl-download {
         font-size:11px;
         margin:6px 8px 8px;
@@ -1088,7 +1188,6 @@ if (previous) {
   }
 
   function init() {
-
     const gallery = $("mediaGallery");
 
     if (!gallery || $("wlLibrary")) return;
@@ -1100,11 +1199,42 @@ if (previous) {
     panel.id = "wlLibrary";
 
     panel.innerHTML = `
+      <div id="wlQuickImport">
+
+        <small>WANDERS QUICK IMPORT</small>
+
+        <h3>Importación rápida</h3>
+
+        <p>
+          Importa fotos y videos desde tu iPhone,
+          Archivos o una cámara compatible.
+        </p>
+
+        <button id="wlQuickPhotos" type="button">
+          Fotos y videos
+        </button>
+
+        <button id="wlQuickFiles" type="button">
+          Desde Archivos
+        </button>
+
+        <input id="wlQuickPicker"
+          type="file"
+          accept="image/*,video/*"
+          multiple hidden>
+
+        <p>
+          Selecciona tu viaje y cámara antes
+          de iniciar el respaldo.
+        </p>
+
+      </div>
+
       <span class="wl-eyebrow">
-        WANDERS LIBRARY 12.0
+        WANDERS LIBRARY 25.0
       </span>
 
-      <h2>Smart Import</h2>
+      <h2>Turbo Speed</h2>
 
       <p>
         Importa tus memorias y conserva tus aventuras
@@ -1124,9 +1254,7 @@ if (previous) {
           <path d="M8 3V9M11 3V9M14 3V9"/>
         </svg>
 
-        <p>
-          Canon · GoPro · Insta360 · DJI
-        </p>
+        <p>Canon · GoPro · Insta360 · DJI</p>
 
         <input id="wlFiles"
           type="file" multiple hidden>
@@ -1136,15 +1264,15 @@ if (previous) {
 
         <div class="wl-actions">
 
-          <button id="wlChooseFolder">
+          <button id="wlChooseFolder" type="button">
             Importar memoria SD
           </button>
 
-          <button id="wlChoose">
+          <button id="wlChoose" type="button">
             Seleccionar archivos
           </button>
 
-          <button id="wlClear">
+          <button id="wlClear" type="button">
             Limpiar
           </button>
 
@@ -1212,11 +1340,11 @@ if (previous) {
         para mantener juntos los archivos asociados.
       </p>
 
-      <button id="wlImport" disabled>
+      <button id="wlImport" type="button" disabled>
         Importar a mi biblioteca
       </button>
 
-      <button id="wlStop" disabled>
+      <button id="wlStop" type="button" disabled>
         Detener importación
       </button>
 
@@ -1224,6 +1352,14 @@ if (previous) {
 
       <progress id="wlProgress"
         max="100" value="0"></progress>
+
+      <p id="wlTurboMetrics">
+        Velocidad de transferencia
+      </p>
+
+      <p id="wlTurboETA">
+        Tiempo restante: --
+      </p>
 
       <p id="wlStatus">
         Conecta tu memoria y selecciona su carpeta.
@@ -1244,48 +1380,59 @@ if (previous) {
     const studio = $("sgStudio");
 
     if (studio) {
-
       studio.before(panel);
-
     } else {
-
       gallery.before(panel);
     }
 
     const currentYear = new Date().getFullYear();
 
     for (let year = currentYear; year >= 1990; year--) {
-
       const option = document.createElement("option");
 
       option.value = String(year);
-
       option.textContent = String(year);
 
       $("wlYear").appendChild(option);
     }
 
     $("wlChoose").onclick = () => {
-      $("wlFiles").click();
+      if (!busy) $("wlFiles").click();
     };
 
     $("wlChooseFolder").onclick = () => {
-      $("wlFolders").click();
+      if (!busy) $("wlFolders").click();
+    };
+
+    $("wlQuickPhotos").onclick = () => {
+      if (!busy) $("wlQuickPicker").click();
+    };
+
+    $("wlQuickFiles").onclick = () => {
+      if (!busy) $("wlFiles").click();
     };
 
     ["wlFiles","wlFolders"].forEach(id => {
-
       $(id).onchange = event => {
-
         selectFiles(event.target.files);
-
         event.target.value = "";
       };
     });
 
+    $("wlQuickPicker").onchange = event => {
+      if (busy) return;
+
+      $("wlComplete").checked = false;
+
+      selectFiles(event.target.files);
+
+      event.target.value = "";
+    };
+
     $("wlComplete").onchange = analyze;
 
     $("wlClear").onclick = () => {
+      if (busy) return;
 
       selectFiles([]);
 
@@ -1294,7 +1441,6 @@ if (previous) {
     };
 
     $("wlStop").onclick = () => {
-
       cancelled = true;
 
       if (activeXHR) activeXHR.abort();
@@ -1302,24 +1448,22 @@ if (previous) {
       status("Deteniendo importación…");
     };
 
-    $("wlAlbum").addEventListener("focus", () => {
-
+    $("wlAlbum").addEventListener("focus",() => {
       const list = $("wlAlbumList");
 
       list.replaceChildren();
 
       try {
-
         readGallery().albums.forEach(album => {
-
           const option = document.createElement("option");
 
           option.value = album.name;
 
           list.appendChild(option);
         });
-
-      } catch (_) {}
+      } catch(error) {
+        console.warn(error);
+      }
     });
 
     $("wlImport").onclick = importLibrary;
@@ -1328,957 +1472,21 @@ if (previous) {
       decorateDownloads
     );
 
-    observer.observe(gallery, {
-      childList: true
+    observer.observe(gallery,{
+      childList:true
     });
 
     decorateDownloads();
-
     analyze();
 
     console.log(
-      "Wanders Library 12.0 — Smart Import Ready"
+      "Wanders Library Recovery 25.0 — Ready"
     );
   }
-
-
-// ==========================================
-// WANDERS LIBRARY 15.0
-// TURBO IMPORT ENGINE
-// ==========================================
-
-const TURBO_CHUNK = 16 * 1024 * 1024;
-const TURBO_RETRIES = 4;
-
-const turboWait = ms =>
-  new Promise(resolve => setTimeout(resolve, ms));
-
-let turboHashModule = null;
-
-// HASH INCREMENTAL PARA ARCHIVOS GRANDES
-
-checksum = async function(file) {
-
-  if (cancelled) {
-    throw new Error("Importación detenida.");
-  }
-
-  if (file.size <= 64 * 1024 * 1024) {
-
-    const buffer = await file.arrayBuffer();
-
-    const hash = await crypto.subtle.digest(
-      "SHA-256", buffer
-    );
-
-    return Array.from(new Uint8Array(hash))
-      .map(n => n.toString(16).padStart(2, "0"))
-      .join("");
-  }
-
-  if (!turboHashModule) {
-
-    turboHashModule = await import(
-      "https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/+esm"
-    );
-  }
-
-  const hasher =
-    await turboHashModule.createSHA256();
-
-  hasher.init();
-
-  for (
-    let offset = 0;
-    offset < file.size;
-    offset += TURBO_CHUNK
-  ) {
-
-    if (cancelled) {
-      throw new Error("Importación detenida.");
-    }
-
-    const chunk = file.slice(
-      offset,
-      Math.min(offset + TURBO_CHUNK, file.size)
-    );
-
-    hasher.update(
-      new Uint8Array(await chunk.arrayBuffer())
-    );
-
-    status(
-      "Verificando duplicados · " +
-      file.name + " · " +
-      Math.round(
-        Math.min(offset + TURBO_CHUNK, file.size)
-        / file.size * 100
-      ) + "%"
-    );
-  }
-
-  return hasher.digest("hex");
-};
-
-// TRANSFERENCIA POR BLOQUES
-
-function turboPut(
-  session, body, range, type, onProgress
-) {
-
-  return new Promise((resolve, reject) => {
-
-    const xhr = new XMLHttpRequest();
-
-    activeXHR = xhr;
-
-    xhr.open("PUT", session);
-
-    xhr.timeout = 180000;
-
-    xhr.setRequestHeader(
-      "Content-Type", type
-    );
-
-    xhr.setRequestHeader(
-      "Content-Range", range
-    );
-
-    xhr.upload.onprogress = event => {
-
-      if (event.lengthComputable && onProgress) {
-        onProgress(event.loaded);
-      }
-    };
-
-    xhr.onload = () => {
-
-      activeXHR = null;
-
-      resolve({
-        status: xhr.status,
-        range: xhr.getResponseHeader("Range"),
-        body: xhr.responseText
-      });
-    };
-
-    xhr.onerror = xhr.ontimeout = () => {
-
-      activeXHR = null;
-
-      reject(
-        new Error("Conexión interrumpida.")
-      );
-    };
-
-    xhr.onabort = () => {
-
-      activeXHR = null;
-
-      reject(
-        new Error("Importación detenida.")
-      );
-    };
-
-    xhr.send(body);
-  });
-}
-
-function turboOffset(range) {
-
-  const match = /bytes=0-(\d+)/i.exec(
-    range || ""
-  );
-
-  return match ? Number(match[1]) + 1 : 0;
-}
-
-function turboVerify(result, file) {
-
-  const uploaded = JSON.parse(result.body);
-
-  if (
-    !uploaded.id ||
-    String(uploaded.size) !== String(file.size)
-  ) {
-
-    throw new Error(
-      "No se pudo verificar el respaldo."
-    );
-  }
-
-  return uploaded;
-}
-
-// NUEVO MOTOR DE IMPORTACIÓN
-
-uploadFile = async function(
-  file, folderId, token, onProgress
-) {
-
-  check(token);
-
-  const type = mediaType(file);
-
-  const response = await request(
-    UPLOAD +
-    "?uploadType=resumable" +
-    "&fields=id,name,size,sha256Checksum",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Upload-Content-Type": type,
-        "X-Upload-Content-Length":
-          String(file.size)
-      },
-      body: JSON.stringify({
-        name: file.name,
-        mimeType: type,
-        parents: [folderId],
-        modifiedTime:
-          new Date(file.lastModified).toISOString()
-      })
-    },
-    token
-  );
-
-  const session = response.headers.get("Location");
-
-  if (!session) {
-
-    throw new Error(
-      "Drive no inició la transferencia."
-    );
-  }
-
-  if (file.size === 0) {
-
-    const result = await turboPut(
-      session,
-      file,
-      "bytes */0",
-      type
-    );
-
-    if (result.status >= 200 &&
-        result.status < 300) {
-
-      return turboVerify(result, file);
-    }
-
-    throw new Error(
-      "Archivo vacío: HTTP " + result.status
-    );
-  }
-
-  let offset = 0;
-  let retries = 0;
-
-  while (offset < file.size) {
-
-    check(token);
-
-    const end = Math.min(
-      offset + TURBO_CHUNK,
-      file.size
-    );
-
-    const chunk = file.slice(
-      offset, end, type
-    );
-
-    try {
-
-      const result = await turboPut(
-        session,
-        chunk,
-        "bytes " + offset + "-" +
-        (end - 1) + "/" + file.size,
-        type,
-        loaded => {
-
-          const fraction =
-            (offset + loaded) / file.size;
-
-          onProgress(
-            Math.min(1, fraction)
-          );
-
-          status(
-            "Turbo Import · " + file.name +
-            " · " +
-            Math.round(fraction * 100) + "%"
-          );
-        }
-      );
-
-      if (
-        result.status >= 200 &&
-        result.status < 300
-      ) {
-
-        onProgress(1);
-
-        return turboVerify(result, file);
-      }
-
-      if (result.status === 308) {
-
-        const next = turboOffset(result.range);
-
-        if (next <= offset || next > file.size) {
-
-          throw new Error(
-            "Drive no confirmó el bloque."
-          );
-        }
-
-        offset = next;
-        retries = 0;
-
-        continue;
-      }
-
-      throw new Error(
-        "Subida HTTP " + result.status
-      );
-
-    } catch (error) {
-
-      check(token);
-
-      if (
-        /HTTP (400|401|403|404|410)/.test(
-          error.message
-        )
-      ) {
-        throw error;
-      }
-
-      retries++;
-
-      if (retries > TURBO_RETRIES) {
-        throw error;
-      }
-
-      status(
-        "Recuperando conexión · Intento " +
-        retries + " de " + TURBO_RETRIES
-      );
-
-      await turboWait(
-        Math.min(30000, 1500 * 2 ** retries)
-      );
-
-      check(token);
-
-      let recovered;
-
-      try {
-
-        recovered = await turboPut(
-          session,
-          null,
-          "bytes */" + file.size,
-          type
-        );
-
-      } catch (recoveryError) {
-
-        if (cancelled) throw recoveryError;
-
-        continue;
-      }
-
-      if (
-        recovered.status >= 200 &&
-        recovered.status < 300
-      ) {
-
-        onProgress(1);
-
-        return turboVerify(recovered, file);
-      }
-
-      if (recovered.status === 308) {
-
-        offset = turboOffset(recovered.range);
-
-        onProgress(offset / file.size);
-
-        continue;
-      }
-
-      if (
-        [401,403,404,410].includes(
-          recovered.status
-        )
-      ) {
-
-        throw new Error(
-          "Subida HTTP " + recovered.status
-        );
-      }
-    }
-  }
-
-  throw new Error(
-    "Respaldo pendiente de confirmación."
-  );
-};
-
-// ACTUALIZAR IDENTIDAD DEL IMPORTADOR
-
-const turboOriginalInit = init;
-
-init = function() {
-
-  turboOriginalInit();
-
-  const panel = $("wlLibrary");
-
-  if (!panel) return;
-
-  const eyebrow =
-    panel.querySelector(".wl-eyebrow");
-
-  if (eyebrow) {
-
-    eyebrow.textContent =
-      "WANDERS LIBRARY 15.0";
-  }
-
-  const heading = panel.querySelector("h2");
-
-  if (heading) {
-
-    heading.textContent = "Turbo Import";
-  }
-
-  console.log(
-    "Wanders Library 15.0 — Turbo Engine Ready"
-  );
-};
-
-
-// ==========================================
-// WANDERS LIBRARY 15.1
-// TURBO SPEED
-// ==========================================
-
-const turbo15List = listFiles;
-const turbo15Folder = getFolder;
-const turbo15Hash = checksum;
-const turbo15Upload = uploadFile;
-const turbo15Init = init;
-const turbo15Progress = progress;
-
-const turbo15Folders = new Map();
-const turbo15Candidates = new Map();
-
-let turbo15Bytes = 0;
-let turbo15Started = 0;
-let turbo15Total = 0;
-
-function turbo15Key(parent, name) {
-  return JSON.stringify([parent, name]);
-}
-
-function turbo15Add(folder, item) {
-  if (!turbo15Candidates.has(folder)) {
-    turbo15Candidates.set(folder, new Map());
-  }
-
-  const index = turbo15Candidates.get(folder);
-  const key = JSON.stringify([
-    item.name,
-    String(item.size)
-  ]);
-
-  if (!index.has(key)) {
-    index.set(key, []);
-  }
-
-  index.get(key).push(item);
-}
-
-getFolder = async function(name, parent, token) {
-  const key = turbo15Key(parent, name);
-
-  if (turbo15Folders.has(key)) {
-    return turbo15Folders.get(key);
-  }
-
-  const id = await turbo15Folder(
-    name, parent, token
-  );
-
-  turbo15Folders.set(key, id);
-
-  return id;
-};
-
-async function turbo15Index(folder, token) {
-  if (turbo15Candidates.has(folder)) {
-    return turbo15Candidates.get(folder);
-  }
-
-  const existing = await turbo15List(
-    "trashed = false and '" +
-    escapeQuery(folder) + "' in parents",
-    "id,name,size,sha256Checksum",
-    token
-  );
-
-  turbo15Candidates.set(folder, new Map());
-
-  existing.forEach(item => {
-    turbo15Add(folder, item);
-  });
-
-  return turbo15Candidates.get(folder);
-}
-
-function turbo15Time(seconds) {
-  if (!Number.isFinite(seconds)) {
-    return "Calculando...";
-  }
-
-  seconds = Math.max(0, Math.ceil(seconds));
-
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-
-  return h
-    ? h + " h " + m + " min"
-    : m
-      ? m + " min " + s + " s"
-      : s + " s";
-}
-
-function turbo15Metrics(current = 0) {
-  const panel = $("wlTurboMetrics");
-
-  if (!panel || !turbo15Started) return;
-
-  const elapsed = Math.max(
-    0.1,
-    (performance.now() - turbo15Started) / 1000
-  );
-
-  const bytes = turbo15Bytes + current;
-  const speed = bytes / elapsed;
-
-  panel.textContent =
-    (speed / 1048576).toFixed(2) +
-    " MB/s · " +
-    formatSize(bytes) +
-    " transferidos";
-}
-
-progress = function(value) {
-  turbo15Progress(value);
-
-  const panel = $("wlTurboETA");
-
-  if (!panel || !turbo15Started) return;
-
-  const elapsed =
-    (performance.now() - turbo15Started) / 1000;
-
-  if (value > 0 && elapsed > 2) {
-    panel.textContent =
-      "Tiempo restante estimado: " +
-      turbo15Time(
-        elapsed * (100 - value) / value
-      );
-  }
-};
-
-let turbo15FolderForFile = null;
-   
-const unified17Cache = new Map();
-
-function unified17Normalize(value) {
-  return String(value || "")
-    .normalize("NFC")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-async function unified17Folders(parent, token) {
-  return listFiles(
-    "trashed = false and mimeType = '" +
-    FOLDER + "' and '" +
-    escapeQuery(parent) + "' in parents",
-    "id,name",
-    token
-  );
-}
-
-async function unified17Index(token) {
-
-  const camera = unified17Normalize(
-    $("wlCamera").value
-  );
-
-  const memory = unified17Normalize(
-    $("wlMemory").value
-  );
-
-  const key = JSON.stringify([
-    token, camera, memory
-  ]);
-
-  if (unified17Cache.has(key)) {
-    return unified17Cache.get(key);
-  }
-
-  const index = new Map();
-  const visited = new Set();
-
-  async function scan(parent) {
-
-    check(token);
-
-    if (visited.has(parent)) return;
-
-    visited.add(parent);
-
-    const entries = await listFiles(
-      "trashed = false and '" +
-      escapeQuery(parent) + "' in parents",
-      "id,name,size,mimeType,sha256Checksum",
-      token
-    );
-
-    for (const item of entries) {
-
-      if (item.mimeType === FOLDER) {
-        await scan(item.id);
-        continue;
-      }
-
-      if (!item.sha256Checksum) continue;
-
-      const hashKey = JSON.stringify([
-        item.name,
-        String(item.size)
-      ]);
-
-      if (!index.has(hashKey)) {
-        index.set(hashKey, []);
-      }
-
-      index.get(hashKey).push(item);
-    }
-  }
-
-  const roots = (
-    await unified17Folders("root", token)
-  ).filter(item =>
-    unified17Normalize(item.name) ===
-    "wanders studio"
-  );
-
-  for (const root of roots) {
-
-    const originals = (
-      await unified17Folders(root.id, token)
-    ).filter(item =>
-      unified17Normalize(item.name) ===
-      "originales"
-    );
-
-    for (const original of originals) {
-
-      for (const year of await unified17Folders(
-        original.id, token
-      )) {
-
-        for (const trip of await unified17Folders(
-          year.id, token
-        )) {
-
-          for (const cam of await unified17Folders(
-            trip.id, token
-          )) {
-
-            if (
-              unified17Normalize(cam.name) !== camera
-            ) continue;
-
-            for (const card of await unified17Folders(
-              cam.id, token
-            )) {
-
-              if (
-                unified17Normalize(card.name) !== memory
-              ) continue;
-
-              await scan(card.id);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  check(token);
-
-  unified17Cache.set(key, index);
-
-  return index;
-}
-
-async function unified17Find(file, hash, token) {
-
-  if (!hash) return null;
-
-  const index = await unified17Index(token);
-
-  const key = JSON.stringify([
-    file.name,
-    String(file.size)
-  ]);
-
-  const candidates = index.get(key) || [];
-
-  return candidates.find(item =>
-    item.sha256Checksum.toLowerCase() ===
-    hash.toLowerCase()
-  ) || null;
-}
-
-
-checksum = async function(file) {
-  const token = driveToken;
-
-  if (!turbo15FolderForFile) {
-    return turbo15Hash(file);
-  }
-
-  const index = await turbo15Index(
-    turbo15FolderForFile, token
-  );
-
-  const key = JSON.stringify([
-    file.name,
-    String(file.size)
-  ]);
-
-  const candidates = index.get(key) || [];
-
-  if (!candidates.length) {
-    return null;
-  }
-
-  return turbo15Hash(file);
-};
-
-uploadFile = async function(
-  file, folderId, token, onProgress
-) {
-  const result = await turbo15Upload(
-    file,
-    folderId,
-    token,
-    fraction => {
-      onProgress(fraction);
-
-      turbo15Metrics(
-        file.size * fraction
-      );
-    }
-  );
-
-  turbo15Bytes += file.size;
-
-  turbo15Add(folderId, result);
-
-  turbo15Metrics();
-
-  return result;
-};
-
-const turbo15GetFolder = getFolder;
-
-getFolder = async function(name, parent, token) {
-  const id = await turbo15GetFolder(
-    name, parent, token
-  );
-
-  turbo15FolderForFile = id;
-
-  return id;
-};
-
-init = function() {
-  turbo15Init();
-   
-if ($("wlLibrary") && !$("wlQuickImport")) {
-
-  const quick = document.createElement("div");
-
-  quick.id = "wlQuickImport";
-
-  quick.style.cssText = `
-    padding:16px;
-    margin:16px 0;
-    border:1px solid #648C76;
-    border-radius:16px;
-    background:#A4C3AD;
-    color:#183B40;
-  `;
-
-  quick.innerHTML = `
-    <small>WANDERS QUICK IMPORT</small>
-
-    <h3>Importación rápida</h3>
-
-    <p>
-      Importa fotos y videos desde tu iPhone,
-      Archivos o una cámara compatible.
-    </p>
-
-    <button id="wlQuickPhotos">
-      Fotos y videos
-    </button>
-
-    <button id="wlQuickFiles">
-      Desde Archivos
-    </button>
-
-    <input
-      id="wlQuickPicker"
-      type="file"
-      accept="image/*,video/*"
-      multiple
-      hidden
-    >
-
-    <p>
-      Selecciona tu viaje y cámara antes
-      de iniciar el respaldo.
-    </p>
-  `;
-
-  $("wlLibrary").prepend(quick);
-
-  $("wlQuickPhotos").onclick = () => {
-
-    if (busy) return;
-
-    $("wlQuickPicker").click();
-  };
-
-  $("wlQuickFiles").onclick = () => {
-
-    if (busy) return;
-
-    $("wlFiles").click();
-  };
-
-  $("wlQuickPicker").onchange = event => {
-
-    if (busy) return;
-
-    $("wlComplete").checked = false;
-
-    selectFiles(event.target.files);
-
-    event.target.value = "";
-
-    $("wlAlbum").scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
-  };
-}
-
-
-  const panel = $("wlLibrary");
-
-  if (!panel) return;
-
-  const eyebrow =
-    panel.querySelector(".wl-eyebrow");
-
-  if (eyebrow) {
-    eyebrow.textContent =
-      "WANDERS LIBRARY 15.1";
-  }
-
-  const heading = panel.querySelector("h2");
-
-  if (heading) {
-    heading.textContent = "Turbo Speed";
-  }
-
-  const metrics = document.createElement("p");
-
-  metrics.id = "wlTurboMetrics";
-  metrics.style.fontWeight = "600";
-  metrics.textContent = "Velocidad de transferencia";
-
-  const eta = document.createElement("p");
-
-  eta.id = "wlTurboETA";
-  eta.textContent = "Tiempo restante: --";
-
-  $("wlProgress").after(metrics, eta);
-
-  const originalImport = $("wlImport").onclick;
-
-  $("wlImport").onclick = async function(event) {
-    if (busy) return;
-
-    turbo15Folders.clear();
-    turbo15Candidates.clear();
-     unified17Cache.clear();
-
-    turbo15FolderForFile = null;
-    turbo15Bytes = 0;
-    turbo15Started = performance.now();
-
-    turbo15Total = selectedFiles().reduce(
-      (sum, file) => sum + file.size, 0
-    );
-
-    metrics.textContent =
-      "Preparando transferencia...";
-
-    eta.textContent =
-      "Calculando tiempo restante...";
-
-    try {
-      await originalImport.call(this, event);
-    } finally {
-      turbo15Metrics();
-
-      turbo15Started = 0;
-
-      eta.textContent =
-        files.length
-          ? files.length + " archivos pendientes"
-          : "Transferencia finalizada";
-    }
-  };
-
-  console.log(
-    "Wanders Library 15.1 — Turbo Speed Ready"
-  );
-};
 
   if (document.readyState === "loading") {
-
-    document.addEventListener("DOMContentLoaded", init);
-
+    document.addEventListener("DOMContentLoaded",init);
   } else {
-
     init();
   }
 
