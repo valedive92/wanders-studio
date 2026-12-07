@@ -1190,6 +1190,66 @@
 
   }
 
+  // ========================================
+  // WANDERS — DIRECT EXPORT CONNECTION
+  // ========================================
+
+  window.wandersReceiveEdition = function (
+    blob, filename, origin = "Magic Edit"
+  ) {
+
+    if (busy) {
+      throw new Error(
+        "Creator Hub está ocupado."
+      );
+    }
+
+    if (!$("wchStudio")) {
+      throw new Error(
+        "Creator Hub no está disponible."
+      );
+    }
+
+    if (!(blob instanceof Blob) || !blob.size) {
+      throw new Error(
+        "No se recibió el archivo."
+      );
+    }
+
+    const file = new File(
+      [blob],
+      filename || "wanders-edited.jpg",
+      {
+        type: blob.type,
+        lastModified: Date.now()
+      }
+    );
+
+    if (!mime(file)) {
+      throw new Error(
+        "Formato no compatible."
+      );
+    }
+
+    selected = [file];
+    edited = [file];
+
+    $("wchOrigin").value = origin;
+
+    openSection("reels");
+
+    updateSelection();
+
+    status(
+      "✓ Edición recibida · " +
+      sizeText(file.size) +
+      ". Lista para compartir o guardar."
+    );
+
+    window.scrollTo(0, 0);
+
+  };
+
   function init() {
 
     const section = $("reels");
