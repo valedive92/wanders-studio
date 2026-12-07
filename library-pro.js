@@ -572,7 +572,115 @@ function installMemorySelector24() {
 
     try {
 
-      async function folders(parent) {
+      
+      // WANDERS — FAST FOLDER DISCOVERY 24.1
+
+      const allFolders = await listFiles(
+        "trashed = false and mimeType = '" +
+        FOLDER + "'",
+        "id,name,parents",
+        accountToken
+      );
+
+      const folderMap = new Map(
+        allFolders.map(folder =>
+          [folder.id, folder]
+        )
+      );
+
+      function folderPath(folder) {
+
+        const path = [];
+        const visited = new Set();
+
+        let current = folder;
+
+        while (
+          current &&
+          !visited.has(current.id)
+        ) {
+
+          visited.add(current.id);
+          path.unshift(current.name);
+
+          current = folderMap.get(
+            current.parents?.[0]
+          );
+
+        }
+
+        return path;
+
+      }
+
+      memories = [];
+
+      for (const folder of allFolders) {
+
+        const path = folderPath(folder);
+
+        const rootIndex = path.findIndex(
+          name =>
+            name.toLowerCase().trim() ===
+            "wanders studio"
+        );
+
+        if (rootIndex === -1) continue;
+
+        const relative = path.slice(
+          rootIndex + 1
+        );
+
+        const originalIndex =
+          relative.findIndex(name =>
+            name.toLowerCase().trim() ===
+            "originales"
+          );
+
+        if (originalIndex === -1) continue;
+
+        const parts = relative.slice(
+          originalIndex + 1
+        );
+
+        if (parts.length < 2) continue;
+
+        const hasYear =
+          /^\d{4}$/.test(parts[0]);
+
+        memories.push({
+
+          id: folder.id,
+
+          year: hasYear
+            ? parts[0]
+            : $("wlYear").value,
+
+          trip: parts[hasYear ? 1 : 0]
+            || folder.name,
+
+          camera: parts[hasYear ? 2 : 1]
+            || "Otra",
+
+          memory: folder.name,
+
+          fullPath: relative.join(" / ")
+
+        });
+
+      }
+
+      if (!memories.length) {
+
+        throw new Error(
+          "No se encontraron carpetas dentro de " +
+          "Wanders Studio / Originales. " +
+          "Comprueba la cuenta de Google Drive."
+        );
+
+      }
+
+
 
         if (driveToken !== accountToken) {
           throw new Error("La conexión cambió.");
@@ -652,10 +760,7 @@ function installMemorySelector24() {
 
         select.appendChild(new Option(
 
-          memory.trip + " / " +
-          memory.year + " / " +
-          memory.camera + " / " +
-          memory.memory,
+          memory.fullPath,
 
           String(index)
 
