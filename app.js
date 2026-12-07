@@ -2340,3 +2340,70 @@ if (!reconnectButton) {
 
   console.log("Wanders Drive Session 15.0 — Ready");
 })();
+
+// WANDERS — IMPORT WAKE LOCK 26.0
+
+(() => {
+
+  let wakeLock = null;
+  let requesting = false;
+
+  async function synchronize() {
+
+    const stop =
+      document.getElementById("wlStop");
+
+    const importing =
+      stop && !stop.disabled;
+
+    if (!importing) {
+
+      if (wakeLock) {
+        await wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+
+      return;
+    }
+
+    if (
+      wakeLock ||
+      requesting ||
+      document.visibilityState !== "visible" ||
+      !navigator.wakeLock
+    ) return;
+
+    requesting = true;
+
+    try {
+
+      wakeLock =
+        await navigator.wakeLock.request("screen");
+
+      wakeLock.addEventListener("release", () => {
+        wakeLock = null;
+      });
+
+    } catch (error) {
+
+      console.warn(
+        "Wanders Wake Lock:",
+        error.message
+      );
+
+    } finally {
+
+      requesting = false;
+
+    }
+
+  }
+
+  setInterval(synchronize, 2000);
+
+  document.addEventListener(
+    "visibilitychange",
+    synchronize
+  );
+
+})();
