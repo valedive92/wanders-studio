@@ -2265,8 +2265,43 @@ console.log("Wanders Studio 3.0 — Ready 🌊");
         error.message.includes("expiró")
       ) {
         clearSession();
-        driveToken = null;
-        setStatus("Sesión vencida. Reconectar Google Drive.");
+
+driveToken = null;
+
+setStatus(
+  "Autorización vencida. " +
+  "Reconecta Google Drive para continuar."
+);
+
+const reconnectButton =
+  document.getElementById("wandersReconnectDrive");
+
+if (!reconnectButton) {
+
+  const button = document.createElement("button");
+
+  button.id = "wandersReconnectDrive";
+  button.type = "button";
+
+  button.textContent = "Reconectar Google Drive";
+
+  button.style.cssText = `
+    background:#183B40;
+    color:#F4F3EE;
+    padding:12px 18px;
+    border:0;
+    border-radius:12px;
+    margin:10px 0;
+    font:inherit;
+    cursor:pointer;
+  `;
+
+  button.onclick = () => connectDrive();
+
+  document.getElementById("driveStatus")
+    ?.after(button);
+
+}
       }
 
       throw error;
