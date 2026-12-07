@@ -1212,7 +1212,7 @@ async function loadDriveGallery() {
 
         fields:"nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
 
-        pageSize:"100",
+        pageSize:"1000",
 
         orderBy:"createdTime desc"
       });
