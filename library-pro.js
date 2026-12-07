@@ -646,7 +646,19 @@ turbo15FolderForFile = folderId;
           if (detect) {
 
             
-hash = await turbo15Hash(file);
+const candidateIndex = await unified17Index(token);
+
+const candidateKey = JSON.stringify([
+  file.name,
+  String(file.size)
+]);
+
+const candidates =
+  candidateIndex.get(candidateKey) || [];
+
+hash = candidates.length
+  ? await turbo15Hash(file)
+  : null;
 
 const previous = await unified17Find(
   file, hash, token
@@ -798,10 +810,14 @@ if (previous) {
             window.wandersRefreshGallery();
           }
 
-          if (typeof loadDriveGallery === "function") {
+    if (
+  pending.size === 0 &&
+  typeof loadDriveGallery === "function"
+) {
 
-            await loadDriveGallery();
-          }
+  await loadDriveGallery();
+
+}
 
         } catch (error) {
 
