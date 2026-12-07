@@ -858,29 +858,74 @@ function installMemorySelector24() {
 
       status("Preparando respaldo en Google Drive…");
 
-      const root = await getFolder(
-        "Wanders Studio", "root", token
-      );
+   
+      let memoryFolder;
 
-      const originals = await getFolder(
-        "Originales", root, token
-      );
+      if (existingMemory24) {
 
-      const yearFolder = await getFolder(
-        year, originals, token
-      );
+        if (existingMemory24.token !== token) {
 
-      const tripFolder = await getFolder(
-        albumName, yearFolder, token
-      );
+          throw new Error(
+            "Reconecta Drive y selecciona nuevamente la memoria."
+          );
 
-      const cameraFolder = await getFolder(
-        camera, tripFolder, token
-      );
+        }
 
-      const memoryFolder = await getFolder(
-        memoryName, cameraFolder, token
-      );
+        const response = await request(
+
+          API + "/" +
+          encodeURIComponent(existingMemory24.id) +
+          "?fields=id,name,trashed,mimeType",
+
+          {},
+
+          token
+
+        );
+
+        const target = await response.json();
+
+        if (
+          target.trashed ||
+          target.mimeType !== FOLDER
+        ) {
+
+          throw new Error(
+            "La memoria seleccionada ya no está disponible."
+          );
+
+        }
+
+        memoryFolder = target.id;
+
+      } else {
+
+        const root = await getFolder(
+          "Wanders Studio", "root", token
+        );
+
+        const originals = await getFolder(
+          "Originales", root, token
+        );
+
+        const yearFolder = await getFolder(
+          year, originals, token
+        );
+
+        const tripFolder = await getFolder(
+          albumName, yearFolder, token
+        );
+
+        const cameraFolder = await getFolder(
+          camera, tripFolder, token
+        );
+
+        memoryFolder = await getFolder(
+          memoryName, cameraFolder, token
+        );
+
+      }
+
 
       async function destination(file) {
 
@@ -1577,7 +1622,7 @@ if (previous) {
 
       $("wlYear").appendChild(option);
     }
-
+installMemorySelector24();
     $("wlChoose").onclick = () => {
       $("wlFiles").click();
     };
