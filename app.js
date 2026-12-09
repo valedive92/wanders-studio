@@ -25,6 +25,18 @@ let flipY = 1;
 let angle = 0;
 let ratio = null;
 let manualCrop = null;
+let source = null;
+let rotation = 0;
+let flipX = 1;
+let flipY = 1;
+let angle = 0;
+let ratio = null;
+let manualCrop = null;
+
+let videoURL = null;
+let videoRecording = false;
+let videoPreviewEnd = null;
+let videoBusy = false;
 
 const controls = [
   "brightness", "contrast", "saturation",
