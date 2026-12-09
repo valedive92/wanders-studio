@@ -2411,11 +2411,12 @@ if (!reconnectButton) {
 
   }
 
-  setInterval(synchronize, 2000);
+ document.addEventListener("DOMContentLoaded", () => {
+  synchronize();
+  document.getElementById("wlStop")?.addEventListener("click", synchronize);
+});
 
-  document.addEventListener(
-    "visibilitychange",
-    synchronize
+document.addEventListener("visibilitychange", synchronize);
   );
 
 })();
