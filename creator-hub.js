@@ -1352,9 +1352,8 @@
           <h2>2. Editar y compartir</h2>
 
           <p>
-            Utiliza CapCut, Edits, Instagram
-            u otras aplicaciones disponibles
-            en tu dispositivo.
+            Envía tus archivos a CapCut, Edits
+            o Instagram. Primero elígelos en el paso 1.
           </p>
 
           <button
@@ -1372,11 +1371,6 @@
             </button>
 
           </div>
-
-          <small>
-            Las aplicaciones disponibles dependen
-            del dispositivo y formato del archivo.
-          </small>
 
         </div>
 

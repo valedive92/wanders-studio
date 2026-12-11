@@ -508,6 +508,7 @@ style.textContent += `
 
     travel.innerHTML = `
       <h3>Mis viajes</h3>
+      <p>Tus carpetas de Drive, una por viaje.</p>
       <p id="ws18TripStatus"></p>
       <div id="ws18Trips"></div>
     `;

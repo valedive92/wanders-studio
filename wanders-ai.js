@@ -224,10 +224,23 @@ const TONES = {
   facts: ["Claro y educativo", "Científico", "Principiante", "Avanzado"]
 };
 
+// Íconos de línea (hereda el color del botón).
+const ICON = path =>
+  '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + "</svg>";
+
+const TOOL_ICONS = {
+  species: ICON('<path d="M2 12c3-6 9-8 13-3l5-3v12l-5-3c-4 5-10 3-13-3z"/><circle cx="7.5" cy="11" r=".9"/>'),
+  collection: ICON('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'),
+  caption: ICON('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'),
+  editing: ICON('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  facts: ICON('<path d="M2 9c3-3 5-3 8 0s5 3 8 0l4 0M2 15c3-3 5-3 8 0s5 3 8 0l4 0"/>'),
+  tags: ICON('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>')
+};
+
 const tools = {
   species: {
     name: "Ocean ID",
-    icon: "🐠",
+    icon: TOOL_ICONS.species,
     description: "Descubre las especies que encuentras bajo el agua.",
     placeholder: "Lugar, profundidad y detalles del avistamiento...",
     image: true,
@@ -235,12 +248,12 @@ const tools = {
   },
   collection: {
     name: "Marine Collection",
-    icon: "🐚",
+    icon: TOOL_ICONS.collection,
     description: "Tu colección personal de encuentros marinos."
   },
   caption: {
     name: "Creator AI",
-    icon: "✦",
+    icon: TOOL_ICONS.caption,
     description: "Transforma tus experiencias en publicaciones.",
     placeholder: "Describe tu experiencia, destino o publicación...",
     image: false,
@@ -248,14 +261,14 @@ const tools = {
   },
   editing: {
     name: "Photo Advisor",
-    icon: "📸",
+    icon: TOOL_ICONS.editing,
     description: "Descubre cómo mejorar tus fotografías.",
     placeholder: "¿Qué resultado te gustaría conseguir?",
     image: true
   },
   facts: {
     name: "Ocean Facts",
-    icon: "🌊",
+    icon: TOOL_ICONS.facts,
     description: "Aprende sobre el mundo marino.",
     placeholder: "Ej. Tiburón toro, mantarrayas, arrecifes...",
     image: false,
@@ -263,7 +276,7 @@ const tools = {
   },
   tags: {
     name: "Smart Tags",
-    icon: "🏷",
+    icon: TOOL_ICONS.tags,
     description: "Genera etiquetas para organizar tus imágenes.",
     placeholder: "Destino, actividad o contexto adicional...",
     image: true,
@@ -2248,7 +2261,8 @@ function installStyles() {
   text-align: left;
   font-weight: 600;
 }
-.waiTool span { display: block; font-size: 25px; margin-bottom: 8px; }
+.waiTool span { display: block; margin-bottom: 8px; }
+.waiTool svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #waiStudio .waiTool.active { background: #A4C3AD; border-color: #648C76; }
 .waiCard {
   background: #F4F3EE;

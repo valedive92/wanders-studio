@@ -1092,7 +1092,7 @@ async function loadDriveGallery() {
 
         q:"trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
 
-        fields:"nextPageToken,files(id,name,mimeType,thumbnailLink,webViewLink)",
+        fields:"nextPageToken,files(id,name,mimeType,size,thumbnailLink,webViewLink)",
 
         pageSize:"1000",
 
@@ -1239,7 +1239,7 @@ img.decoding = "async";
         editButton.textContent = "✦ Editar video";
 
         editButton.onclick = () =>
-          openDriveVideo(file.id);
+          openDriveVideo(file.id, file.name, Number(file.size));
       }
 
       actions.append(viewButton, editButton);
@@ -1335,6 +1335,8 @@ async function openDrivePhoto(file, edit) {
 
       await importPhoto(blob, file.name);
 
+      window.wandersRemember?.({id: file.id, name: file.name, kind: "photo"});
+
       return;
     }
 
@@ -1395,6 +1397,8 @@ async function openDrivePhoto(file, edit) {
     editButton.onclick = () => {
 
       loadImageEditor(img, file.name);
+
+      window.wandersRemember?.({id: file.id, name: file.name, kind: "photo"});
 
       dialog.close();
     };
@@ -1603,9 +1607,25 @@ videoSource.addEventListener("error", () => {
     "Formato de video no compatible con este navegador.";
 });
 
-async function openDriveVideo(fileId) {
+// Por encima de este tamaño, bajar el video completo reinicia el iPhone.
+const MAX_EDIT_VIDEO = 128 * 1024 * 1024;
+
+async function openDriveVideo(fileId, name, size) {
 
   if (videoBusy || videoRecording) return;
+
+  if (size > MAX_EDIT_VIDEO) {
+
+    const mb = Math.round(size / 1048576);
+
+    window.wandersToast?.(
+      "Este video pesa " + mb + " MB: es demasiado grande para " +
+      "editarlo aquí sin reiniciar tu iPhone. Usa “Ver video” " +
+      "para verlo o identificar animales, o recórtalo antes en tu teléfono."
+    );
+
+    return;
+  }
 
   videoBusy = true;
 
@@ -1616,6 +1636,8 @@ async function openDriveVideo(fileId) {
     loadVideo(blob);
 
     videoSource.dataset.driveId = fileId;
+
+    window.wandersRemember?.({id: fileId, name: name || "Video", kind: "video"});
 
   } catch (error) {
 

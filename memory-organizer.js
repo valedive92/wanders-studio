@@ -475,6 +475,77 @@ memories = [...grouped.values()].map(memory => ({
       items.length + " originales visibles";
   }
 
+  // Crea un enlace de solo lectura para las carpetas de esta memoria.
+  async function shareMemory() {
+    if (!activeMemory) return;
+
+    const memory = activeMemory;
+    const expected = activeToken;
+    const ids = (memory.sourceIds?.length ? memory.sourceIds : [memory.id]).slice(0, 6);
+
+    if (!confirm(
+      "Se creará un enlace: cualquier persona que lo tenga podrá ver y " +
+      "descargar los archivos de esta memoria. Tus archivos no se mueven " +
+      "ni se borran.\n\n¿Crear el enlace?"
+    )) return;
+
+    const button = $("wmoShareMemory");
+
+    button.disabled = true;
+    status("Creando enlace…");
+
+    try {
+      const lines = [];
+
+      for (const [index, id] of ids.entries()) {
+        await request(
+          API + "/" + encodeURIComponent(id) + "/permissions?fields=id",
+          {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({role: "reader", type: "anyone"})
+          },
+          expected
+        );
+
+        const info = await request(
+          API + "/" + encodeURIComponent(id) + "?fields=name,webViewLink",
+          {},
+          expected
+        );
+
+        lines.push((ids.length > 1 ? "Carpeta " + (index + 1) + ": " : "") + info.webViewLink);
+      }
+
+      const text = lines.join("\n");
+
+      if (navigator.share) {
+        try {
+          await navigator.share({title: tripTitle(memory), text});
+          status("✓ Enlace listo para compartir.");
+
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") {
+            status("Enlace creado. Puedes volver a tocar el botón para compartirlo.");
+
+            return;
+          }
+        }
+      }
+
+      await navigator.clipboard.writeText(text);
+      status("✓ Enlace copiado. Pégalo en tu mensaje.");
+    } catch (error) {
+      status(
+        "Google no permitió compartir esta carpeta desde la app. " +
+        "Compártela desde la app de Google Drive (carpeta → Compartir)."
+      );
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function editMemory() {
     if (!activeMemory) return;
 
@@ -2437,7 +2508,7 @@ function installSelection() {
       <h2>Mis memorias</h2>
 
       <p>
-        Tus aventuras organizadas por fecha.
+        Tus tarjetas de memoria, con sus fotos y videos ordenados por fecha.
       </p>
 
       <div class="wmo-controls">
@@ -2466,7 +2537,10 @@ function installSelection() {
 
         <p id="wmoMemoryInfo"></p>
 
-        <button id="wmoEditMemory">✎ Editar nombre y año</button>
+        <div class="wmo-controls">
+          <button id="wmoEditMemory">✎ Editar nombre y año</button>
+          <button id="wmoShareMemory">🔗 Compartir enlace</button>
+        </div>
 
         <h3>Carpetas por fecha</h3>
 
@@ -2560,6 +2634,7 @@ $("wmoDownload").before(editOriginal);
 
     $("wmoLoad").onclick = loadMemories;
     $("wmoEditMemory").onclick = editMemory;
+    $("wmoShareMemory").onclick = shareMemory;
 
     $("wmoCheckQuota").onclick = quota;
 
