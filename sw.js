@@ -2,7 +2,7 @@
 // Estrategia: primero red (siempre la version mas nueva); si no hay
 // conexion o tarda mucho, usa la copia guardada.
 
-const CACHE = "wanders-v1";
+const CACHE = "wanders-v2";
 const CORE = [
   "./",
   "./index.html",
@@ -41,8 +41,77 @@ function networkWithTimeout(request, ms) {
   });
 }
 
+// Reproducir videos de Drive sin descargarlos completos: el reproductor pide
+// pedazos (Range) a una dirección propia y aquí se los pedimos a Drive.
+// Así el iPhone no necesita guardar todo el video en memoria.
+const STREAM = "/drive-stream/";
+
+async function streamFromDrive(request, url) {
+  const id = url.pathname.split(STREAM)[1];
+  const token = url.searchParams.get("t");
+  const size = Number(url.searchParams.get("s") || 0);
+  const type = url.searchParams.get("m") || "video/mp4";
+
+  if (!id || !token) return new Response("Falta información", {status: 400});
+
+  const headers = new Headers({Authorization: "Bearer " + token});
+  const range = request.headers.get("range");
+
+  if (range) headers.set("Range", range);
+
+  let drive;
+
+  try {
+    drive = await fetch(
+      "https://www.googleapis.com/drive/v3/files/" +
+      encodeURIComponent(id) + "?alt=media",
+      {headers}
+    );
+  } catch (error) {
+    return new Response("Sin conexión con Drive", {status: 502});
+  }
+
+  if (!drive.ok) return new Response("Drive no respondió", {status: drive.status});
+
+  const out = new Headers();
+
+  out.set("Content-Type", drive.headers.get("content-type") || type);
+  out.set("Accept-Ranges", "bytes");
+
+  let contentRange = drive.headers.get("content-range");
+  let length = drive.headers.get("content-length");
+
+  // Si Drive no deja ver el rango, lo calculamos con el tamaño conocido.
+  const asked = /bytes=(\d*)-(\d*)/.exec(range || "");
+
+  if (drive.status === 206 && !contentRange && asked && size) {
+    const start = asked[1] === "" ? size - Number(asked[2]) : Number(asked[1]);
+    const end = asked[1] !== "" && asked[2] !== ""
+      ? Math.min(Number(asked[2]), size - 1)
+      : size - 1;
+
+    contentRange = "bytes " + start + "-" + end + "/" + size;
+    length = String(end - start + 1);
+  }
+
+  if (contentRange) out.set("Content-Range", contentRange);
+  if (length) out.set("Content-Length", length);
+
+  return new Response(drive.body, {status: drive.status, headers: out});
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
+
+  const streamUrl = new URL(request.url);
+
+  if (
+    streamUrl.origin === self.location.origin &&
+    streamUrl.pathname.includes(STREAM)
+  ) {
+    event.respondWith(streamFromDrive(request, streamUrl));
+    return;
+  }
 
   // Solo archivos propios de la app, y solo lecturas.
   if (request.method !== "GET") return;

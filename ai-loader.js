@@ -184,21 +184,18 @@
     card.appendChild(button);
   }
 
-  // Abre el video en Video y lleva al panel de identificar fotograma.
+  // Abre el video en el visor de memorias (se reproduce desde Drive sin
+  // descargarlo completo) para pausar donde se vea el animal.
   async function identifyInVideo(card) {
-    if (typeof openDriveVideo !== "function") {
-      throw new Error("Video no está disponible.");
+    if (typeof window.wandersOpenMemoryFile !== "function") {
+      throw new Error("Mis memorias no está disponible.");
     }
 
-    await openDriveVideo(card.dataset.fileId);
-
-    const panel = document.getElementById("oceanVideoID");
-
-    if (panel) panel.scrollIntoView({behavior: "smooth", block: "center"});
+    await window.wandersOpenMemoryFile(card.dataset.fileId, 0);
 
     if (typeof window.wandersToast === "function") {
       window.wandersToast(
-        "Pausa el video donde se vea el animal y toca Identificar fotograma."
+        "Pausa el video donde se vea el animal y toca 🐠 ¿Qué animal es?"
       );
     }
   }

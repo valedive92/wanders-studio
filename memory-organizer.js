@@ -945,6 +945,7 @@ card.onclick = () => {
 
     if (video) {
 
+      video.onerror = null;
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -1056,6 +1057,7 @@ async function connected17Edit(file, expected) {
     const shot = document.createElement("button");
 
     shot.textContent = "📷 Usar una captura";
+    shot.hidden = true;
     shot.style.marginLeft = "8px";
 
     const picker = document.createElement("input");
@@ -1100,10 +1102,12 @@ async function connected17Edit(file, expected) {
     // completos para sacar un fotograma: el iPhone se queda sin memoria.
     function bigVideoHelp(info) {
 
+      shot.hidden = false;
+
       info.textContent =
-        "Este video es muy pesado para analizarlo aquí. Ábrelo con " +
-        "“Ver video en pantalla completa (Drive)”, toma una captura " +
-        "de pantalla cuando se vea el animal y toca “📷 Usar una captura”.";
+        "Este video no se pudo abrir aquí. Ábrelo con “Abrir original " +
+        "en Drive”, toma una captura de pantalla cuando se vea el animal " +
+        "y toca “📷 Usar una captura”.";
     }
 
     button.onclick = () => {
@@ -1502,6 +1506,59 @@ async function connected17Edit(file, expected) {
 
   };
 
+  // Reproduce desde Drive por pedazos (ver sw.js), sin bajar el video completo.
+  function canStream() {
+
+    return Boolean(
+      token() &&
+      "serviceWorker" in navigator &&
+      navigator.serviceWorker.controller
+    );
+  }
+
+  function streamURL(file) {
+
+    const url = new URL("drive-stream/" + encodeURIComponent(file.id), document.baseURI);
+
+    url.searchParams.set("t", token());
+    url.searchParams.set("s", file.size || "");
+    url.searchParams.set("m", file.mimeType || "video/mp4");
+
+    return url.href;
+  }
+
+  // Reproductor de Drive (respaldo).
+  function showDriveIframe(file) {
+
+    const viewer = $("wmoViewer");
+
+    viewer.replaceChildren();
+
+    const player = document.createElement("iframe");
+
+    player.src =
+      "https://drive.google.com/file/d/" +
+      encodeURIComponent(file.id) +
+      "/preview";
+
+    player.title = file.name;
+    player.allow = "autoplay; fullscreen";
+    player.allowFullscreen = true;
+    player.referrerPolicy = "no-referrer";
+
+    player.style.cssText = `
+      display:block;
+      width:100%;
+      height:min(70vh,640px);
+      min-height:220px;
+      border:0;
+      border-radius:12px;
+      background:#101D20;
+    `;
+
+    viewer.appendChild(player);
+  }
+
   async function openPreview(index) {
 
     const file = visible[index];
@@ -1527,9 +1584,7 @@ async function connected17Edit(file, expected) {
     $("wmoForward").disabled =
       index >= visible.length-1;
 
-    $("wmoDownload").textContent = mediaType(file) === "video"
-      ? "Ver video en pantalla completa (Drive)"
-      : "Abrir original en Drive";
+    $("wmoDownload").textContent = "Abrir original en Drive";
 
     $("wmoDownload").onclick = () => {
 
@@ -1573,40 +1628,40 @@ editButton.onclick = () =>
     }
 
     
- if (
-  Number(file.size || 0) > 67108864
-) { 
+    if (kind === "video" && canStream()) {
 
       check(expected);
 
       viewer.replaceChildren();
 
-      const player = document.createElement("iframe");
+      const player = document.createElement("video");
 
-      player.src =
-        "https://drive.google.com/file/d/" +
-        encodeURIComponent(file.id) +
-        "/preview";
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = "metadata";
 
-      player.title = file.name;
+      // Si el reproductor propio falla, se usa el de Drive.
+      player.onerror = () => {
 
-      player.allow = "autoplay; fullscreen";
+        if (run !== previewVersion || !$("wmoDialog").open) return;
 
-      player.allowFullscreen = true;
+        showDriveIframe(file);
+      };
 
-      player.referrerPolicy = "no-referrer";
-
-      player.style.cssText = `
-        display:block;
-        width:100%;
-        height:min(70vh,640px);
-        min-height:220px;
-        border:0;
-        border-radius:12px;
-        background:#101D20;
-      `;
+      player.src = streamURL(file);
 
       viewer.appendChild(player);
+
+      return;
+    }
+
+    if (
+      Number(file.size || 0) > 67108864
+    ) {
+
+      check(expected);
+
+      showDriveIframe(file);
 
       return;
     }
