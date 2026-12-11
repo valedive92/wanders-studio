@@ -70,7 +70,8 @@
         pageSize: "1000",
         fields:
           "nextPageToken,files(id,name,mimeType,size," +
-          "modifiedTime,thumbnailLink,appProperties,sha256Checksum)"
+          "modifiedTime,createdTime,imageMediaMetadata(time)," +
+          "thumbnailLink,appProperties,sha256Checksum)"
       });
 
       if (next)
@@ -138,21 +139,94 @@
     return "other";
   }
 
+  // ------------------------------------------------------
+  // FECHA REAL DE CAPTURA
+  // Prioridad: 1) fecha EXIF de la foto
+  //            2) fecha escrita en el nombre del archivo
+  //            3) fecha de modificacion en Drive
+  // ------------------------------------------------------
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function validDate(y, m, d) {
+    const year = Number(y), month = Number(m), day = Number(d);
+    const maxYear = new Date().getFullYear() + 1;
+
+    if (year < 1990 || year > maxYear) return false;
+    if (month < 1 || month > 12) return false;
+    if (day < 1 || day > 31) return false;
+
+    return true;
+  }
+
+  function captureInfo(file) {
+
+    if (file._capture) return file._capture;
+
+    let info = null;
+
+    // 1) EXIF (formato "2026:01:15 14:30:22")
+    const exif = file.imageMediaMetadata?.time;
+
+    if (typeof exif === "string") {
+      const m = exif.match(
+        /^(\d{4})[:\-](\d{2})[:\-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/
+      );
+
+      if (m && validDate(m[1], m[2], m[3])) {
+        info = {
+          stamp: m[1] + "-" + m[2] + "-" + m[3] +
+                 "T" + m[4] + ":" + m[5] + ":" + m[6],
+          source: "exif"
+        };
+      }
+    }
+
+    // 2) Fecha en el nombre (IMG_20260115_143022, 2026-01-15 14.30.22...)
+    if (!info && file.name) {
+      const m = file.name.match(
+        /(^|\D)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)(?:[-_. T]?([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?([0-5]\d))?/
+      );
+
+      if (m && validDate(m[2], m[3], m[4])) {
+        info = {
+          stamp: m[2] + "-" + m[3] + "-" + m[4] + "T" +
+                 (m[5] || "00") + ":" + (m[6] || "00") + ":" +
+                 (m[7] || "00"),
+          source: "name"
+        };
+      }
+    }
+
+    // 3) Fecha de Drive
+    if (!info && file.modifiedTime) {
+      const d = new Date(file.modifiedTime);
+
+      if (!Number.isNaN(d.getTime())) {
+        info = {
+          stamp:
+            d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" +
+            pad2(d.getDate()) + "T" + pad2(d.getHours()) + ":" +
+            pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()),
+          source: "drive"
+        };
+      }
+    }
+
+    if (!info) info = { stamp: "", source: "none" };
+
+    file._capture = info;
+
+    return info;
+  }
+
   function dateKey(file) {
 
-    if (!file.modifiedTime)
-      return "Sin fecha";
+    const stamp = captureInfo(file).stamp;
 
-    const d = new Date(file.modifiedTime);
-
-    if (Number.isNaN(d.getTime()))
-      return "Sin fecha";
-
-    return [
-      d.getFullYear(),
-      String(d.getMonth()+1).padStart(2,"0"),
-      String(d.getDate()).padStart(2,"0")
-    ].join("-");
+    return stamp ? stamp.slice(0, 10) : "Sin fecha";
   }
 
   function dateLabel(key) {
@@ -788,8 +862,8 @@ const files = [...uniqueFiles.values()];
 )
 
     ).sort((a,b) =>
-      String(b.modifiedTime || "")
-        .localeCompare(String(a.modifiedTime || ""))
+      captureInfo(b).stamp
+        .localeCompare(captureInfo(a).stamp)
     );
 
     const grid = $("wmoGrid");

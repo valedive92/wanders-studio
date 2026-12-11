@@ -15,10 +15,10 @@
   
 <link rel="icon"
       type="image/png"
-      href="https://valedive92.github.io/wanders-studio/icon-192.png?v=20261206">
+      href="icon-192.png?v=20261206">
 
 <link rel="apple-touch-icon"
-      href="https://valedive92.github.io/wanders-studio/apple-touch-icon.png">
+      href="apple-touch-icon.png">
 
  
 </head>
@@ -437,7 +437,7 @@
 
   <button
     class="primary"
-    onclick="openSection('video');document.getElementById('vertical').value='vertical'"
+    onclick="openSection('video');var r=document.getElementById('videoRatio');if(r){r.value='vertical';r.dispatchEvent(new Event('change'));}"
   >
     Crear clip vertical
   </button>
@@ -508,12 +508,19 @@
   <script src="photo-mobile.js?v=550"></script>
   <script src="library-pro.js?v=2500"></script>
 <script src="media-explorer.js?v=1300"></script>
-<script src="memory-organizer.js?v=2000"></script>
+<script src="memory-organizer.js?v=2100"></script>
   <script src="smart-cleanup.js?v=1600"></script>
   <script src="library-simple.js?v=1901"></script>
   <script src="photo-engine.js?v=610"></script>
   <script src="ocean-video-id.js?v=100"></script>
 <script src="photo-fit.js?v=100"></script>
   <script src="creator-hub.js?v=110"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+</script>
 </body>
 </html>
