@@ -942,6 +942,52 @@ drivePanel.innerHTML = `
 
 `;
 
+// Permiso para mover archivos a la papelera de Drive (opcional y reversible por 30 días).
+const DELETE_FLAG = "wanders-delete-enabled-v1";
+
+function driveScope() {
+  let wide = false;
+
+  try { wide = localStorage.getItem(DELETE_FLAG) === "1"; } catch (_) {}
+
+  return wide
+    ? "https://www.googleapis.com/auth/drive"
+    : "https://www.googleapis.com/auth/drive.readonly " +
+      "https://www.googleapis.com/auth/drive.file";
+}
+
+window.wandersCanDelete = () => {
+  try { return localStorage.getItem(DELETE_FLAG) === "1"; } catch (_) { return false; }
+};
+
+// Debe llamarse directamente desde un toque del usuario.
+window.wandersEnableDelete = () => new Promise(resolve => {
+  if (!window.google?.accounts?.oauth2) {
+    resolve(false);
+    return;
+  }
+
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: DRIVE_CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/drive",
+    callback: response => {
+      if (response.error || !response.access_token) {
+        resolve(false);
+        return;
+      }
+
+      driveToken = response.access_token;
+
+      try { localStorage.setItem(DELETE_FLAG, "1"); } catch (_) {}
+
+      resolve(true);
+    },
+    error_callback: () => resolve(false)
+  });
+
+  client.requestAccessToken({});
+});
+
 function connectDrive() {
 
   if (!window.google?.accounts?.oauth2) {
@@ -955,15 +1001,16 @@ function connectDrive() {
 
     client_id: DRIVE_CLIENT_ID,
 
-    scope:
-      "https://www.googleapis.com/auth/drive.readonly " +
-      "https://www.googleapis.com/auth/drive.file",
+    scope: driveScope(),
 
     callback: async response => {
 
       if (response.error) {
 
-        alert("No se pudo conectar Google Drive.");
+        // Si el permiso ampliado falla, volver al permiso básico para no perder la conexión.
+        try { localStorage.removeItem(DELETE_FLAG); } catch (_) {}
+
+        alert("No se pudo conectar Google Drive. Vuelve a intentarlo.");
 
         return;
       }
@@ -2130,9 +2177,7 @@ console.log("Wanders Studio 3.0 — Ready 🌊");
     driveClient = google.accounts.oauth2.initTokenClient({
       client_id: DRIVE_CLIENT_ID,
 
-      scope:
-        "https://www.googleapis.com/auth/drive.readonly " +
-        "https://www.googleapis.com/auth/drive.file",
+      scope: driveScope(),
 
       error_callback: () => {
         connecting = false;
@@ -2143,7 +2188,8 @@ console.log("Wanders Studio 3.0 — Ready 🌊");
         connecting = false;
 
         if (response.error || !response.access_token) {
-          setStatus("No se pudo conectar Google Drive.");
+          try { localStorage.removeItem(DELETE_FLAG); } catch (_) {}
+          setStatus("No se pudo conectar Google Drive. Vuelve a intentarlo.");
           return;
         }
 

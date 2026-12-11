@@ -169,6 +169,8 @@
     document.body.appendChild(overlay);
   }
 
+  window.wandersSimpleModal = (title, node, buttons) => simpleModal(title, node, buttons);
+
   function folderPath(id, depth = 0) {
     const folder = folders.find(f => f.id === id);
 
@@ -249,6 +251,84 @@
     refresh();
   }
 
+  async function trashIds(ids) {
+    const done = [];
+    const failed = [];
+
+    for (const id of ids) {
+      try {
+        await driveFetch(
+          "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id),
+          {
+            method: "PATCH",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({trashed: true})
+          }
+        );
+        done.push(id);
+      } catch (error) {
+        failed.push(id);
+      }
+    }
+
+    return {done, failed};
+  }
+
+  function afterTrash(done, failed) {
+    dropCards(done);
+
+    if (done.length) status("✓ " + done.length + " archivo(s) en la papelera de Drive.");
+
+    if (!failed.length) return;
+
+    const msg = document.createElement("p");
+    const canAsk = typeof window.wandersEnableDelete === "function" && !window.wandersCanDelete?.();
+
+    msg.style.margin = "0";
+    msg.textContent = canAsk
+      ? failed.length + " archivo(s) no se pudieron borrar porque Wanders aún no tiene permiso de borrar. " +
+        "Puedes dárselo ahora: Google te lo pedirá una sola vez. Todo va a la papelera de Drive y se recupera durante 30 días."
+      : failed.length + " archivo(s) no se pudieron borrar desde Wanders. " +
+        "Puedes borrarlos desde Google Drive, o solo ocultarlos de Mi colección (no se borra nada).";
+
+    const buttons = [];
+
+    if (canAsk) {
+      buttons.push(["Dar permiso y borrar", true, async () => {
+        const granted = await window.wandersEnableDelete();
+
+        if (!granted) {
+          status("No se dio el permiso. No se borró nada más.");
+          return;
+        }
+
+        status("Moviendo a la papelera…");
+
+        const retry = await trashIds(failed);
+
+        afterTrash(retry.done, retry.failed);
+      }]);
+    }
+
+    buttons.push(["Abrir en Drive", false, () => {
+      window.open(
+        "https://drive.google.com/file/d/" + encodeURIComponent(failed[0]) + "/view",
+        "_blank",
+        "noopener"
+      );
+    }]);
+
+    buttons.push(["Ocultar de Mi colección", false, () => {
+      writeHiddenFiles([...new Set([...readHiddenFiles(), ...failed])]);
+      dropCards(failed);
+      status("✓ " + failed.length + " archivo(s) ocultos de Mi colección.");
+    }]);
+
+    buttons.push(["Dejarlos", false]);
+
+    simpleModal("No se pudieron borrar", msg, buttons);
+  }
+
   function deleteSelected() {
     const ids = [...selected];
 
@@ -259,61 +339,16 @@
     note.style.margin = "0";
     note.textContent =
       ids.length + " archivo(s) irán a la papelera de Google Drive, donde puedes recuperarlos durante 30 días. " +
-      "Si Wanders no tiene permiso para borrar alguno (solo puede borrar lo que él mismo creó), " +
-      "te lo diré y podrás ocultarlo de Mi colección.";
+      "Nada se borra para siempre desde Wanders.";
 
     simpleModal("¿Eliminar archivos?", note, [
       ["Cancelar", false],
       ["Mover a la papelera", true, async () => {
-        const done = [];
-        const failed = [];
-
         status("Moviendo a la papelera…");
 
-        for (const id of ids) {
-          try {
-            await driveFetch(
-              "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id),
-              {
-                method: "PATCH",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({trashed: true})
-              }
-            );
-            done.push(id);
-          } catch (error) {
-            failed.push(id);
-          }
-        }
+        const result = await trashIds(ids);
 
-        dropCards(done);
-
-        if (done.length) status("✓ " + done.length + " archivo(s) en la papelera de Drive.");
-
-        if (failed.length) {
-          const msg = document.createElement("p");
-
-          msg.style.margin = "0";
-          msg.textContent =
-            failed.length + " archivo(s) no se pudieron borrar desde Wanders (no los creó Wanders). " +
-            "Puedes borrarlos desde Google Drive, o solo ocultarlos de Mi colección (no se borra nada).";
-
-          simpleModal("No se pudieron borrar", msg, [
-            ["Abrir en Drive", false, () => {
-              window.open(
-                "https://drive.google.com/file/d/" + encodeURIComponent(failed[0]) + "/view",
-                "_blank",
-                "noopener"
-              );
-            }],
-            ["Dejarlos", false],
-            ["Ocultar de Mi colección", true, () => {
-              writeHiddenFiles([...new Set([...readHiddenFiles(), ...failed])]);
-              dropCards(failed);
-              status("✓ " + failed.length + " archivo(s) ocultos de Mi colección.");
-            }]
-          ]);
-        }
+        afterTrash(result.done, result.failed);
       }]
     ]);
   }

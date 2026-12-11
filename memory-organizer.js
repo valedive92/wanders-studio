@@ -2152,20 +2152,44 @@ async function selectionTrash(filesToTrash) {
 
     if (noPermission.length) {
 
-      // Wanders solo puede borrar lo que él mismo creó: lo demás se borra en Drive.
+      // Wanders solo puede borrar lo que creó, salvo que la persona le dé permiso.
       const first = noPermission[0];
+      const msg = document.createElement("p");
+      const canAsk =
+        typeof window.wandersEnableDelete === "function" &&
+        typeof window.wandersSimpleModal === "function" &&
+        !window.wandersCanDelete?.();
 
-      if (confirm(
-        "Wanders no puede borrar este archivo porque no lo creó él " +
-        "(es una protección para tus originales).\n\n" +
-        "¿Abrir Google Drive para borrarlo allí?\n" +
-        first.name
-      )) {
-        window.open(
-          "https://drive.google.com/file/d/" + encodeURIComponent(first.id) + "/view",
-          "_blank",
-          "noopener"
-        );
+      msg.style.margin = "0";
+      msg.textContent = canAsk
+        ? "Wanders aún no tiene permiso para borrar tus archivos. Puedes dárselo ahora: Google te lo pedirá una sola vez. " +
+          "Todo va a la papelera de Drive y se recupera durante 30 días. Después vuelve a tocar Eliminar."
+        : "Wanders no pudo borrar " + first.name + ". Puedes borrarlo desde Google Drive.";
+
+      const open = () => window.open(
+        "https://drive.google.com/file/d/" + encodeURIComponent(first.id) + "/view",
+        "_blank",
+        "noopener"
+      );
+
+      if (typeof window.wandersSimpleModal === "function") {
+        const buttons = [];
+
+        if (canAsk) {
+          buttons.push(["Dar permiso", true, async () => {
+            const granted = await window.wandersEnableDelete();
+
+            status(granted
+              ? "✓ Permiso dado. Vuelve a tocar Eliminar."
+              : "No se dio el permiso. No se borró nada.");
+          }]);
+        }
+
+        buttons.push(["Abrir en Drive", false, open]);
+        buttons.push(["Cerrar", false]);
+        window.wandersSimpleModal("No se pudo borrar", msg, buttons);
+      } else if (confirm(msg.textContent + "\n\n¿Abrir Google Drive?")) {
+        open();
       }
 
     } else if (errors.length) {
