@@ -100,50 +100,32 @@
     );
   }
 
-  // ui = { button, info, box, active(), sourceFileId }  (active: opcional, confirma que
-  // el video sigue siendo el mismo al terminar)
-  async function identifyFrame(video, ui) {
+  // Envía una imagen a la IA y muestra el resultado.
+  // ui = { button, info, box, active(), sourceFileId }
+  async function identifyBlob(blob, context, ui, extra, video) {
 
     const {button, info, box} = ui;
-
-    if (typeof window.wandersIdentifySpecies !== "function") {
-      info.textContent = "Wanders AI no está disponible.";
-      return;
-    }
-
-    let blob;
-
-    try {
-      blob = await captureFrame(video);
-    } catch (error) {
-      info.textContent = error.message;
-      return;
-    }
-
-    if (!confirm("¿Enviar este fotograma a Gemini?")) return;
-
-    video.pause();
 
     button.disabled = true;
     box.replaceChildren();
 
-    const source = video.currentSrc;
-    const seconds = video.currentTime;
+    const source = video ? video.currentSrc : "";
 
     try {
 
       info.textContent = "Identificando especie...";
 
-      const result = await window.wandersIdentifySpecies(
-        blob, "Fotograma de video en segundo " + seconds.toFixed(1)
-      );
+      const result = await window.wandersIdentifySpecies(blob, context);
 
-      if (video.currentSrc !== source || (ui.active && !ui.active())) {
+      if (
+        (video && video.currentSrc !== source) ||
+        (ui.active && !ui.active())
+      ) {
         throw new Error("El video activo cambió.");
       }
 
       result.mediaType = "video";
-      result.videoTime = seconds;
+      Object.assign(result, extra);
 
       if (ui.sourceFileId) result.sourceFileId = ui.sourceFileId;
 
@@ -161,6 +143,52 @@
 
     }
   }
+
+  async function identifyFrame(video, ui) {
+
+    if (typeof window.wandersIdentifySpecies !== "function") {
+      ui.info.textContent = "Wanders AI no está disponible.";
+      return;
+    }
+
+    let blob;
+
+    try {
+      blob = await captureFrame(video);
+    } catch (error) {
+      ui.info.textContent = error.message;
+      return;
+    }
+
+    if (!confirm("¿Enviar este fotograma a Gemini?")) return;
+
+    video.pause();
+
+    const seconds = video.currentTime;
+
+    await identifyBlob(
+      blob,
+      "Fotograma de video en segundo " + seconds.toFixed(1),
+      ui,
+      {videoTime: seconds},
+      video
+    );
+  }
+
+  // Una captura de pantalla del video (para videos que no se pueden abrir aquí).
+  async function identifyScreenshot(file, ui) {
+
+    if (typeof window.wandersIdentifySpecies !== "function") {
+      ui.info.textContent = "Wanders AI no está disponible.";
+      return;
+    }
+
+    if (!confirm("¿Enviar esta captura a Gemini?")) return;
+
+    await identifyBlob(file, "Captura de pantalla de un video", ui, {});
+  }
+
+  window.wandersIdentifyScreenshot = identifyScreenshot;
 
   window.wandersIdentifyVideoFrame = identifyFrame;
 

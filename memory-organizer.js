@@ -1051,7 +1051,46 @@ async function connected17Edit(file, expected) {
 
     const resultBox = document.createElement("div");
 
-    panel.append(button, info, resultBox);
+    const shot = document.createElement("button");
+
+    shot.textContent = "📷 Usar una captura";
+    shot.style.marginLeft = "8px";
+
+    const picker = document.createElement("input");
+
+    picker.type = "file";
+    picker.accept = "image/*";
+    picker.hidden = true;
+
+    shot.onclick = () => picker.click();
+
+    picker.onchange = () => {
+
+      const image = picker.files[0];
+
+      picker.value = "";
+
+      if (!image) return;
+
+      if (typeof window.wandersIdentifyScreenshot !== "function") {
+        info.textContent = "Wanders AI no está disponible.";
+        return;
+      }
+
+      window.wandersIdentifyScreenshot(image, {
+        button: shot,
+        info,
+        box: resultBox,
+        sourceFileId: file.id,
+        active: () =>
+          token() === expected &&
+          visible[current]?.id === file.id &&
+          $("wmoDialog").open
+      });
+
+    };
+
+    panel.append(button, shot, picker, info, resultBox);
 
     $("wmoDetails").after(panel);
 
@@ -1061,26 +1100,61 @@ async function connected17Edit(file, expected) {
 
       if (!confirm(
         "Este video pesa " + formatSize(file.size) + ". Para identificar " +
-        "el animal hay que descargarlo completo y puede tardar. " +
-        "¿Descargarlo ahora?"
+        "el animal hay que descargarlo completo y puede tardar varios " +
+        "minutos. Verás el avance y podrás cancelar. ¿Descargarlo ahora?"
       )) {
 
         info.textContent =
-          "Otra opción: pausa donde se vea el animal, toma una captura " +
-          "de pantalla y súbela en Wanders AI → Ocean ID.";
+          "Más rápido: reproduce el video en pantalla completa, " +
+          "toma una captura de pantalla y usa el botón " +
+          "“📷 Usar una captura”.";
 
         return;
       }
 
       const run = previewVersion;
+      const control = new AbortController();
+
+      const cancel = document.createElement("button");
+
+      cancel.textContent = "Cancelar descarga";
+      cancel.onclick = () => control.abort();
 
       button.disabled = true;
 
-      info.textContent = "Descargando video… puede tardar unos minutos.";
+      info.textContent = "Descargando video…";
+      info.after(cancel);
 
       try {
 
-        const blob = await getDriveBlob(file.id);
+        const response = await driveFetch(
+          API + "/" + encodeURIComponent(file.id) + "?alt=media",
+          {signal: control.signal}
+        );
+
+        const total = Number(file.size || 0);
+        const reader = response.body.getReader();
+        const parts = [];
+
+        let received = 0;
+
+        for (;;) {
+
+          const {done, value} = await reader.read();
+
+          if (done) break;
+
+          parts.push(value);
+          received += value.length;
+
+          info.textContent =
+            "Descargando video… " + formatSize(received) +
+            (total ? " de " + formatSize(total) : "");
+        }
+
+        const blob = new Blob(
+          parts, {type: response.headers.get("content-type") || "video/mp4"}
+        );
 
         check(expected);
 
@@ -1114,11 +1188,13 @@ async function connected17Edit(file, expected) {
 
       } catch (error) {
 
-        info.textContent =
-          "No se pudo descargar el video: " + error.message;
+        info.textContent = control.signal.aborted
+          ? "Descarga cancelada."
+          : "No se pudo descargar el video: " + error.message;
 
       } finally {
 
+        cancel.remove();
         button.disabled = false;
 
       }
@@ -1546,6 +1622,10 @@ async function connected17Edit(file, expected) {
     $("wmoForward").disabled =
       index >= visible.length-1;
 
+    $("wmoDownload").textContent = mediaType(file) === "video"
+      ? "Ver video en pantalla completa (Drive)"
+      : "Abrir original en Drive";
+
     $("wmoDownload").onclick = () => {
 
       if (token() !== expected) return;
@@ -1614,7 +1694,7 @@ editButton.onclick = () =>
       player.style.cssText = `
         display:block;
         width:100%;
-        height:min(60vh,540px);
+        height:min(70vh,640px);
         min-height:220px;
         border:0;
         border-radius:12px;
