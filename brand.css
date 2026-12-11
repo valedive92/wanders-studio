@@ -441,3 +441,18 @@ input::placeholder {
 }
 
 /* END — OCEAN EDITION */
+
+/* Botón "Elegir de mi galería" (Foto y Video) */
+.pick-from-gallery {
+  width: 100%;
+  background: var(--sea-green);
+  color: var(--deep-ocean);
+  border: 1px solid var(--forest-green);
+  border-radius: 16px;
+  padding: 22px;
+  margin: 12px 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="video-pro.css?v=311">
-  <link rel="stylesheet" href="brand.css?v=402">
+<link rel="stylesheet" href="video-pro.css?v=312">
+  <link rel="stylesheet" href="brand.css?v=403">
   <link rel="stylesheet" href="signature.css?v=420">
   
 <link rel="icon"
@@ -109,25 +109,7 @@
   <h2>Foto ✦</h2>
   <p>Corrige el color de tu foto submarina</p>
   
-<button
-  type="button"
-  onclick="openSection('library')"
-  style="
-    width:100%;
-    background:#A4C3AD;
-    color:#183B40;
-    border:1px solid #648C76;
-    border-radius:16px;
-    padding:22px;
-    margin:12px 0;
-    font-family:inherit;
-    font-size:16px;
-    font-weight:600;
-    cursor:pointer;
-  "
->
-  ▧ Elegir de mi galería
-</button>
+<button type="button" class="pick-from-gallery" onclick="openSection('library')">▧ Elegir de mi galería</button>
 
 
   <label class="upload-area">
@@ -330,16 +312,12 @@
   <h2>Video</h2>
   <p>Color y recorte de clips</p>
 
+  <button type="button" class="pick-from-gallery" onclick="openSection('library')">▧ Elegir de mi galería</button>
+
   <label class="upload-area">
-
-    Importar video
-
-    <input
-      type="file"
-      id="videoInput"
-      accept="video/*"
-    >
-
+    <span>＋</span>
+    <strong>Importar video</strong>
+    <input type="file" id="videoInput" accept="video/*" hidden>
   </label>
 
   <div id="videoWorkspace" hidden>

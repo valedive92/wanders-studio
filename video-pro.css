@@ -515,12 +515,13 @@
 
 @media (max-width: 700px) {
 
-  #video:has(.ovl-studio) > h2,
-  #video:has(.ovl-studio) > p {
+  #video:has(#videoWorkspace:not([hidden])) > h2,
+  #video:has(#videoWorkspace:not([hidden])) > p,
+  #video:has(#videoWorkspace:not([hidden])) > .pick-from-gallery {
     display: none;
   }
 
-  #video > .upload-area {
+  #video:has(#videoWorkspace:not([hidden])) > .upload-area {
     min-height: 0;
     padding: 12px;
     margin: 0 0 15px;
