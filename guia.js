@@ -315,6 +315,16 @@
           <p>Lo importado se guarda en tu Google Drive y aparece en <strong>Todas mis fotos</strong> y <strong>Mis videos</strong>.</p>
         </div></details>
 
+      <details class="wg-help"><summary>Cómo exportar un video</summary>
+        <div class="wg-body"><ol>
+          <li>Entra a <strong>Video</strong> e importa tu clip.</li>
+          <li>Ajusta el recorte (Inicio y Fin), el color y el formato (9:16 para reels).</li>
+          <li>En la pestaña <strong>Exportar</strong> elige resolución, FPS y procesamiento. <strong>Full HD</strong> es lo recomendado.</li>
+          <li>Toca <strong>Exportar Video Pro</strong> y espera con la app abierta. Al terminar se descarga un MP4. Puedes cancelar cuando quieras.</li>
+        </ol>
+        <p>La primera vez descarga el motor de exportación (unos 30 MB), así que necesita internet.</p>
+        <p>En iPhone o iPad, los videos muy pesados (más de unos 400 MB) pueden hacer que Safari se cierre. Si pasa, recorta el video o elige 1080p o 720p.</p></div></details>
+
       <details class="wg-help"><summary>Cómo mandar un video a CapCut y regresarlo</summary>
         <div class="wg-body"><ol>
           <li>Entra a <strong>Crear</strong> y agrega tus archivos (de tu dispositivo o de Drive).</li>

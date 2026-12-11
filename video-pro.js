@@ -165,7 +165,7 @@
                 ▶ Previsualizar recorte
               </button>
               <button id="ovlResetTrim">
-                Restablecer
+                Restablecer recorte
               </button>
             </div>
 
@@ -186,7 +186,7 @@
               Formato
             </button>
             <button data-ovl-tab="export">
-              Calidad
+              Exportar
             </button>
           </div>
 
@@ -271,22 +271,13 @@
 
           <section data-ovl-panel="export" hidden>
 
-            <h3>Resolución de salida</h3>
-
-            <select id="ovlQuality">
-              <option value="720">720p</option>
-              <option value="1080" selected>1080p</option>
-              <option value="2160">4K</option>
-            </select>
-
-            <p>La resolución se limita al tamaño del original.</p>
+            <h3>Audio</h3>
 
             <label class="ovl-check">
               <input id="ovlAudio" type="checkbox" checked>
               Conservar audio original
             </label>
 
-            <p id="ovlResolution"></p>
 
           </section>
 
@@ -658,26 +649,7 @@
 
     };
 
-    $("ovlQuality").onchange = event => {
-
-      state.quality = Number(event.target.value);
-
-      updateResolution();
-
-    };
-
-    function updateResolution() {
-
-      const d = dimensions(state.quality);
-
-      if (d) {
-
-        $("ovlResolution").textContent =
-          `Salida: ${d.width} × ${d.height} px`;
-
-      }
-
-    }
+    function updateResolution() {}
 
     $("ovlReset").onclick = () => {
 
@@ -1072,253 +1044,7 @@
     // EXPORTACION DE VIDEO
     // ======================================
 
-    $("ovlExport").onclick = async () => {
-
-      if (state.recording) return;
-
-      if (!video.src || video.readyState < 2) {
-
-        setStatus("Importa un video primero.");
-
-        return;
-
-      }
-
-      if (!output.captureStream || !window.MediaRecorder) {
-
-        setStatus("Exportación no compatible con este navegador.");
-
-        return;
-
-      }
-
-      let stream = null;
-      let audioStream = null;
-      let recorder = null;
-      let timer = null;
-
-      const disabledControls = [
-        ...studio.querySelectorAll("button, input, select")
-      ];
-
-      try {
-
-        const start = Number($("ovlIn").value);
-        const end = Number($("ovlOut").value);
-
-        if (end <= start) {
-
-          throw new Error("Selecciona un recorte válido.");
-
-        }
-
-        video.pause();
-
-        state.previewEnd = null;
-
-        await seek(start);
-
-        state.recording = true;
-
-        disabledControls.forEach(control => {
-
-          control.disabled = true;
-
-        });
-
-        render();
-
-        stream = output.captureStream(30);
-
-        let audioIncluded = false;
-
-        if ($("ovlAudio").checked) {
-
-          const capture = video.captureStream ||
-            video.mozCaptureStream;
-
-          if (capture) {
-
-            try {
-
-              audioStream = capture.call(video);
-
-              const tracks = audioStream.getAudioTracks();
-
-              tracks.forEach(track => stream.addTrack(track));
-
-              audioIncluded = tracks.length > 0;
-
-            } catch (error) {
-
-              audioIncluded = false;
-
-            }
-
-          }
-
-        }
-
-        const formats = [
-          "video/mp4",
-          "video/webm;codecs=vp9,opus",
-          "video/webm;codecs=vp8,opus",
-          "video/webm"
-        ];
-
-        const mimeType = formats.find(type =>
-
-          MediaRecorder.isTypeSupported(type)
-
-        );
-
-        const options = {
-
-          videoBitsPerSecond:
-            state.quality >= 2160 ? 25000000 :
-            state.quality >= 1080 ? 12000000 :
-            6000000
-
-        };
-
-        if (mimeType) options.mimeType = mimeType;
-
-        recorder = new MediaRecorder(stream, options);
-
-        const chunks = [];
-
-        const finished = new Promise((resolve, reject) => {
-
-          recorder.ondataavailable = event => {
-
-            if (event.data.size) chunks.push(event.data);
-
-          };
-
-          recorder.onerror = () => {
-
-            reject(new Error("Error durante la grabación."));
-
-          };
-
-          recorder.onstop = () => {
-
-            resolve(new Blob(chunks, {
-              type: recorder.mimeType
-            }));
-
-          };
-
-        });
-
-        // Evita rechazos sin manejar si falla la reproducción.
-        finished.catch(() => {});
-
-        recorder.start();
-
-        await video.play();
-
-        const completed = await new Promise(resolve => {
-
-          timer = setInterval(() => {
-
-            const progress = clamp(
-              (video.currentTime - start) / (end - start) * 100,
-              0,
-              100
-            );
-
-            setStatus(
-              "Exportando… " + Math.round(progress) + "%"
-            );
-
-            if (video.currentTime >= end || video.ended) {
-
-              clearInterval(timer);
-
-              resolve(true);
-
-            } else if (video.paused) {
-
-              clearInterval(timer);
-
-              resolve(false);
-
-            }
-
-          }, 30);
-
-        });
-
-        video.pause();
-
-        if (recorder.state !== "inactive") recorder.stop();
-
-        const blob = await finished;
-
-        if (!completed || !blob.size) {
-
-          throw new Error("La exportación fue interrumpida.");
-
-        }
-
-        const extension = blob.type.includes("mp4")
-          ? "mp4" : "webm";
-
-        const url = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-
-        link.href = url;
-
-        link.download = "wanders-ocean-" + Date.now() + "." + extension;
-
-        document.body.appendChild(link);
-
-        link.click();
-
-        link.remove();
-
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-
-        setStatus(
-          "✓ Video exportado " +
-          (audioIncluded ? "con audio." : "sin audio.")
-        );
-
-      } catch (error) {
-
-        setStatus("Error: " + error.message);
-
-      } finally {
-
-        clearInterval(timer);
-
-        video.pause();
-
-        if (recorder && recorder.state !== "inactive") {
-
-          recorder.stop();
-
-        }
-
-        stream?.getTracks().forEach(track => track.stop());
-
-        audioStream?.getTracks().forEach(track => track.stop());
-
-        state.recording = false;
-
-        disabledControls.forEach(control => {
-
-          control.disabled = false;
-
-        });
-
-        render();
-
-      }
-
-    };
+    // La exportación del video la hace cinema-engine.js (botón #ovlExport).
 
     // ======================================
     // COMPATIBILIDAD CON WANDERS 3.0

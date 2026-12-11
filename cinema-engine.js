@@ -557,8 +557,26 @@
         throw new Error("No se pudo leer el video.");
       }
 
+      const inputBlob = await response.blob();
+
+      const onPhone = /iPhone|iPad|Android/i.test(
+        navigator.userAgent
+      ) || (
+        navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1
+      );
+
+      if (onPhone && inputBlob.size > 400 * 1048576) {
+        status(
+          "Video pesado (" +
+          Math.round(inputBlob.size / 1048576) +
+          " MB). Si Safari se cierra, recorta el video " +
+          "o usa Full HD / 720p."
+        );
+      }
+
       const bytes = new Uint8Array(
-        await response.arrayBuffer()
+        await inputBlob.arrayBuffer()
       );
 
       checkCancelled();
@@ -764,9 +782,8 @@
 
   function init() {
     const exportButton = $("ovlExport");
-    const quality = $("ovlQuality");
 
-    if (!exportButton || !quality) {
+    if (!exportButton) {
       console.error(
         "Video Studio: Ocean Video Lab no encontrado."
       );
@@ -915,12 +932,15 @@
       </p>
     `;
 
-    quality.insertAdjacentElement("afterend", panel);
+    // El panel va al inicio de la pestaña "Exportar", antes del audio.
+    const audioTitle = $("ovlAudio")
+      .closest("label")
+      .previousElementSibling;
+
+    audioTitle.insertAdjacentElement("beforebegin", panel);
 
     // Evitar dos selectores de resolución.
 
-    quality.hidden = true;
-    quality.style.display = "none";
 
     const css = document.createElement("style");
 
