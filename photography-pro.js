@@ -28,7 +28,8 @@
     natural: {
       brightness: 2, contrast: 5,
       saturation: 3, red: 10,
-      warmth: 1, ambiance: 4
+      warmth: 1, ambiance: 4,
+      highlights: -8
     },
 
     shark: {
@@ -41,26 +42,28 @@
     tropical: {
       brightness: 3, contrast: 8,
       saturation: 12, red: 18,
-      warmth: 3, highlights: -8
+      warmth: 3, highlights: -16
     },
 
     deep: {
       brightness: 4, contrast: 10,
       saturation: 3, red: 22,
-      shadows: 10, dehaze: 10
+      shadows: 10, dehaze: 10,
+      highlights: -22
     },
 
     macro: {
       brightness: 2, contrast: 8,
       saturation: 8, red: 8,
-      structure: 12, sharpness: 10
+      structure: 12, sharpness: 10,
+      highlights: -17
     },
 
     green: {
       brightness: 3, contrast: 8,
       saturation: -3, red: 18,
       tint: 14, warmth: -3,
-      dehaze: 8
+      dehaze: 8, highlights: -18
     },
 
     strobe: {
@@ -81,7 +84,7 @@
       brightness: 2, contrast: 10,
       saturation: 6, red: 12,
       warmth: 1, ambiance: 5,
-      structure: 6
+      structure: 6, highlights: -19
     }
   };
 

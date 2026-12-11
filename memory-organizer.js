@@ -445,6 +445,16 @@ memories = [...grouped.values()].map(memory => ({
     }
   }
 
+  // Título corto: una tarjeta puede reunir varios viajes.
+  function tripTitle(memory) {
+    const trips = memory.trips?.length ? memory.trips : [memory.trip];
+
+    return trips.length > 1
+      ? trips[0] + " + " + (trips.length - 1) +
+        (trips.length === 2 ? " viaje más" : " viajes más")
+      : trips[0];
+  }
+
   function renderMemories() {
 
     const container = $("wmoMemories");
@@ -459,7 +469,7 @@ memories = [...grouped.values()].map(memory => ({
 
       const title = document.createElement("strong");
 
-      title.textContent = memory.trip;
+      title.textContent = tripTitle(memory);
 
       const detail = document.createElement("small");
 
@@ -517,7 +527,7 @@ memories = [...grouped.values()].map(memory => ({
 
     $("wmoWorkspace").hidden = true;
 
-    status("Leyendo archivos de " + memory.trip + "…");
+    status("Leyendo archivos de " + tripTitle(memory) + "…");
 
     try {
 
@@ -564,9 +574,10 @@ const files = [...uniqueFiles.values()];
       );
 
       $("wmoMemoryTitle").textContent =
-        memory.trip + " · " + memory.camera;
+        tripTitle(memory) + " · " + memory.camera;
 
       $("wmoMemoryInfo").textContent =
+        (memory.trips?.length > 1 ? memory.trips.join(", ") + " · " : "") +
         items.length + " originales visibles · " +
         files.length + " archivos respaldados";
 
@@ -647,7 +658,7 @@ const files = [...uniqueFiles.values()];
 
       heading.textContent =
         monthLabel(month) + " · " +
-        days.length + " fechas";
+        days.length + (days.length === 1 ? " fecha" : " fechas");
 
       group.appendChild(heading);
 
@@ -2357,7 +2368,7 @@ function installSelection() {
       <div class="wmo-controls">
 
         <button id="wmoLoad">
-          Abrir mis memorias
+          ↻ Actualizar memorias
         </button>
 
         <button id="wmoCheckQuota">
