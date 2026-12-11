@@ -113,7 +113,9 @@
 
     try {
 
-      info.textContent = "Identificando especie… puede tardar hasta un minuto.";
+      info.textContent =
+        "Enviando el fotograma (" + Math.round(blob.size / 1024) + " KB) a la IA… " +
+        "puede tardar hasta 2 minutos.";
 
       const result = await window.wandersIdentifySpecies(blob, context);
 
@@ -176,6 +178,12 @@
       video.onerror = null;
       video.removeAttribute("src");
       video.load();
+
+      navigator.serviceWorker?.controller?.postMessage({type: "stop-streams"});
+
+      ui.info.textContent = "Deteniendo el video para liberar tu conexión…";
+
+      await new Promise(resolve => setTimeout(resolve, 1200));
     }
 
     try {

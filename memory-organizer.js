@@ -1057,7 +1057,6 @@ async function connected17Edit(file, expected) {
     const shot = document.createElement("button");
 
     shot.textContent = "📷 Usar una captura";
-    shot.hidden = true;
     shot.style.marginLeft = "8px";
 
     const picker = document.createElement("input");
@@ -1101,8 +1100,6 @@ async function connected17Edit(file, expected) {
     // Los videos grandes se ven con el reproductor de Drive. No se descargan
     // completos para sacar un fotograma: el iPhone se queda sin memoria.
     function bigVideoHelp(info) {
-
-      shot.hidden = false;
 
       info.textContent =
         "Este video no se pudo abrir aquí. Ábrelo con “Abrir original " +

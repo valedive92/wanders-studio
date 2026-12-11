@@ -20,7 +20,7 @@ import { createMarineStore } from "./marine-store.js?v=2";
 const $ = id => document.getElementById(id);
 
 const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
-const AI_TIMEOUT = 60000;
+const AI_TIMEOUT = 120000;
 
 // ---------------------------------------------------------------------
 // Herramientas y textos para la IA

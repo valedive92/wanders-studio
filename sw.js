@@ -2,7 +2,7 @@
 // Estrategia: primero red (siempre la version mas nueva); si no hay
 // conexion o tarda mucho, usa la copia guardada.
 
-const CACHE = "wanders-v2";
+const CACHE = "wanders-v3";
 const CORE = [
   "./",
   "./index.html",
@@ -45,6 +45,16 @@ function networkWithTimeout(request, ms) {
 // pedazos (Range) a una dirección propia y aquí se los pedimos a Drive.
 // Así el iPhone no necesita guardar todo el video en memoria.
 const STREAM = "/drive-stream/";
+const activeStreams = new Set();
+
+// La página puede pedir detener los videos que se están bajando (por ejemplo
+// mientras la IA identifica) para que no le quiten internet.
+self.addEventListener("message", event => {
+  if (event.data && event.data.type === "stop-streams") {
+    activeStreams.forEach(controller => controller.abort());
+    activeStreams.clear();
+  }
+});
 
 async function streamFromDrive(request, url) {
   const id = url.pathname.split(STREAM)[1];
@@ -59,13 +69,17 @@ async function streamFromDrive(request, url) {
 
   if (range) headers.set("Range", range);
 
+  const controller = new AbortController();
+
+  activeStreams.add(controller);
+
   let drive;
 
   try {
     drive = await fetch(
       "https://www.googleapis.com/drive/v3/files/" +
       encodeURIComponent(id) + "?alt=media",
-      {headers}
+      {headers, signal: controller.signal}
     );
   } catch (error) {
     return new Response("Sin conexión con Drive", {status: 502});
