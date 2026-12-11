@@ -10,7 +10,7 @@
   let busy = false;
 
   function status(message) {
-    ["wpStatus", "wmStatus", "wpeStatus"]
+    ["wpStatus", "wmStatus"]
       .forEach(id => {
         const node = el(id);
         if (node) node.textContent = message;
@@ -358,43 +358,24 @@
 
     select.innerHTML = `
       <option value="original">
-        Resolución original
+        Tamaño: original
       </option>
 
       <option value="4000">
-        HD · 4000 px
+        Tamaño: HD · 4000 px
       </option>
 
       <option value="2048">
-        Redes · 2048 px
+        Tamaño: Redes · 2048 px
       </option>
 
       <option value="1080">
-        Rápida · 1080 px
+        Tamaño: Rápida · 1080 px
       </option>
     `;
 
     button.before(select);
 
-    const message = document.createElement("p");
-
-    message.id = "wpeStatus";
-
-    message.setAttribute(
-      "aria-live",
-      "polite"
-    );
-
-    message.style.cssText = `
-      color:#183B40;
-      font-size:12px;
-      line-height:1.5;
-    `;
-
-    message.textContent =
-      "Exportación unificada disponible.";
-
-    el("wpStudio")?.appendChild(message);
   }
 
   function connectButtons() {

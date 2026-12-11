@@ -269,7 +269,7 @@
 
         <p style="margin-top:12px;">Tip: si no te gusta el resultado, toca <strong>Restablecer ajustes</strong> y vuelve a empezar. Mientras editas, tu archivo original no se modifica.</p>
 
-        <p style="margin-top:12px;"><strong>Guardar tu foto:</strong> <em>Descargar foto</em> y <em>Guardar en Drive</em> usan el mismo exportador. Con “Resolución original” sale a tu tamaño real; “Redes” y “Rápida” reducen el tamaño. Si la marca de agua está activada, se incluye en el archivo.</p>
+        <p style="margin-top:12px;"><strong>Guardar tu foto:</strong> <em>Descargar foto</em> y <em>Guardar en Drive</em> usan el mismo exportador. Con “Tamaño: original” sale a tu tamaño real; “Redes” y “Rápida” lo reducen. “Calidad: ligera” hace un archivo que pesa menos. Si la marca de agua está activada, se incluye en el archivo.</p>
       </div>
     `;
 

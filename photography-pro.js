@@ -624,14 +624,14 @@
 
       <div class="wp-export">
         <select id="wpFormat">
-          <option value="image/jpeg">JPG</option>
-          <option value="image/png">PNG</option>
+          <option value="image/jpeg">Formato: JPG</option>
+          <option value="image/png">Formato: PNG</option>
         </select>
 
         <select id="wpQuality">
-          <option value="1">Máxima calidad</option>
-          <option value=".96">Alta calidad</option>
-          <option value=".85">Redes sociales</option>
+          <option value="1">Calidad: máxima</option>
+          <option value=".96">Calidad: alta</option>
+          <option value=".85">Calidad: ligera (pesa menos)</option>
         </select>
 
         <button id="wpExport">

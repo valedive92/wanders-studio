@@ -130,6 +130,8 @@ function loadImageEditor(img, filename) {
 
   $("editorWorkspace").hidden = false;
 
+  $("editor").classList.add("has-photo");
+
   resetCompositionState();
 
   resetEditor();

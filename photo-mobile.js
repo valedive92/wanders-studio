@@ -15,6 +15,10 @@
 
     @media (max-width: 767px) {
 
+      #editor.has-photo > .upload-area {
+        display: none;
+      }
+
       #editor.active #editorWorkspace:not([hidden]) {
 
         position: fixed !important;
