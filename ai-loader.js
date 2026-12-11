@@ -6,7 +6,7 @@
 (() => {
   "use strict";
 
-  const SOURCE = "./wanders-ai.js?v=3000";
+  const SOURCE = "./wanders-ai.js?v=3001";
   const LABEL = "✦ Crear caption con IA";
 
   let loading = null;

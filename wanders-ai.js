@@ -361,28 +361,41 @@ function modelFor(name) {
   return getGenerativeModel(aiClient, {model: name});
 }
 
+const NETWORK_ERROR =
+  /load failed|failed to fetch|networkerror|error fetching|network request failed/i;
+
 async function callModels(parts) {
+  let network = false;
+
   for (let i = 0; i < MODELS.length; i++) {
-    try {
-      return await modelFor(MODELS[i]).generateContent(parts);
-    } catch (error) {
-      const message = String(error?.message || error);
-      const temporary =
-        /\b(500|502|503|504|429|404)\b|high demand|overloaded|unavailable|not found/i
-          .test(message);
+    // Si la conexión se corta, se reintenta una vez con el mismo modelo.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await modelFor(MODELS[i]).generateContent(parts);
+      } catch (error) {
+        const message = String(error?.message || error);
+        const cut = NETWORK_ERROR.test(message);
+        const temporary = cut ||
+          /\b(500|502|503|504|429|404)\b|high demand|overloaded|unavailable|not found/i
+            .test(message);
 
-      if (!temporary) throw error;
+        if (!temporary) throw error;
 
-      if (i === MODELS.length - 1) {
-        throw new Error(
-          "Los modelos de Ocean Intelligence no están disponibles " +
-          "temporalmente. Intenta nuevamente más tarde."
-        );
+        network = cut;
+
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
+        if (!cut) break;
       }
-
-      await new Promise(resolve => setTimeout(resolve, 1500));
     }
   }
+
+  throw new Error(network
+    ? "No se pudo conectar con la IA. Revisa tu internet (Wi-Fi o datos) " +
+      "e intenta de nuevo. Si sigue igual, cierra Safari por completo y " +
+      "vuelve a abrir Wanders."
+    : "Los modelos de Ocean Intelligence no están disponibles " +
+      "temporalmente. Intenta nuevamente más tarde.");
 }
 
 function startTask() {
