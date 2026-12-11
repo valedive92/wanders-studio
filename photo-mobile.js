@@ -396,7 +396,7 @@
         <button
           class="mobile-export"
           id="mobileExportPhoto">
-          Exportar
+          Descargar foto
         </button>
       `;
 

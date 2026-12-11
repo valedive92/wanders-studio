@@ -553,55 +553,7 @@
     status("Ocean Preset · " + name);
   }
 
-  async function exportProfessional() {
-    if (!originalPixels) {
-      status("Importa una fotografía primero.");
-      return;
-    }
-
-    const format = el("wpFormat").value;
-    const quality = Number(el("wpQuality").value);
-
-    const button = el("wpExport");
-
-    button.disabled = true;
-
-    try {
-      showingOriginal = false;
-      renderPhoto();
-
-      const blob = await new Promise(resolve => {
-        canvas.toBlob(resolve, format, quality);
-      });
-
-      if (!blob) {
-        throw new Error("No se pudo exportar.");
-      }
-
-      const extension =
-        format === "image/png" ? "png" : "jpg";
-
-      downloadBlob(
-        blob,
-        originalName + "-wanders-pro." + extension
-      );
-
-      status(
-        "Exportación · " +
-        canvas.width + " × " + canvas.height +
-        " px · " +
-        (blob.size / 1048576).toFixed(2) + " MB"
-      );
-
-    } catch (error) {
-      status(error.message);
-
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  function init() {
+    function init() {
     const workspace = el("editorWorkspace");
 
     if (!workspace || el("wpStudio")) return;
@@ -654,10 +606,6 @@
         </div>
       </div>
 
-      <button id="wpMagic" type="button">
-        ✦ Magic Edit 3.0
-      </button>
-
       <p class="wp-label">Ocean Presets</p>
 
       <div class="wp-presets">
@@ -672,7 +620,7 @@
         <button data-wp="vale">Wanders</button>
       </div>
 
-      <p class="wp-label">Exportación profesional</p>
+      <p class="wp-label">Guardar tu foto</p>
 
       <div class="wp-export">
         <select id="wpFormat">
@@ -687,7 +635,11 @@
         </select>
 
         <button id="wpExport">
-          Exportar Pro
+          Descargar foto
+        </button>
+
+        <button id="wpDrive" type="button">
+          Guardar en Drive
         </button>
       </div>
 
@@ -770,19 +722,12 @@
         color: #183B40;
       }
 
-      #wpStudio #wpMagic,
       #wpStudio #wpExport {
         background: #183B40;
         color: #F4F3EE;
         border: none;
       }
 
-      #wpStudio #wpMagic {
-        width: 100%;
-        padding: 15px;
-        margin-top: 15px;
-        font-weight: 600;
-      }
 
       #wpStudio #wpStatus {
         margin-top: 12px;
@@ -809,12 +754,19 @@
     el("wpUndo").onclick = undo;
     el("wpRedo").onclick = redo;
 
-    el("wpMagic").onclick = () => {
-      magicEditPro();
-      remember();
+    el("wpExport").onclick = () => {
+      if (typeof window.wandersExportOriginal === "function") {
+        window.wandersExportOriginal();
+      } else {
+        status("El módulo de exportación no cargó. Recarga la página.");
+      }
     };
 
-    el("wpExport").onclick = exportProfessional;
+    el("wpDrive").onclick = () => {
+      if (typeof window.savePhotoDrive === "function") {
+        window.savePhotoDrive();
+      }
+    };
 
     panel.querySelectorAll("[data-wp]").forEach(button => {
       button.onclick = () => {

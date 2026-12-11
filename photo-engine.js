@@ -110,7 +110,9 @@
     }
   }
 
-  async function exportOriginal() {
+  // deliver (opcional): recibe (blob, nombre) y devuelve un texto para el estado.
+  // Sin deliver, el archivo se descarga.
+  async function exportOriginal(deliver) {
     if (busy) return;
 
     if (!originalImage || !originalPixels || !source) {
@@ -275,10 +277,17 @@
         "-wanders." +
         extension;
 
-      downloadBlob(blob, filename);
+      let destination = "Archivo generado";
+
+      if (typeof deliver === "function") {
+        destination = (await deliver(blob, filename)) ||
+          "Archivo guardado";
+      } else {
+        downloadBlob(blob, filename);
+      }
 
       resultMessage =
-        "Archivo generado · " +
+        destination + " · " +
         output.width + " × " +
         output.height + " px · " +
         (blob.size / 1048576).toFixed(2) +
@@ -391,7 +400,6 @@
   function connectButtons() {
     const buttons = [
       "wpExport",
-      "wmExport",
       "mobileExportPhoto"
     ];
 
@@ -413,7 +421,7 @@
     }, true);
 
     if (el("wpExport")) {
-      el("wpExport").textContent = "Exportar Pro";
+      el("wpExport").textContent = "Descargar foto";
     }
   }
 
@@ -602,7 +610,6 @@
 
       const exportButton =
         document.getElementById("wpExport") ||
-        document.getElementById("wmExport") ||
         document.getElementById(
           "mobileExportPhoto"
         );

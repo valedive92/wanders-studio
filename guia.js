@@ -233,7 +233,8 @@
           <li>Ajusta <strong>Recuperación de rojos</strong> y <strong>Temperatura</strong>.</li>
           <li>Afina <strong>Sombras</strong> y <strong>Altas luces</strong>.</li>
           <li>Deja <strong>Nitidez</strong> para el final.</li>
-          <li>Compara con <strong>Antes / Después</strong> y toca <strong>Exportar foto</strong>.</li>
+          <li>Compara con <strong>Antes / Después</strong>. Si algo no te gusta, usa <strong>Deshacer</strong>.</li>
+          <li>Elige la resolución, el formato y la calidad, y toca <strong>Descargar foto</strong> o <strong>Guardar en Drive</strong>.</li>
         </ol>
 
         <p><strong>Ajustes</strong></p>
@@ -253,17 +254,22 @@
           <dt>Intensidad de Auto Edit</dt><dd>Cuánto corrige Auto Edit. Más alto, corrección más fuerte.</dd>
         </dl>
 
-        <p style="margin-top:12px;"><strong>Ocean Presets</strong></p>
+        <p style="margin-top:12px;"><strong>Presets (Photography Pro)</strong></p>
         <dl>
-          <dt>Ocean Natural</dt><dd>Toque suave y colores fieles.</dd>
-          <dt>Shark Cinematic</dt><dd>Más contraste y colores algo más apagados, para un look dramático en azul abierto.</dd>
-          <dt>Deep Blue</dt><dd>Recupera bastante rojo y aclara sombras. Para fotos profundas.</dd>
-          <dt>Macro Life</dt><dd>Más textura y nitidez para criaturas pequeñas.</dd>
-          <dt>Tropical Glow</dt><dd>Colores vivos y cálidos para arrecifes someros.</dd>
-          <dt>Vale Signature</dt><dd>Tu estilo: contraste y color equilibrados con un poco de textura.</dd>
+          <dt>Natural</dt><dd>Toque suave y colores fieles.</dd>
+          <dt>Shark</dt><dd>Más contraste y colores algo más apagados, para un look dramático en azul abierto.</dd>
+          <dt>Tropical</dt><dd>Colores vivos y cálidos para arrecifes someros.</dd>
+          <dt>Deep Ocean</dt><dd>Recupera bastante rojo y aclara sombras. Para fotos profundas.</dd>
+          <dt>Macro</dt><dd>Más textura y nitidez para criaturas pequeñas.</dd>
+          <dt>Green Water</dt><dd>Corrige el agua verdosa: recupera rojos y compensa el tinte verde.</dd>
+          <dt>Strobe</dt><dd>Para fotos con flash: baja las zonas muy iluminadas y suaviza el contraste.</dd>
+          <dt>Cinematic</dt><dd>Contraste fuerte y colores sobrios para un look de película.</dd>
+          <dt>Wanders</dt><dd>Tu estilo: contraste y color equilibrados con un poco de textura.</dd>
         </dl>
 
-        <p style="margin-top:12px;">Tip: si no te gusta el resultado, toca <strong>Restablecer</strong> y vuelve a empezar. Mientras editas, tu archivo original no se modifica.</p>
+        <p style="margin-top:12px;">Tip: si no te gusta el resultado, toca <strong>Restablecer ajustes</strong> y vuelve a empezar. Mientras editas, tu archivo original no se modifica.</p>
+
+        <p style="margin-top:12px;"><strong>Guardar tu foto:</strong> <em>Descargar foto</em> y <em>Guardar en Drive</em> usan el mismo exportador. Con “Resolución original” sale a tu tamaño real; “Redes” y “Rápida” reducen el tamaño. Si la marca de agua está activada, se incluye en el archivo.</p>
       </div>
     `;
 

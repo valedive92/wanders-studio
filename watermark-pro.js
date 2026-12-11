@@ -391,7 +391,7 @@
 
         <div class="wm-row">
           <button type="button" id="wmReset">
-            Restablecer
+            Restablecer marca
           </button>
 
           <button type="button" id="wmSavePreferences">
@@ -399,11 +399,11 @@
           </button>
         </div>
 
-        <button type="button"
-          id="wmExport"
-          class="wm-primary">
-          Exportar con marca de agua
-        </button>
+        <p class="wm-note">
+          La marca de agua se incluye cuando tocas
+          <strong>Descargar foto</strong> o
+          <strong>Guardar en Drive</strong>.
+        </p>
 
       </div>
 
@@ -557,7 +557,6 @@
       status("Firma guardada en este dispositivo.");
     };
 
-    $("wmExport").onclick = exportSignedPhoto;
   }
 
   function loadLogo(event) {
@@ -866,79 +865,7 @@
 
     drawWatermark(output);
   };
-  function exportSignedPhoto() {
-    if (
-      !sourceCanvas ||
-      !sourceCanvas.width ||
-      !sourceCanvas.height
-    ) {
-      status("Abre una fotografía primero.");
-      return;
-    }
-
-    if (
-      settings.enabled &&
-      settings.mode !== "text" &&
-      !logoImage
-    ) {
-      status("Selecciona o espera a que cargue el logotipo.");
-      return;
-    }
-
-    try {
-      const output = document.createElement("canvas");
-
-      output.width = sourceCanvas.width;
-      output.height = sourceCanvas.height;
-
-      const ctx = output.getContext("2d");
-
-      ctx.fillStyle = "#ffffff";
-
-      ctx.fillRect(
-        0, 0, output.width, output.height
-      );
-
-      ctx.drawImage(sourceCanvas, 0, 0);
-
-      drawWatermark(output);
-
-      status("Preparando fotografía…");
-
-      output.toBlob(blob => {
-        if (!blob) {
-          status("No se pudo exportar.");
-          return;
-        }
-
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download =
-          "wanders-signed-" + Date.now() + ".jpg";
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 60000);
-
-        status(
-          "Fotografía exportada · " +
-          output.width + " × " + output.height
-        );
-
-      }, "image/jpeg", 0.98);
-
-    } catch (error) {
-      status("Error al exportar: " + error.message);
-    }
-  }
-
-  function init() {
+    function init() {
     if ($("wmStudio")) return;
 
     sourceCanvas = $("photoCanvas");
@@ -1004,18 +931,6 @@
         requestAnimationFrame(updateCompareClip);
       }
     });
-
-    document.addEventListener("click", event => {
-      const button = event.target.closest(
-        "#mobileExportPhoto"
-      );
-
-      if (button && settings.enabled) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        exportSignedPhoto();
-      }
-    }, true);
 
     window.addEventListener("resize", schedulePreview);
 

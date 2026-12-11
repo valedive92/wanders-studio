@@ -203,7 +203,6 @@
         color: #183B40;
       }
 
-      #wpStudio #wpMagic,
       #wpStudio #wpExport {
         background: #183B40 !important;
         color: #F4F3EE !important;

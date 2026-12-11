@@ -1009,42 +1009,18 @@ function downloadBlob(blob, filename) {
   }, 30000);
 }
 
-async function getPhotoBlob() {
-
-  if (!originalPixels) {
-
-    throw new Error("Importa una fotografía primero.");
-  }
-
-  showingOriginal = false;
-
-  renderPhoto();
-
-  const blob = await new Promise(resolve => {
-
-    canvas.toBlob(resolve, "image/jpeg", 0.96);
-  });
-
-  if (!blob) {
-
-    throw new Error("No se pudo generar la fotografía.");
-  }
-
-  return blob;
-}
-
+// Descargar foto: usa el motor unico de exportacion (photo-engine.js),
+// que respeta la resolucion original, el formato, la calidad y la marca de agua.
 async function exportPhoto() {
 
-  try {
+  if (typeof window.wandersExportOriginal !== "function") {
 
-    const blob = await getPhotoBlob();
+    alert("El módulo de exportación no cargó. Recarga la página.");
 
-    downloadBlob(blob, originalName + "-wanders.jpg");
-
-  } catch (error) {
-
-    alert(error.message);
+    return;
   }
+
+  return window.wandersExportOriginal();
 }
 
 // ==========================================
@@ -1571,6 +1547,55 @@ async function openDrivePhoto(file, edit) {
 // GUARDAR FOTOS EDITADAS EN DRIVE
 // ==========================================
 
+async function uploadPhotoToDrive(blob, name) {
+
+  const metadata = {
+
+    name,
+
+    mimeType: blob.type || "image/jpeg"
+  };
+
+  const boundary = "wanders_" + Date.now();
+
+  const body = new Blob([
+
+    "--" + boundary + "\r\n",
+
+    "Content-Type: application/json; charset=UTF-8\r\n\r\n",
+
+    JSON.stringify(metadata),
+
+    "\r\n--" + boundary + "\r\n",
+
+    "Content-Type: " + metadata.mimeType + "\r\n\r\n",
+
+    blob,
+
+    "\r\n--" + boundary + "--\r\n"
+  ]);
+
+  await driveFetch(
+
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+
+    {
+
+      method:"POST",
+
+      headers:{
+
+        "Content-Type":
+          "multipart/related; boundary=" + boundary
+      },
+
+      body
+    }
+  );
+}
+
+// Guardar en Drive: misma exportacion que "Descargar foto",
+// pero el archivo final se sube a Google Drive.
 async function savePhotoDrive() {
 
   if (!driveToken) {
@@ -1580,60 +1605,19 @@ async function savePhotoDrive() {
     return;
   }
 
-  try {
+  if (typeof window.wandersExportOriginal !== "function") {
 
-    const blob = await getPhotoBlob();
+    alert("El módulo de exportación no cargó. Recarga la página.");
 
-    const metadata = {
-
-      name:originalName + "-wanders.jpg",
-
-      mimeType:"image/jpeg"
-    };
-
-    const boundary = "wanders_" + Date.now();
-
-    const body = new Blob([
-
-      "--" + boundary + "\r\n",
-
-      "Content-Type: application/json; charset=UTF-8\r\n\r\n",
-
-      JSON.stringify(metadata),
-
-      "\r\n--" + boundary + "\r\n",
-
-      "Content-Type: image/jpeg\r\n\r\n",
-
-      blob,
-
-      "\r\n--" + boundary + "--\r\n"
-    ]);
-
-    await driveFetch(
-
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
-
-      {
-
-        method:"POST",
-
-        headers:{
-
-          "Content-Type":
-            "multipart/related; boundary=" + boundary
-        },
-
-        body
-      }
-    );
-
-    alert("✓ Fotografía guardada en Google Drive.");
-
-  } catch (error) {
-
-    alert("No se pudo guardar: " + error.message);
+    return;
   }
+
+  await window.wandersExportOriginal(async (blob, filename) => {
+
+    await uploadPhotoToDrive(blob, filename);
+
+    return "Guardada en Google Drive";
+  });
 }
 
 // ==========================================
