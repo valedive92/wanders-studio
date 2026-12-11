@@ -49,6 +49,12 @@
       macro: [3, 10, 12, 10, 3, 0, 6]
     };
 
+    // Íconos propios (sin emojis del sistema, que no combinan con la paleta).
+    const ICON_PLAY =
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>';
+    const ICON_PAUSE =
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>';
+
     const keys = [
       "brightness",
       "contrast",
@@ -116,9 +122,9 @@
 
           <div class="ovl-player">
 
-            <button id="ovlBack">↶ 5s</button>
-            <button id="ovlPlay">▶</button>
-            <button id="ovlForward">5s ↷</button>
+            <button id="ovlBack" aria-label="Retroceder 5 segundos">−5 s</button>
+            <button id="ovlPlay" aria-label="Reproducir"></button>
+            <button id="ovlForward" aria-label="Avanzar 5 segundos">+5 s</button>
 
             <span id="ovlTime">00:00 / 00:00</span>
 
@@ -162,7 +168,7 @@
 
             <div class="ovl-actions">
               <button id="ovlPreviewClip">
-                ▶ Previsualizar recorte
+                Previsualizar recorte
               </button>
               <button id="ovlResetTrim">
                 Restablecer recorte
@@ -697,9 +703,12 @@
 
       $("ovlSeek").value = video.currentTime;
 
-      $("ovlPlay").textContent = video.paused ? "▶" : "Ⅱ";
+      $("ovlPlay").innerHTML = video.paused ? ICON_PLAY : ICON_PAUSE;
+      $("ovlPlay").setAttribute("aria-label", video.paused ? "Reproducir" : "Pausar");
 
     }
+
+    $("ovlPlay").innerHTML = ICON_PLAY;
 
     $("ovlPlay").onclick = async () => {
 

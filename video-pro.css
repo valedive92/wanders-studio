@@ -705,3 +705,122 @@
 /* ==========================================
    OCEAN VIDEO LAB 3.1
 ========================================== */
+
+
+/* ==========================================
+   RETOQUE ESTÉTICO (Entrega 23)
+========================================== */
+
+/* Encabezado sobre fondo claro: textos legibles */
+.ovl-header .ovl-eyebrow,
+.ovl-header p {
+  color: #648C76;
+}
+
+.ovl-header h2 {
+  color: #183B40;
+}
+
+/* Títulos del panel oscuro: antes se perdían en el fondo */
+/* (el panel claro de exportación, #wvStudio, conserva sus colores) */
+#videoWorkspace .ovl-sidebar :is(label, p):not(#wvStudio *) {
+  color: var(--ovl-text);
+}
+
+/* brand.css fuerza los títulos en azul oscuro con !important */
+#videoWorkspace .ovl-sidebar h3:not(#wvStudio *) {
+  color: var(--ovl-text) !important;
+}
+
+#videoWorkspace .ovl-sidebar p:not(#wvStudio *) {
+  opacity: .8;
+  font-size: 12px;
+}
+
+/* Reproductor: botón de play dibujado, sin emoji */
+#ovlPlay {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+#ovlPlay svg {
+  display: block;
+}
+
+.ovl-player button:not(#ovlPlay) {
+  min-width: 56px;
+  color: var(--ovl-text);
+  background: var(--ovl-card);
+  border: 1px solid var(--ovl-border);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Etiquetas ORIGINAL / EDITADO abajo, para no tapar la imagen */
+.ovl-preview > span {
+  top: auto;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(16,29,32,.75);
+  color: var(--ovl-accent);
+}
+
+/* Importar otro video: una sola línea cuando ya hay video */
+#video:has(#videoWorkspace:not([hidden])) > .upload-area {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  min-height: 0;
+  margin: 0 0 14px;
+}
+
+#video:has(#videoWorkspace:not([hidden])) > .upload-area span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+#video:has(#videoWorkspace:not([hidden])) > .upload-area strong {
+  font-size: 13px;
+}
+
+/* Panel Ocean ID del video */
+#oceanVideoID {
+  box-shadow: 0 1px 0 rgba(24,59,64,.06);
+}
+
+#oceanVideoID small {
+  color: #648C76;
+  letter-spacing: 1.5px;
+  font-size: 10px;
+}
+
+#oceanVideoID h3 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  color: #183B40;
+}
+
+#oceanVideoID p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #183B40;
+  opacity: .8;
+}
+
+#oceanVideoID button {
+  background: #183B40;
+  color: #F4F3EE;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#oceanVideoID button:disabled {
+  opacity: .5;
+}
