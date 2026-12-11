@@ -1053,16 +1053,83 @@ async function connected17Edit(file, expected) {
 
     $("wmoDetails").after(panel);
 
+    // Los videos grandes se ven con el reproductor de Drive. Para sacar un
+    // fotograma hay que bajarlos completos; solo se hace si lo pides.
+    async function openForIdentify(button, info) {
+
+      if (!confirm(
+        "Este video pesa " + formatSize(file.size) + ". Para identificar " +
+        "el animal hay que descargarlo completo y puede tardar. " +
+        "¿Descargarlo ahora?"
+      )) {
+
+        info.textContent =
+          "Otra opción: pausa donde se vea el animal, toma una captura " +
+          "de pantalla y súbela en Wanders AI → Ocean ID.";
+
+        return;
+      }
+
+      const run = previewVersion;
+
+      button.disabled = true;
+
+      info.textContent = "Descargando video… puede tardar unos minutos.";
+
+      try {
+
+        const blob = await getDriveBlob(file.id);
+
+        check(expected);
+
+        if (
+          run !== previewVersion ||
+          visible[current]?.id !== file.id ||
+          !$("wmoDialog").open
+        ) return;
+
+        clearPreview();
+
+        previewURL = URL.createObjectURL(blob);
+
+        const element = document.createElement("video");
+
+        element.controls = true;
+        element.playsInline = true;
+        element.preload = "metadata";
+        element.src = previewURL;
+
+        element.onerror = () => {
+          $("wmoViewer").textContent =
+            "Formato no compatible con este navegador.";
+        };
+
+        $("wmoViewer").appendChild(element);
+
+        info.textContent =
+          "Listo. Pausa el video donde se vea el animal y toca " +
+          "🐠 ¿Qué animal es? otra vez.";
+
+      } catch (error) {
+
+        info.textContent =
+          "No se pudo descargar el video: " + error.message;
+
+      } finally {
+
+        button.disabled = false;
+
+      }
+
+    }
+
     button.onclick = () => {
 
       const video = $("wmoViewer").querySelector("video");
 
       if (!video) {
 
-        info.textContent =
-          "Este video se ve con el reproductor de Drive, y de ahí no se " +
-          "puede sacar el fotograma. Pausa donde se vea el animal, toma " +
-          "una captura de pantalla y súbela en Wanders AI → Ocean ID.";
+        openForIdentify(button, info);
 
         return;
       }
@@ -2105,13 +2172,13 @@ function installSelection() {
 
       #wmoDialog {
         width:min(92vw,1000px);
-        max-height:90vh;
+        max-height:85vh;
         overflow:auto;
         background:#101D20;
         color:#F4F3EE;
         border:1px solid #648C76;
         border-radius:16px;
-        padding:16px;
+        padding:16px 16px 28px;
       }
 
       #wmoDialog #wmoTitle,
