@@ -299,6 +299,13 @@
             "Puedes borrarlos desde Google Drive, o solo ocultarlos de Mi colección (no se borra nada).";
 
           simpleModal("No se pudieron borrar", msg, [
+            ["Abrir en Drive", false, () => {
+              window.open(
+                "https://drive.google.com/file/d/" + encodeURIComponent(failed[0]) + "/view",
+                "_blank",
+                "noopener"
+              );
+            }],
             ["Dejarlos", false],
             ["Ocultar de Mi colección", true, () => {
               writeHiddenFiles([...new Set([...readHiddenFiles(), ...failed])]);

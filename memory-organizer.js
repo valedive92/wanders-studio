@@ -2022,6 +2022,7 @@ async function selectionTrash(filesToTrash) {
 
   const removed = new Set();
   const errors = [];
+  const noPermission = [];
 
   try {
 
@@ -2093,6 +2094,10 @@ async function selectionTrash(filesToTrash) {
           file.name + ": " + error.message
         );
 
+        if (/HTTP 403|Sin permiso/.test(error.message)) {
+          noPermission.push(file);
+        }
+
         if (
           token() !== expected ||
           /HTTP (401|403|429)/.test(error.message)
@@ -2145,7 +2150,25 @@ async function selectionTrash(filesToTrash) {
       );
     }
 
-    if (errors.length) {
+    if (noPermission.length) {
+
+      // Wanders solo puede borrar lo que él mismo creó: lo demás se borra en Drive.
+      const first = noPermission[0];
+
+      if (confirm(
+        "Wanders no puede borrar este archivo porque no lo creó él " +
+        "(es una protección para tus originales).\n\n" +
+        "¿Abrir Google Drive para borrarlo allí?\n" +
+        first.name
+      )) {
+        window.open(
+          "https://drive.google.com/file/d/" + encodeURIComponent(first.id) + "/view",
+          "_blank",
+          "noopener"
+        );
+      }
+
+    } else if (errors.length) {
 
       alert(
         "Resultado de la operación:\n\n" +
@@ -2391,9 +2414,11 @@ function installSelection() {
       }
 
       #wmoGrid {
+        flex:1 1 100%;
+        width:100%;
         display:grid;
         grid-template-columns:
-          repeat(auto-fill,minmax(140px,1fr));
+          repeat(auto-fill,minmax(170px,1fr));
         gap:10px;
       }
 
