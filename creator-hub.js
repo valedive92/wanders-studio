@@ -24,6 +24,9 @@
   let remoteFiles = [];
   let remoteToken = null;
   let busy = false;
+  let showSave = false;      // se muestra el paso 3 (guardar edición)
+  let autoLoaded = false;    // "Mis creaciones" se carga sola una vez
+  let sharedAt = 0;
 
   const MAX_SHARE = 128 * 1024 * 1024;
 
@@ -151,6 +154,15 @@
     $("wchEditedInfo").textContent =
       edited.length + " ediciones seleccionadas";
 
+    // Pantalla dinámica: cada paso aparece cuando toca.
+    const haveEdit = showSave || edited.length > 0;
+
+    $("wchSharePanel").hidden = !selected.length;
+    $("wchSavePanel").hidden = !haveEdit;
+    $("wchHaveEdit").hidden = haveEdit;
+    $("wchSelectedList").hidden = !selected.length;
+    $("wchClear").hidden = !selected.length;
+
     $("wchShare").disabled =
       busy || !selected.length;
 
@@ -259,6 +271,10 @@
 
       await navigator.share({files});
 
+      sharedAt = Date.now();
+      showSave = true;
+      updateSelection();
+
       status(
         "Archivos entregados al menú de compartir. " +
         "Guarda tu edición y vuelve a Wanders."
@@ -268,7 +284,11 @@
 
       if (error.name === "AbortError") {
 
-        status("Se canceló la operación de compartir.");
+        sharedAt = Date.now();
+        showSave = true;
+        updateSelection();
+
+        status("Se cerró el menú de compartir. Si ya editaste, guarda tu edición abajo.");
 
       } else {
 
@@ -1075,6 +1095,20 @@
         font-size:32px;
       }
 
+      .wchPanel[hidden] { display:none; }
+
+      #wchStudio button.wchLink {
+        width:100%;
+        margin-top:12px;
+        border:0;
+        background:transparent;
+        color:#648C76;
+        font-weight:600;
+        text-decoration:underline;
+      }
+
+      #wchStudio button.wchLink[hidden] { display:none; }
+
       .wchPanel {
         border:1px solid #A4C3AD;
         border-radius:18px;
@@ -1310,9 +1344,9 @@
 
         </div>
 
-        <div class="wchPanel">
+        <div class="wchPanel" id="wchPickPanel">
 
-          <h2>1. Seleccionar archivos</h2>
+          <h2>1. Elige tus archivos</h2>
 
           <input
             id="wchLocalInput"
@@ -1346,11 +1380,15 @@
 
           <div id="wchSelectedList"></div>
 
+          <button id="wchHaveEdit" class="wchLink">
+            Ya edité mi reel: guardar mi edición →
+          </button>
+
         </div>
 
-        <div class="wchPanel">
+        <div class="wchPanel" id="wchSharePanel" hidden>
 
-          <h2>2. Editar y compartir</h2>
+          <h2>2. Edita y comparte</h2>
 
           <p>
             Envía tus archivos a CapCut, Edits
@@ -1375,13 +1413,13 @@
 
         </div>
 
-        <div class="wchPanel">
+        <div class="wchPanel" id="wchSavePanel" hidden>
 
-          <h2>3. Guardar edición terminada</h2>
+          <h2>3. Guarda tu edición</h2>
 
           <p>
-            Exporta tu edición desde tu editor
-            favorito e impórtala nuevamente aquí.
+            Cuando termines en tu editor, vuelve y
+            elige aquí el archivo que exportaste.
           </p>
 
           <select id="wchOrigin">
@@ -1439,7 +1477,7 @@
 
         <p id="wchStatus" role="status"></p>
 
-        <div class="wchPanel">
+        <div class="wchPanel" id="wchRemotePanel">
 
           <h2 id="wchRemoteTitle">
             Mis creaciones
@@ -1449,7 +1487,7 @@
             id="wchCreations"
             class="wchPrimary">
 
-            Actualizar mis creaciones
+            Actualizar
 
           </button>
 
@@ -1521,6 +1559,14 @@
 
     };
 
+    $("wchHaveEdit").onclick = () => {
+
+      showSave = true;
+      updateSelection();
+      $("wchSavePanel").scrollIntoView({behavior: "smooth", block: "start"});
+
+    };
+
     $("wchChooseEdited").onclick = () =>
       $("wchEditedInput").click();
 
@@ -1531,6 +1577,10 @@
       event.target.value = "";
 
       updateSelection();
+
+      if (edited.length) {
+        $("wchSave").scrollIntoView({behavior: "smooth", block: "center"});
+      }
 
     };
 
@@ -1572,13 +1622,43 @@
 
     let lastToken = token();
 
+    // Al volver de CapCut o Edits, ofrece guardar la edición.
+    document.addEventListener("visibilitychange", () => {
+
+      if (
+        document.visibilityState === "visible" &&
+        sharedAt && Date.now() - sharedAt < 3600000 &&
+        !showSave
+      ) {
+
+        showSave = true;
+        updateSelection();
+        status("¿Ya editaste? Elige tu archivo exportado en el paso 3.");
+
+      }
+
+    });
+
     setInterval(() => {
 
       const current = token();
 
+      // "Mis creaciones" se carga sola al entrar a Crear.
+      if (
+        current && !autoLoaded && !busy &&
+        $("reels").classList.contains("active")
+      ) {
+
+        autoLoaded = true;
+        visibleLimit = 24;
+        loadRemote(true);
+
+      }
+
       if (current !== lastToken) {
 
         lastToken = current;
+        autoLoaded = false;
 
         selected = [];
         remoteFiles = [];
