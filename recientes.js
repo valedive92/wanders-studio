@@ -42,6 +42,11 @@
     return days === 1 ? "ayer" : "hace " + days + " días";
   }
 
+  function remove(id) {
+    write(read().filter(x => x.id !== id));
+    render();
+  }
+
   function open(item) {
     if (typeof driveToken === "undefined" || !driveToken) {
       window.wandersToast?.("Conecta Google Drive en Galería para retomar este archivo.");
@@ -81,7 +86,19 @@
         (item.kind === "video" ? "Video" : "Foto") + " · " + ago(item.at);
       button.append(title, detail);
       button.onclick = () => open(item);
-      grid.appendChild(button);
+
+      const row = document.createElement("div");
+      const close = document.createElement("button");
+
+      row.className = "wrRow";
+      close.type = "button";
+      close.className = "wrRemove";
+      close.textContent = "×";
+      close.setAttribute("aria-label", "Quitar de continuar donde me quedé");
+      close.title = "Quitar";
+      close.onclick = () => remove(item.id);
+      row.append(button, close);
+      grid.appendChild(row);
     });
   }
 
@@ -123,6 +140,11 @@
     style.textContent = `
       #wrRecientes[hidden] { display: none; }
       #wrRecientes .wrList { display: grid; gap: 10px; margin: 0 0 18px; }
+      #wrRecientes .wrRow { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
+      #wrRecientes .wrRemove {
+        background: #F4F3EE; color: #183B40; border: 1px solid #A4C3AD;
+        border-radius: 16px; font-size: 22px; line-height: 1; cursor: pointer;
+      }
       #wrRecientes .wrItem {
         display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
         width: 100%; text-align: left; padding: 14px 16px;
