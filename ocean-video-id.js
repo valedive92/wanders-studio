@@ -113,7 +113,7 @@
 
     try {
 
-      info.textContent = "Identificando especie...";
+      info.textContent = "Identificando especie… puede tardar hasta un minuto.";
 
       const result = await window.wandersIdentifySpecies(blob, context);
 
@@ -165,14 +165,42 @@
     video.pause();
 
     const seconds = video.currentTime;
+    const streamed = /\/drive-stream\//.test(video.currentSrc);
+    const source = video.currentSrc;
+    const handler = video.onerror;
 
-    await identifyBlob(
-      blob,
-      "Fotograma de video en segundo " + seconds.toFixed(1),
-      ui,
-      {videoTime: seconds},
-      video
-    );
+    // Un video que se reproduce desde Drive sigue bajando aunque esté en
+    // pausa y le quita internet a la IA. Se detiene mientras se identifica
+    // y se reanuda en el mismo segundo al terminar.
+    if (streamed) {
+      video.onerror = null;
+      video.removeAttribute("src");
+      video.load();
+    }
+
+    try {
+
+      await identifyBlob(
+        blob,
+        "Fotograma de video en segundo " + seconds.toFixed(1),
+        ui,
+        {videoTime: seconds},
+        streamed ? null : video
+      );
+
+    } finally {
+
+      if (streamed && !video.getAttribute("src")) {
+
+        video.addEventListener("loadedmetadata", () => {
+          video.currentTime = seconds;
+        }, {once: true});
+
+        video.src = source;
+        video.onerror = handler;
+      }
+
+    }
   }
 
   // Una captura de pantalla del video (para videos que no se pueden abrir aquí).
