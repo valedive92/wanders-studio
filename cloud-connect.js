@@ -261,7 +261,7 @@ function installInterface() {
       <button id="wcClose" type="button">×</button>
 
       <div class="wcEyebrow">
-        WANDERS STUDIO 3.5
+        TU CUENTA
       </div>
 
       <h2>Cloud Connect</h2>

@@ -85,7 +85,7 @@
       <div class="ovl-header">
 
         <div>
-          <span class="ovl-eyebrow">WANDERS STUDIO 3.1</span>
+          <span class="ovl-eyebrow">VIDEO</span>
           <h2>Ocean Video Lab</h2>
           <p>Underwater color studio</p>
         </div>

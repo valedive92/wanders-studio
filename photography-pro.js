@@ -473,7 +473,9 @@
     );
   }
 
-
+  // Version alternativa (correccion adaptativa / aguas verdes).
+  // Se conserva sin usar; antes le faltaba el encabezado y rompia el archivo.
+  function magicEditAdaptive() {
     if (!originalPixels) return;
 
     checkSource();

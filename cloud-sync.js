@@ -348,7 +348,7 @@ function installInterface() {
       font-size:10px;
       letter-spacing:2px;
     ">
-      WANDERS STUDIO 3.6.2
+      SINCRONIZACIÓN
     </div>
 
     <h3 style="margin:8px 0">

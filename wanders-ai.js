@@ -1339,7 +1339,7 @@ function init() {
   <button id="waiBack">← Volver al inicio</button>
 
   <div class="waiHero">
-    <small>WANDERS STUDIO 9.1</small>
+    <small>INTELIGENCIA SUBMARINA</small>
     <h1>Ocean Intelligence</h1>
     <p>Explore. Capture. Create.</p>
   </div>

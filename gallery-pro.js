@@ -591,7 +591,7 @@
         <div>
 
           <span class="sg-eyebrow">
-            WANDERS STUDIO 3.3
+            TUS ARCHIVOS
           </span>
 
           <h2>Smart Gallery</h2>
@@ -632,7 +632,7 @@
         type="search"
         placeholder="Buscar archivos, especies, destinos...">
 
-      <div class="sg-filters">
+      <div class="sg-filters" style="display:none" aria-hidden="true">
 
         <button data-sg-filter="all" class="active">
           Todos
@@ -669,7 +669,7 @@
         <h3>Carpetas de Drive</h3>
 
         <button id="sgLoadFolders">
-          Actualizar
+          Actualizar carpetas
         </button>
 
       </div>

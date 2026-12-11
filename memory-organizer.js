@@ -2152,7 +2152,7 @@ function installSelection() {
     panel.id = "wmoPanel";
 
     panel.innerHTML = `
-      <small>WANDERS LIBRARY 14.0</small>
+      <small>POR FECHA</small>
 
       <h2>Mis memorias</h2>
 

@@ -280,7 +280,7 @@
     panel.id = "wscPanel";
 
     panel.innerHTML = `
-      <small>WANDERS LIBRARY 16.0</small>
+      <small>HERRAMIENTA AVANZADA</small>
       <h2>Smart Cleanup</h2>
       <p>Organiza tus memorias y detecta copias exactas.</p>
 

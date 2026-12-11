@@ -559,7 +559,7 @@
     panel.hidden = true;
 
     panel.innerHTML = `
-      <small>WANDERS MEDIA EXPLORER 13.0</small>
+      <small>PASO OPCIONAL</small>
 
       <h2>Explorar memoria</h2>
 

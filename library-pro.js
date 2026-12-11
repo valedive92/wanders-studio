@@ -1201,9 +1201,9 @@
     panel.innerHTML = `
       <div id="wlQuickImport">
 
-        <small>WANDERS QUICK IMPORT</small>
+        <small>IMPORTAR · OPCIÓN 1</small>
 
-        <h3>Importación rápida</h3>
+        <h3>Desde tu iPhone o Archivos</h3>
 
         <p>
           Importa fotos y videos desde tu iPhone,
@@ -1231,10 +1231,10 @@
       </div>
 
       <span class="wl-eyebrow">
-        WANDERS LIBRARY 25.0
+        IMPORTAR · OPCIÓN 2
       </span>
 
-      <h2>Turbo Speed</h2>
+      <h2>Desde cámara o memoria SD</h2>
 
       <p>
         Importa tus memorias y conserva tus aventuras
