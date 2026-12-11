@@ -2,8 +2,7 @@
    Un solo archivo ordenado. Se carga cuando abres Wanders AI
    (lo inicia ai-loader.js), no al abrir la app.
 
-   Herramientas:  Ocean ID · Marine Collection · Creator AI ·
-                  Photo Advisor · Ocean Facts · Smart Tags
+   Herramientas:  Ocean ID · Marine Collection · Creator AI
    La colección marina se guarda en tu Google Drive (marine-store.js). */
 
 import { getApp } from
@@ -142,56 +141,6 @@ No los repitas automáticamente.
 Crea textos originales según la imagen.
 `;
 
-const FACTS_PROMPT = `
-Actúa como divulgador de biología marina
-especializado en educación para buzos.
-Explica los temas de manera clara,
-interesante y científicamente prudente.
-Cuando corresponda, incluye:
-- Nombre común y científico.
-- Características físicas.
-- Hábitat y distribución.
-- Alimentación y comportamiento.
-- Reproducción.
-- Conservación y amenazas.
-- Curiosidades.
-- Cómo reconocer la especie durante un buceo.
-No inventes cifras ni referencias.
-No afirmes haber consultado fuentes externas.
-Aclara qué información necesita verificación.
-Adapta la extensión al formato solicitado.
-Promueve la observación responsable,
-sin tocar ni perseguir fauna marina.
-`;
-
-const TAGS_PROMPT = `
-Analiza la fotografía y su contexto.
-Genera etiquetas útiles para una biblioteca
-de fotografía de viajes y naturaleza.
-Organízalas en:
-Especies, ubicación, ambiente, actividad,
-tipo de fotografía y colores predominantes.
-No inventes ubicaciones ni identificaciones.
-Marca las especies inciertas como probables.
-Incluye una lista final de etiquetas
-separadas por comas, lista para copiar.
-`;
-
-const ADVISOR_SETTINGS = [
-  ["brightness", "Brillo", -25, 25],
-  ["contrast", "Contraste", -20, 25],
-  ["saturation", "Saturación", -20, 20],
-  ["red", "Recuperación de rojos", 0, 40],
-  ["warmth", "Temperatura", -25, 25],
-  ["tint", "Matiz", -20, 20],
-  ["shadows", "Sombras", -20, 30],
-  ["highlights", "Altas luces", -30, 20],
-  ["structure", "Estructura", 0, 20],
-  ["sharpness", "Nitidez", 0, 20],
-  ["dehaze", "Eliminar neblina", 0, 20],
-  ["ambiance", "Ambiente", -15, 20]
-];
-
 const FORMATS = {
   caption: [
     "Caption corto",
@@ -201,14 +150,6 @@ const FORMATS = {
     "Carrusel de Instagram",
     "Historia de Instagram",
     "Tres opciones de caption"
-  ],
-  facts: [
-    "Ficha educativa completa",
-    "Cinco datos curiosos",
-    "Guía de identificación para buzos",
-    "Comparación entre especies",
-    "Explicación breve",
-    "Preguntas de aprendizaje con respuestas"
   ]
 };
 
@@ -220,8 +161,7 @@ const TONES = {
     "Divertido",
     "Profesional",
     "Minimalista"
-  ],
-  facts: ["Claro y educativo", "Científico", "Principiante", "Avanzado"]
+  ]
 };
 
 // Íconos de línea (hereda el color del botón).
@@ -232,9 +172,6 @@ const TOOL_ICONS = {
   species: ICON('<path d="M2 12c3-6 9-8 13-3l5-3v12l-5-3c-4 5-10 3-13-3z"/><circle cx="7.5" cy="11" r=".9"/>'),
   collection: ICON('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'),
   caption: ICON('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'),
-  editing: ICON('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
-  facts: ICON('<path d="M2 9c3-3 5-3 8 0s5 3 8 0l4 0M2 15c3-3 5-3 8 0s5 3 8 0l4 0"/>'),
-  tags: ICON('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>')
 };
 
 const tools = {
@@ -258,29 +195,6 @@ const tools = {
     placeholder: "Describe tu experiencia, destino o publicación...",
     image: false,
     prompt: CREATOR_PROMPT
-  },
-  editing: {
-    name: "Photo Advisor",
-    icon: TOOL_ICONS.editing,
-    description: "Descubre cómo mejorar tus fotografías.",
-    placeholder: "¿Qué resultado te gustaría conseguir?",
-    image: true
-  },
-  facts: {
-    name: "Ocean Facts",
-    icon: TOOL_ICONS.facts,
-    description: "Aprende sobre el mundo marino.",
-    placeholder: "Ej. Tiburón toro, mantarrayas, arrecifes...",
-    image: false,
-    prompt: FACTS_PROMPT
-  },
-  tags: {
-    name: "Smart Tags",
-    icon: TOOL_ICONS.tags,
-    description: "Genera etiquetas para organizar tus imágenes.",
-    placeholder: "Destino, actividad o contexto adicional...",
-    image: true,
-    prompt: TAGS_PROMPT
   }
 };
 
@@ -301,7 +215,6 @@ let view = "species";     // vista de la colección: species | all
 let favoritesOnly = false;
 let returnSection = null; // de dónde llegó el flujo "Crear caption"
 let workflowUser = null;
-let advisor = null;       // {recommendations, photo, uid, session}
 let aiClient = null;
 
 class Cancelled extends Error {}
@@ -857,7 +770,6 @@ function clearPhoto() {
   $("waiPreview").removeAttribute("src");
   $("waiPreview").hidden = true;
   $("waiRemove").hidden = true;
-  clearAdvisor();
 }
 
 function selectPhoto(file) {
@@ -930,7 +842,7 @@ function selectMode(next) {
   status("");
 
   const isCollection = next === "collection";
-  const options = next === "caption" || next === "facts";
+  const options = next === "caption";
 
   $("waiForm").hidden = isCollection;
   $("waiCollection").hidden = !isCollection;
@@ -955,19 +867,13 @@ function selectMode(next) {
     loadMarineChoices();
   }
 
-  // Photo Advisor tiene su propio botón de análisis.
-  const advising = next === "editing";
-
-  $("wpaPanel").hidden = !advising;
-  $("waiGenerate").hidden = advising;
-  clearAdvisor();
 }
 
 function buildPrompt() {
   const tool = tools[mode];
   let prompt = tool.prompt;
 
-  if (mode === "caption" || mode === "facts") {
+  if (mode === "caption") {
     prompt += `
 Formato solicitado:
 ${$("wcoFormat").value}
@@ -984,7 +890,7 @@ si otra instrucción general pide español.
 }
 
 async function generate() {
-  if (task || mode === "collection" || mode === "editing") return;
+  if (task || mode === "collection") return;
 
   const tool = tools[mode];
   const message = $("waiText").value.trim();
@@ -1769,249 +1675,6 @@ function openCollection() {
 }
 
 // ---------------------------------------------------------------------
-// Photo Advisor
-// ---------------------------------------------------------------------
-
-function clearAdvisor() {
-  advisor = null;
-
-  if (!$("wpaResults")) return;
-
-  $("wpaResults").hidden = true;
-  $("wpaDiagnosis").replaceChildren();
-  $("wpaSettings").replaceChildren();
-  $("wpaStatus").textContent = "";
-}
-
-function bounds(id, low, high) {
-  const input = $(id);
-
-  if (input) {
-    if (input.min !== "" && Number.isFinite(Number(input.min))) {
-      low = Math.max(low, Number(input.min));
-    }
-
-    if (input.max !== "" && Number.isFinite(Number(input.max))) {
-      high = Math.min(high, Number(input.max));
-    }
-  }
-
-  if (low > high) throw new Error("Rango no compatible: " + id);
-
-  return [low, high];
-}
-
-function safeValue(number, low, high) {
-  const n = Number(number);
-
-  return Number.isFinite(n)
-    ? Math.max(low, Math.min(high, Math.round(n)))
-    : Math.max(low, Math.min(high, 0));
-}
-
-function parseAdvisor(text) {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-
-  if (start < 0 || end <= start) {
-    throw new Error("La IA no devolvió ajustes válidos.");
-  }
-
-  const data = JSON.parse(text.slice(start, end + 1));
-
-  if (!data?.adjustments || typeof data.adjustments !== "object" ||
-      Array.isArray(data.adjustments)) {
-    throw new Error("No se recibieron recomendaciones.");
-  }
-
-  return data;
-}
-
-function advisorSection(parent, title, text) {
-  if (typeof text !== "string" || !text.trim()) return;
-
-  const section = el("div", undefined, "wpaSection");
-
-  section.append(el("h3", title), el("p", text));
-  parent.appendChild(section);
-}
-
-function showAdvisor(data, recommendations) {
-  const diagnosis = $("wpaDiagnosis");
-  const sliders = $("wpaSettings");
-
-  diagnosis.replaceChildren();
-  sliders.replaceChildren();
-
-  advisorSection(diagnosis, "Evaluación general", data.summary);
-  advisorSection(diagnosis, "Color e iluminación", data.color);
-  advisorSection(diagnosis, "Composición y enfoque", data.composition);
-  advisorSection(diagnosis, "Consejos para tu próximo buceo", data.captureAdvice);
-
-  ADVISOR_SETTINGS.forEach(([id, label, lowest, highest]) => {
-    if (!$(id)) return;
-
-    const [low, high] = bounds(id, lowest, highest);
-    const current = safeValue(data.adjustments[id], low, high);
-
-    recommendations[id] = current;
-
-    const row = el("div", undefined, "wpaSetting");
-    const heading = el("div");
-    const output = el("strong", current);
-    const slider = el("input");
-
-    slider.type = "range";
-    slider.min = low;
-    slider.max = high;
-    slider.step = 1;
-    slider.value = current;
-    slider.setAttribute("aria-label", label);
-    slider.oninput = () => {
-      recommendations[id] = Number(slider.value);
-      output.textContent = slider.value;
-    };
-
-    heading.append(el("span", label), output);
-    row.append(heading, slider);
-    sliders.appendChild(row);
-  });
-
-  $("wpaResults").hidden = false;
-}
-
-async function analyzePhoto() {
-  if (task) return;
-
-  if (!photo) {
-    $("wpaStatus").textContent = "Agrega una fotografía primero.";
-    return;
-  }
-
-  if (!uid()) {
-    $("wpaStatus").textContent =
-      "Inicia sesión en Wanders Cloud (Mi perfil) para usar Wanders AI.";
-    return;
-  }
-
-  clearAdvisor();
-
-  const currentPhoto = photo;
-  const current = startTask();
-
-  $("wpaStatus").textContent = "Analizando luz, color y composición…";
-
-  try {
-    const ranges = {};
-
-    ADVISOR_SETTINGS.forEach(([id, , low, high]) => {
-      if ($(id)) ranges[id] = bounds(id, low, high);
-    });
-
-    const prompt = `
-Eres especialista en fotografía submarina.
-Analiza esta fotografía y recomienda
-una edición natural, moderada y realista.
-Respeta los colores de los animales,
-la transparencia del agua y la iluminación.
-No apliques cambios extremos.
-No inventes información EXIF.
-No afirmes conocer el enfoque exacto
-a partir de una imagen reducida.
-Contexto:
-${JSON.stringify($("waiText").value.trim())}
-Rangos permitidos de edición:
-${JSON.stringify(ranges)}
-Todos los valores son ajustes absolutos
-con respecto a la fotografía original.
-Cero significa no aplicar ese ajuste.
-Devuelve exclusivamente JSON válido
-con esta estructura:
-{
-  "summary": "Evaluación general",
-  "color": "Consejos de color e iluminación",
-  "composition": "Composición y enfoque",
-  "captureAdvice": "Consejos para futuras fotografías",
-  "adjustments": {
-${ADVISOR_SETTINGS.map(([id]) => `    "${id}": 0`).join(",\n")}
-  }
-}
-Responde en español.
-Usa exclusivamente valores dentro
-de los rangos permitidos.
-Prioriza la naturalidad.
-`;
-
-    const text = await ask([prompt, await prepareImage(currentPhoto, 1024)], current);
-
-    if (photo !== currentPhoto) return;
-
-    const data = parseAdvisor(text);
-    const recommendations = {};
-
-    showAdvisor(data, recommendations);
-    advisor = {recommendations, photo: currentPhoto, uid: current.uid, session: current.session};
-    $("wpaStatus").textContent = "✓ Análisis terminado.";
-  } catch (error) {
-    $("wpaStatus").textContent = error instanceof Cancelled
-      ? "Análisis cancelado."
-      : "No se pudo analizar: " + error.message;
-  } finally {
-    endTask(current);
-  }
-}
-
-async function applyAdvisor() {
-  if (task) return;
-
-  if (!advisor || advisor.photo !== photo || advisor.uid !== uid() || advisor.session !== session) {
-    $("wpaStatus").textContent = "Realiza un nuevo análisis.";
-    return;
-  }
-
-  if (typeof importPhoto !== "function" || typeof updateProValues !== "function" ||
-      typeof scheduleRender !== "function") {
-    $("wpaStatus").textContent = "El editor de Foto no está disponible.";
-    return;
-  }
-
-  if (!confirm(
-    "¿Abrir esta fotografía en Foto? " +
-    "Se reemplazará la edición activa, pero no el archivo original."
-  )) return;
-
-  const chosen = advisor;
-  const values = {...chosen.recommendations};
-
-  $("wpaApply").disabled = true;
-
-  try {
-    await importPhoto(chosen.photo, chosen.photo.name || "wanders-photo.jpg");
-
-    ADVISOR_SETTINGS.forEach(([id, , low, high]) => {
-      const input = $(id);
-
-      if (!input || !Object.hasOwn(values, id)) return;
-
-      const [lowest, highest] = bounds(id, low, high);
-
-      input.value = safeValue(values[id], lowest, highest);
-    });
-
-    if (typeof showingOriginal !== "undefined") showingOriginal = false;
-
-    updateProValues();
-    scheduleRender();
-    openSection("editor");
-  } catch (error) {
-    $("wpaStatus").textContent =
-      "No se pudieron aplicar los ajustes: " + error.message;
-  } finally {
-    $("wpaApply").disabled = false;
-  }
-}
-
-// ---------------------------------------------------------------------
 // Conexiones con el resto de la app
 // ---------------------------------------------------------------------
 
@@ -2304,7 +1967,7 @@ function installStyles() {
 }
 #waiStudio #waiCancel, #waiStudio #wc18Return { width: 100%; margin-top: 10px; }
 #waiStudio #waiSave { background: #A4C3AD; color: #183B40; font-weight: 600; }
-#waiStatus, #wpaStatus { font-size: 13px; line-height: 1.6; margin: 12px 0; }
+#waiStatus { font-size: 13px; line-height: 1.6; margin: 12px 0; }
 .waiActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #wcoPanel {
   border: 1px solid #A4C3AD;
@@ -2454,13 +2117,6 @@ function installStyles() {
 .waiSightingThumb img { width: 100%; height: 100%; object-fit: cover; }
 .waiSightingInfo { font-size: 13px; overflow-wrap: anywhere; }
 .waiSightingInfo p { margin: 2px 0; font-size: 13px; }
-#wpaPanel { border: 1px solid #A4C3AD; border-radius: 18px; padding: 16px; margin: 16px 0; }
-#wpaAnalyze, #wpaApply { width: 100%; background: #A4C3AD !important; font-weight: 600; margin-top: 12px; }
-.wpaSetting { padding: 10px 0; border-bottom: 1px solid #A4C3AD; }
-.wpaSetting > div { display: flex; justify-content: space-between; font-size: 14px; }
-.wpaSetting input { width: 100%; }
-.wpaSection h3 { font-size: 16px; margin: 0 0 6px; }
-.wpaSection p { font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
 #waiLaunch {
   background: #A4C3AD;
   color: #183B40;
@@ -2474,7 +2130,7 @@ function installStyles() {
   cursor: pointer;
 }
 @media (max-width: 700px) {
-  .waiTools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .waiTools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .waiCard { padding: 15px; }
   .waiHero { padding: 20px; }
   .waiSpeciesHeader { grid-template-columns: 95px minmax(0, 1fr); gap: 12px; }
@@ -2552,23 +2208,6 @@ function buildPage() {
     <button id="waiGenerate">Generar con Wanders AI</button>
     <button id="waiCancel" hidden>Cancelar</button>
 
-    <div id="wpaPanel" hidden>
-      <small>WANDERS · PHOTO ADVISOR</small>
-      <h3>Tu asesor de fotografía submarina</h3>
-      <p>Analiza la imagen y obtén ajustes naturales para tu foto.</p>
-      <button id="wpaAnalyze">✦ Analizar fotografía</button>
-      <p id="wpaStatus" role="status"></p>
-      <div id="wpaResults" hidden>
-        <div id="wpaDiagnosis"></div>
-        <h3>Ajustes recomendados</h3>
-        <div id="wpaSettings"></div>
-        <button id="wpaApply">Aplicar en Foto</button>
-        <small>
-          Puedes modificar los valores antes de aplicarlos.
-          No se sobrescribe el archivo original.
-        </small>
-      </div>
-    </div>
 
     <button id="wc18Return" hidden>← Regresar</button>
     <div id="waiStatus" role="status"></div>
@@ -2709,8 +2348,6 @@ function wire() {
     button.onclick = () => selectMode(button.dataset.waiMode);
   });
 
-  $("wpaAnalyze").onclick = analyzePhoto;
-  $("wpaApply").onclick = applyAdvisor;
 
   $("wc18Return").onclick = () => {
     if (!returnSection || uid() !== workflowUser) {
