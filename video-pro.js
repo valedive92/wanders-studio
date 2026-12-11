@@ -192,7 +192,7 @@
 
           <section data-ovl-panel="magic">
 
-            <h3>Magic Edit Video</h3>
+            <h3>Auto Edit de video</h3>
 
             <p>Corrección automática de color submarino.</p>
 
@@ -558,7 +558,7 @@
 
       render();
 
-      setStatus("✦ Magic Edit aplicado");
+      setStatus("✦ Auto Edit aplicado");
 
     }
 

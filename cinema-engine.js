@@ -54,7 +54,7 @@
   async function loadEngine() {
     if (engine) return engine;
 
-    status("Preparando Video Studio…");
+    status("Preparando el motor de video…");
 
     const { FFmpeg } = await import(
       "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js"
@@ -785,7 +785,7 @@
 
     if (!exportButton) {
       console.error(
-        "Video Studio: Ocean Video Lab no encontrado."
+        "Video: no se encontró el editor. Recarga la página."
       );
       return;
     }

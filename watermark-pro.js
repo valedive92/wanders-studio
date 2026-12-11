@@ -14,7 +14,7 @@
     opacity: 65,
     size: 4,
     position: "br",
-    color: "#ffffff",
+    color: "#F4F3EE",
     font: "signature",
     mode: "text",
     logo: ""
@@ -324,7 +324,7 @@
           <label for="wmColor">Color</label>
 
           <select id="wmColor">
-            <option value="#ffffff">Blanco</option>
+            <option value="#F4F3EE">Blanco</option>
             <option value="#101D20">Ocean Black</option>
             <option value="#183B40">Deep Ocean</option>
             <option value="#648C76">Forest Green</option>
@@ -729,7 +729,7 @@
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
 
-        ctx.shadowColor = "rgba(0,0,0,.4)";
+        ctx.shadowColor = "rgba(16,29,32,.4)";
         ctx.shadowBlur = size * 0.12;
         ctx.shadowOffsetY = size * 0.04;
 

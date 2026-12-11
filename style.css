@@ -5,15 +5,15 @@
 ========================================== */
 
 :root {
-  --bg: #071c29;
-  --surface: #0c2635;
-  --card: #102f40;
-  --card-hover: #173e50;
-  --accent: #62dad5;
-  --accent-dark: #28b8b2;
-  --text: #f2f8fa;
-  --muted: #91b0bf;
-  --border: rgba(145,176,191,.18);
+  --bg: #101D20;
+  --surface: #101D20;
+  --card: #183B40;
+  --card-hover: #183B40;
+  --accent: #A4C3AD;
+  --accent-dark: #A4C3AD;
+  --text: #F4F3EE;
+  --muted: #A4C3AD;
+  --border: rgba(164,195,173,.18);
   --radius: 22px;
 }
 
@@ -35,7 +35,7 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
-  font-family: "Outfit", sans-serif;
+  font-family: "Montserrat", sans-serif;
   padding-bottom: 110px;
 }
 
@@ -97,7 +97,7 @@ header {
   justify-content: space-between;
   padding: 22px 6%;
   border-bottom: 1px solid var(--border);
-  background: rgba(7,28,41,.94);
+  background: rgba(16,29,32,.94);
   backdrop-filter: blur(18px);
 }
 
@@ -173,14 +173,14 @@ main {
   background:
     radial-gradient(
       ellipse at 85% 15%,
-      rgba(77,210,204,.25),
+      rgba(164,195,173,.25),
       transparent 55%
     ),
     linear-gradient(
       135deg,
-      #123c4d,
-      #0b293b 55%,
-      #071c29
+      #183B40,
+      #101D20 55%,
+      #101D20
     );
   border: 1px solid var(--border);
   display: flex;
@@ -211,7 +211,7 @@ main {
 
 .primary {
   background: var(--accent) !important;
-  color: #06242d !important;
+  color: #101D20 !important;
   border: 1px solid transparent !important;
   border-radius: 13px;
   padding: 13px 20px;
@@ -219,7 +219,7 @@ main {
 }
 
 .primary:hover {
-  background: #87e8e4 !important;
+  background: #A4C3AD !important;
 }
 
 /* ==========================================
@@ -264,7 +264,7 @@ main {
   place-items: center;
   width: 48px;
   height: 48px;
-  background: rgba(98,218,213,.1);
+  background: rgba(164,195,173,.1);
   color: var(--accent);
   border-radius: 15px;
   font-size: 28px;
@@ -360,7 +360,7 @@ dialog button:hover {
   padding: 24px;
   margin: 24px 0;
   background: var(--surface);
-  border: 1px dashed rgba(98,218,213,.45);
+  border: 1px dashed rgba(164,195,173,.45);
   border-radius: var(--radius);
   color: var(--accent);
   cursor: pointer;
@@ -405,7 +405,7 @@ input[type="file"]::file-selector-button {
 .editor-preview {
   min-width: 0;
   padding: 15px;
-  background: #05151f;
+  background: #101D20;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   position: sticky;
@@ -447,7 +447,7 @@ canvas {
   width: 100%;
   overflow: hidden;
   border-radius: 14px;
-  background: #04131d;
+  background: #101D20;
   isolation: isolate;
   line-height: 0;
 }
@@ -470,8 +470,8 @@ canvas {
   font-size: 9px;
   letter-spacing: 1.5px;
   line-height: 1;
-  color: white;
-  background: rgba(0,0,0,.55);
+  color: #F4F3EE;
+  background: rgba(16,29,32,.55);
   backdrop-filter: blur(8px);
   border-radius: 8px;
   pointer-events: none;
@@ -491,7 +491,7 @@ canvas {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: white;
+  background: #F4F3EE;
   z-index: 6;
   pointer-events: none;
 }
@@ -506,11 +506,11 @@ canvas {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  color: #071c29;
-  background: white;
+  color: #101D20;
+  background: #F4F3EE;
   font-size: 20px;
   line-height: 1;
-  box-shadow: 0 3px 15px rgba(0,0,0,.3);
+  box-shadow: 0 3px 15px rgba(16,29,32,.3);
 }
 
 #compareSlider {
@@ -537,19 +537,19 @@ canvas {
     linear-gradient(
       to right,
       transparent calc(33.333% - .5px),
-      rgba(255,255,255,.65) 33.333%,
+      rgba(244,243,238,.65) 33.333%,
       transparent calc(33.333% + .5px),
       transparent calc(66.666% - .5px),
-      rgba(255,255,255,.65) 66.666%,
+      rgba(244,243,238,.65) 66.666%,
       transparent calc(66.666% + .5px)
     ),
     linear-gradient(
       to bottom,
       transparent calc(33.333% - .5px),
-      rgba(255,255,255,.65) 33.333%,
+      rgba(244,243,238,.65) 33.333%,
       transparent calc(33.333% + .5px),
       transparent calc(66.666% - .5px),
-      rgba(255,255,255,.65) 66.666%,
+      rgba(244,243,238,.65) 66.666%,
       transparent calc(66.666% + .5px)
     );
 }
@@ -607,7 +607,7 @@ input[type="range"]:not(#compareSlider) {
   appearance: none;
   -webkit-appearance: none;
   border-radius: 10px;
-  background: #244859;
+  background: #648C76;
   outline: none;
   cursor: pointer;
 }
@@ -619,8 +619,8 @@ input[type="range"]:not(#compareSlider)::-webkit-slider-thumb {
   height: 17px;
   border-radius: 50%;
   background: var(--accent);
-  border: 2px solid #d6fffc;
-  box-shadow: 0 0 10px rgba(98,218,213,.2);
+  border: 2px solid #F4F3EE;
+  box-shadow: 0 0 10px rgba(164,195,173,.2);
 }
 
 input[type="range"]:not(#compareSlider)::-moz-range-thumb {
@@ -628,7 +628,7 @@ input[type="range"]:not(#compareSlider)::-moz-range-thumb {
   height: 15px;
   border-radius: 50%;
   background: var(--accent);
-  border: 2px solid #d6fffc;
+  border: 2px solid #F4F3EE;
 }
 
 #autoIntensity {
@@ -731,7 +731,7 @@ input::placeholder {
 }
 
 .gallery > div:hover {
-  border-color: rgba(98,218,213,.6);
+  border-color: rgba(164,195,173,.6);
 }
 
 .gallery img {
@@ -774,7 +774,7 @@ input::placeholder {
   height: auto;
   max-height: 65vh;
   object-fit: contain;
-  background: #04131d;
+  background: #101D20;
   border-radius: 15px;
 }
 
@@ -822,7 +822,7 @@ input::placeholder {
   background:
     radial-gradient(
       ellipse at top right,
-      rgba(98,218,213,.12),
+      rgba(164,195,173,.12),
       transparent 60%
     ),
     var(--surface);
@@ -851,13 +851,13 @@ input::placeholder {
 ========================================== */
 
 dialog {
-  font-family: "Outfit",sans-serif;
+  font-family: "Montserrat", sans-serif;
   max-width: calc(100vw - 24px);
-  box-shadow: 0 20px 80px rgba(0,0,0,.5);
+  box-shadow: 0 20px 80px rgba(16,29,32,.5);
 }
 
 dialog::backdrop {
-  background: rgba(0,10,18,.8);
+  background: rgba(16,29,32,.8);
   backdrop-filter: blur(7px);
 }
 
@@ -883,7 +883,7 @@ dialog h3 {
   padding-bottom: calc(
     12px + env(safe-area-inset-bottom,0px)
   );
-  background: rgba(7,28,41,.96);
+  background: rgba(16,29,32,.96);
   border-top: 1px solid var(--border);
   backdrop-filter: blur(20px);
 }
@@ -911,7 +911,7 @@ dialog h3 {
 .bottom-nav button:hover,
 .bottom-nav button:focus {
   color: var(--accent);
-  background: rgba(98,218,213,.08);
+  background: rgba(164,195,173,.08);
 }
 
 /* ==========================================
@@ -928,7 +928,7 @@ dialog h3 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #315566;
+  background: #648C76;
   border-radius: 20px;
 }
 

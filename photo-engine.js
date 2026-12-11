@@ -244,7 +244,7 @@
       }
 
       if (format === "image/jpeg") {
-        context.fillStyle = "#ffffff";
+        context.fillStyle = "#F4F3EE";
 
         context.fillRect(
           0, 0,
@@ -503,7 +503,7 @@
             window.wandersReceiveEdition(
               blob,
               filename,
-              "Magic Edit"
+              "Foto"
             );
 
             return;

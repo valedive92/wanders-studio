@@ -72,12 +72,12 @@
     const input = $("wrInput");
 
     if (!input || typeof input.onchange !== "function") {
-      status("Reel Studio no está disponible.");
+      status("Crear no está disponible.");
       return;
     }
 
     if (input.disabled) {
-      status("Reel Studio está procesando otro proyecto.");
+      status("Crear está procesando otro proyecto.");
       return;
     }
 
@@ -138,7 +138,7 @@
 
       if (input.disabled) {
         throw new Error(
-          "Reel Studio está ocupado. Intenta nuevamente."
+          "Crear está ocupado. Intenta nuevamente."
         );
       }
 
@@ -156,9 +156,9 @@
 
       openSection("reels");
 
-      status("Enviando videos a Reel Studio…");
+      status("Enviando videos a Crear…");
 
-      // Utiliza el importador existente de Reel Studio.
+      // Utiliza el importador existente de Crear.
       await input.onchange({ target: input });
 
       status(
@@ -249,7 +249,7 @@
       #sgPrepareReel:hover,
       .sg-card-tools .wc8-reel-button:hover {
         background: #648C76 !important;
-        color: #FFFFFF !important;
+        color: #F4F3EE !important;
       }
 
       #sgPrepareReel:disabled,
@@ -296,7 +296,7 @@
 
       #sgStudio .sg-primary {
         background: #648C76 !important;
-        color: white !important;
+        color: #F4F3EE !important;
       }
 
       #sgSearch,

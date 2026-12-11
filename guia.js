@@ -2,7 +2,7 @@
 // ==========================================
 // WANDERS — GUIA 1.0
 // Ayuda dentro de la app: bienvenida, primeros
-// pasos, guia de Magic Edit y centro de ayuda.
+// pasos, guia de la foto y centro de ayuda.
 // ==========================================
 
 (() => {
@@ -44,39 +44,39 @@
       .wg-modal { width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto;
         box-sizing: border-box; padding: 26px 22px 20px; border-radius: 24px;
         background: #F4F3EE; color: #183B40; font-family: inherit;
-        box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+        box-shadow: 0 18px 50px rgba(16,29,32,.3); }
       .wg-icon { font-size: 34px; line-height: 1; }
       .wg-modal h2 { margin: 12px 0 8px; font-size: 22px; line-height: 1.2; color: #183B40; }
       .wg-modal p { margin: 0; font-size: 16px; line-height: 1.55; color: #183B40; }
       .wg-dots { display: flex; gap: 6px; margin: 18px 0 4px; }
-      .wg-dots span { width: 8px; height: 8px; border-radius: 50%; background: #C9D6CC; }
+      .wg-dots span { width: 8px; height: 8px; border-radius: 50%; background: #A4C3AD; }
       .wg-dots span.on { background: #183B40; }
       .wg-row { display: flex; gap: 10px; margin-top: 18px; }
       .wg-btn { flex: 1; min-height: 46px; padding: 10px 14px; border-radius: 14px;
-        border: 1px solid #648C76; background: #fff; color: #183B40;
+        border: 1px solid #648C76; background: #F4F3EE; color: #183B40;
         font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
       .wg-btn.main { background: #A4C3AD; }
       .wg-skip { display: block; margin: 12px auto 0; padding: 8px; border: 0;
-        background: none; color: #4d6b6e; font-family: inherit; font-size: 14px;
+        background: none; color: #183B40; font-family: inherit; font-size: 14px;
         text-decoration: underline; cursor: pointer; }
       .wg-card { box-sizing: border-box; margin: 18px 0; padding: 18px;
-        border-radius: 20px; border: 1px solid #C9D6CC; background: #fff; color: #183B40; }
+        border-radius: 20px; border: 1px solid #A4C3AD; background: #F4F3EE; color: #183B40; }
       .wg-card h3 { margin: 0 0 4px; font-size: 18px; }
       .wg-card p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
       .wg-steps { display: grid; gap: 8px; }
       .wg-step { display: flex; align-items: center; gap: 12px; width: 100%;
         box-sizing: border-box; padding: 12px 14px; border-radius: 14px;
-        border: 1px solid #C9D6CC; background: #F4F3EE; color: #183B40;
+        border: 1px solid #A4C3AD; background: #F4F3EE; color: #183B40;
         font-family: inherit; font-size: 15px; text-align: left; cursor: pointer; }
       .wg-step b { flex: none; display: inline-flex; align-items: center;
         justify-content: center; width: 28px; height: 28px; border-radius: 50%;
         background: #A4C3AD; font-size: 14px; }
-      .wg-step small { display: block; margin-top: 2px; color: #4d6b6e; font-size: 12px; }
+      .wg-step small { display: block; margin-top: 2px; color: #183B40; font-size: 12px; }
       .wg-link { margin-top: 10px; margin-right: 12px; padding: 6px 0; border: 0;
-        background: none; color: #4d6b6e; font-family: inherit; font-size: 13px;
+        background: none; color: #183B40; font-family: inherit; font-size: 13px;
         text-decoration: underline; cursor: pointer; }
       .wg-help { box-sizing: border-box; margin: 14px 0; border-radius: 16px;
-        border: 1px solid #C9D6CC; background: #fff; color: #183B40; }
+        border: 1px solid #A4C3AD; background: #F4F3EE; color: #183B40; }
       .wg-help summary { padding: 14px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
       .wg-help .wg-body { padding: 0 16px 14px; font-size: 14px; line-height: 1.6; }
       .wg-help .wg-body p { margin: 0 0 8px; }
@@ -96,7 +96,7 @@
     { icon: "☁️", title: "1 · Conecta tu Google Drive",
       text: "Entra a Galería y conecta Google Drive. Así Wanders puede mostrar tus fotos y videos y guardar tus ediciones.",
       go: ["library", "Ir a Galería"] },
-    { icon: "✦", title: "2 · Edita con Magic Edit",
+    { icon: "✦", title: "2 · Edita una foto",
       text: "Elige una foto y toca “Auto Edit”: corrige el color del agua por ti. Después afina con los deslizadores y usa “Antes / Después” para comparar. Dentro de Foto hay una guía que explica cada ajuste.",
       go: ["editor", "Ir a Foto"] },
     { icon: "📅", title: "3 · Encuentra tus recuerdos",

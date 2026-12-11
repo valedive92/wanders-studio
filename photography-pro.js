@@ -465,7 +465,7 @@
     remember();
 
     status(
-      "Magic Edit 3.0 · " +
+      "Auto Edit · " +
       profile +
       " · " +
       Math.round(intensity * 100) +
@@ -534,8 +534,8 @@
 
     status(
       greenWater
-        ? "Magic Edit · Corrección de aguas verdes"
-        : "Magic Edit · Corrección adaptativa"
+        ? "Auto Edit · Corrección de aguas verdes"
+        : "Auto Edit · Corrección adaptativa"
     );
   }
 
@@ -694,7 +694,7 @@
 
       #wpStudio button,
       #wpStudio select {
-        background: #fff;
+        background: #F4F3EE;
         color: #183B40;
         border: 1px solid #A4C3AD;
         border-radius: 12px;

@@ -4121,7 +4121,7 @@ function photoAdvisorPro() {
 
     <p>
       Analiza la imagen y obtén ajustes
-      naturales para Magic Edit.
+      naturales para tu foto.
     </p>
 
     <button id="wpaAnalyze">
@@ -4139,7 +4139,7 @@ function photoAdvisorPro() {
       <div id="wpaSettings"></div>
 
       <button id="wpaApply">
-        Aplicar en Magic Edit
+        Aplicar en Foto
       </button>
 
       <small>
@@ -4622,7 +4622,7 @@ Prioriza la naturalidad.
 
     if (
       !confirm(
-        "¿Abrir esta fotografía en Magic Edit? " +
+        "¿Abrir esta fotografía en Foto? " +
         "Se reemplazará la edición activa, " +
         "pero no el archivo original."
       )
@@ -5692,8 +5692,8 @@ function creativeWorkflow18() {
 
         back.textContent =
           source === "editor"
-            ? "← Regresar a Magic Edit"
-            : "← Regresar a Video Studio";
+            ? "← Regresar a Foto"
+            : "← Regresar a Video";
 
       }
 

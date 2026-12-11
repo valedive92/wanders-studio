@@ -135,10 +135,10 @@
 
       #sgStudio {
 
-        --sg-accent: #62dad5;
-        --sg-card: #102f40;
-        --sg-muted: #91b0bf;
-        --sg-border: rgba(145,176,191,.18);
+        --sg-accent: #A4C3AD;
+        --sg-card: #183B40;
+        --sg-muted: #A4C3AD;
+        --sg-border: rgba(164,195,173,.18);
 
         margin: 20px 0;
 
@@ -151,9 +151,9 @@
       #sgStudio button,
       .sg-card-tools button {
 
-        color: #f2f8fa;
-        background: #102f40;
-        border: 1px solid rgba(145,176,191,.18);
+        color: #F4F3EE;
+        background: #183B40;
+        border: 1px solid rgba(164,195,173,.18);
         border-radius: 10px;
         padding: 10px 13px;
         font-family: inherit;
@@ -164,14 +164,14 @@
       #sgStudio button:hover,
       .sg-card-tools button:hover {
 
-        border-color: #62dad5;
+        border-color: #A4C3AD;
 
       }
 
       #sgStudio .sg-primary {
 
-        background: #62dad5;
-        color: #071c29;
+        background: #A4C3AD;
+        color: #101D20;
         font-weight: 600;
 
       }
@@ -195,7 +195,7 @@
 
       .sg-eyebrow {
 
-        color: #62dad5;
+        color: #A4C3AD;
         font-size: 10px;
         letter-spacing: 2px;
 
@@ -212,8 +212,8 @@
 
       .sg-stat {
 
-        background: #102f40;
-        border: 1px solid rgba(145,176,191,.18);
+        background: #183B40;
+        border: 1px solid rgba(164,195,173,.18);
         border-radius: 14px;
         padding: 16px;
 
@@ -223,13 +223,13 @@
 
         display: block;
         font-size: 24px;
-        color: #62dad5;
+        color: #A4C3AD;
 
       }
 
       .sg-stat small {
 
-        color: #91b0bf;
+        color: #A4C3AD;
         font-size: 11px;
 
       }
@@ -238,9 +238,9 @@
       #sgFolder {
 
         width: 100%;
-        background: #0c2635;
-        color: #f2f8fa;
-        border: 1px solid rgba(145,176,191,.18);
+        background: #101D20;
+        color: #F4F3EE;
+        border: 1px solid rgba(164,195,173,.18);
         border-radius: 12px;
         padding: 13px;
         font-size: 16px;
@@ -259,9 +259,9 @@
 
       #sgStudio .sg-filters button.active {
 
-        color: #62dad5;
-        border-color: #62dad5;
-        background: rgba(98,218,213,.08);
+        color: #A4C3AD;
+        border-color: #A4C3AD;
+        background: rgba(164,195,173,.08);
 
       }
 
@@ -294,8 +294,8 @@
 
         position: relative;
         overflow: hidden;
-        background: #102f40;
-        border: 1px solid rgba(145,176,191,.18);
+        background: #183B40;
+        border: 1px solid rgba(164,195,173,.18);
         border-radius: 15px;
         cursor: pointer;
 
@@ -303,7 +303,7 @@
 
       .sg-album.active {
 
-        border: 2px solid #62dad5;
+        border: 2px solid #A4C3AD;
 
       }
 
@@ -315,7 +315,7 @@
         justify-content: center;
         font-size: 35px;
         background: linear-gradient(
-          135deg,#194d60,#0a2231
+          135deg,#648C76,#101D20
         );
 
       }
@@ -344,7 +344,7 @@
 
       .sg-album-info small {
 
-        color: #91b0bf;
+        color: #A4C3AD;
         font-size: 11px;
 
       }
@@ -354,7 +354,7 @@
         position: absolute;
         top: 7px;
         right: 7px;
-        background: rgba(7,28,41,.85);
+        background: rgba(16,29,32,.85);
         padding: 5px 9px;
 
       }
@@ -377,21 +377,21 @@
 
       .sg-card-tools .sg-favorite.active {
 
-        color: #ff7794;
-        border-color: #ff7794;
+        color: #F4F3EE;
+        border-color: #F4F3EE;
 
       }
 
       .sg-card-tools .sg-select.active {
 
-        color: #62dad5;
-        border-color: #62dad5;
+        color: #A4C3AD;
+        border-color: #A4C3AD;
 
       }
 
       .sg-selected-card {
 
-        outline: 2px solid #62dad5;
+        outline: 2px solid #A4C3AD;
         outline-offset: -2px;
 
       }
@@ -407,8 +407,8 @@
 
       .sg-tag {
 
-        color: #62dad5;
-        background: rgba(98,218,213,.08);
+        color: #A4C3AD;
+        background: rgba(164,195,173,.08);
         padding: 4px 8px;
         border-radius: 20px;
         font-size: 10px;
@@ -420,8 +420,8 @@
         position: sticky;
         top: 10px;
         z-index: 25;
-        background: #173e50;
-        border: 1px solid #62dad5;
+        background: #183B40;
+        border: 1px solid #A4C3AD;
         border-radius: 14px;
         padding: 12px;
         margin: 15px 0;
@@ -445,7 +445,7 @@
 
       #sgStatus {
 
-        color: #62dad5;
+        color: #A4C3AD;
         font-size: 12px;
         margin: 10px 0;
 
@@ -453,7 +453,7 @@
 
       .sg-empty {
 
-        color: #91b0bf;
+        color: #A4C3AD;
         font-size: 12px;
         padding: 16px 0;
 
@@ -461,9 +461,9 @@
 
       .sg-dialog {
 
-        color: #f2f8fa;
-        background: #0c2635;
-        border: 1px solid #315566;
+        color: #F4F3EE;
+        background: #101D20;
+        border: 1px solid #648C76;
         border-radius: 18px;
         padding: 22px;
         width: min(420px,90vw);
@@ -474,7 +474,7 @@
 
       .sg-dialog::backdrop {
 
-        background: rgba(0,0,0,.7);
+        background: rgba(16,29,32,.7);
 
       }
 
@@ -482,9 +482,9 @@
       .sg-dialog select {
 
         width: 100%;
-        background: #071c29;
-        color: #f2f8fa;
-        border: 1px solid #315566;
+        background: #101D20;
+        color: #F4F3EE;
+        border: 1px solid #648C76;
         padding: 12px;
         border-radius: 10px;
         font-size: 16px;
@@ -496,17 +496,17 @@
 
         padding: 10px 15px;
         border-radius: 10px;
-        border: 1px solid #315566;
-        background: #102f40;
-        color: white;
+        border: 1px solid #648C76;
+        background: #183B40;
+        color: #F4F3EE;
         margin: 4px;
 
       }
 
       .sg-dialog .sg-primary {
 
-        background: #62dad5;
-        color: #071c29;
+        background: #A4C3AD;
+        color: #101D20;
 
       }
 
@@ -1049,7 +1049,7 @@
 
     remove.textContent = "Eliminar álbum";
 
-    remove.style.color = "#ff7794";
+    remove.style.color = "#F4F3EE";
 
     content.append(input, remove);
 
@@ -1851,7 +1851,7 @@
 
         "✓ " + clips.length +
 
-        " clips preparados para Reel Studio."
+        " clips preparados para Crear."
 
       );
 

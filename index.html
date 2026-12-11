@@ -10,11 +10,13 @@
 <meta name="apple-mobile-web-app-title" content="Wanders">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Wanders Studio</title>
-<link rel="stylesheet" href="style.css?v=300">
+<link rel="stylesheet" href="style.css?v=301">
 <link rel="manifest" href="manifest.json">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="video-pro.css?v=310">
-  <link rel="stylesheet" href="brand.css?v=401">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="video-pro.css?v=311">
+  <link rel="stylesheet" href="brand.css?v=402">
   <link rel="stylesheet" href="signature.css?v=420">
   
 <link rel="icon"
@@ -46,7 +48,7 @@
     <h2>Explore. Capture. Create.</h2>
     <p>Tu mundo, más allá de la superficie.</p>
     <button class="primary" onclick="openSection('editor')">
-      ✦ Magic Edit
+      ✦ Editar una foto
     </button>
   </div>
 
@@ -65,20 +67,20 @@
 
     <button class="module" onclick="openSection('editor')">
       <span class="module-icon">✦</span>
-      <strong>Magic Edit</strong>
-      <small>Edición de fotografías</small>
+      <strong>Foto</strong>
+      <small>Corrige el color de tus fotos</small>
     </button>
 
     <button class="module" onclick="openSection('video')">
       <span class="module-icon">▷</span>
-      <strong>Video Studio</strong>
-      <small>Color y recorte</small>
+      <strong>Video</strong>
+      <small>Recorta y corrige tus videos</small>
     </button>
 
     <button class="module" onclick="openSection('reels')">
       <span class="module-icon">▣</span>
-      <strong>Reel Studio</strong>
-      <small>Formato vertical</small>
+      <strong>Crear</strong>
+      <small>Reels, historias y publicaciones</small>
     </button>
 
   </div>
@@ -104,8 +106,8 @@
 
 <section id="editor" class="page">
 
-  <h2>Magic Edit ✦</h2>
-  <p>Underwater Photo Lab</p>
+  <h2>Foto ✦</h2>
+  <p>Corrige el color de tu foto submarina</p>
   
 <button
   type="button"
@@ -325,7 +327,7 @@
 
 <section id="video" class="page">
 
-  <h2>Video Studio</h2>
+  <h2>Video</h2>
   <p>Color y recorte de clips</p>
 
   <label class="upload-area">
@@ -418,7 +420,7 @@
 
 <section id="reels" class="page">
 
-  <h2>Reel Studio</h2>
+  <h2>Crear</h2>
 
   <p>Primera versión: prepara un clip vertical 9:16.</p>
 
@@ -463,45 +465,45 @@
   </button>
 
   <button onclick="openSection('reels')">
-    <span>▣</span>Reels
+    <span>▣</span>Crear
   </button>
 
 </nav>
 
-<script src="app.js?v=2702"></script>
+<script src="ocean-ui.js?v=1"></script>
+<script src="app.js?v=2703"></script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-<script src="video-pro.js?v=312"></script>
-<script src="cinema-engine.js?v=321"></script>
-<script src="gallery-pro.js?v=341"></script>
-<script src="watermark-pro.js?v=361"></script>
+<script src="video-pro.js?v=313"></script>
+<script src="cinema-engine.js?v=322"></script>
+<script src="gallery-pro.js?v=342"></script>
+<script src="watermark-pro.js?v=362"></script>
 
-<script type="module" src="cloud-connect.js?v=352"></script>
-<script type="module" src="cloud-sync.js?v=363"></script>
+<script type="module" src="cloud-connect.js?v=353"></script>
+<script type="module" src="cloud-sync.js?v=364"></script>
 
 <script src="signature.js?v=422"></script>
 <script src="final-touch.js?v=430"></script>
 
-<script src="photography-pro.js?v=612"></script>
+<script src="photography-pro.js?v=613"></script>
 <script src="photo-speed.js?v=511"></script>
 
-<script src="reel-studio.js?v=720"></script>
-  <!-- <script src="reel-studio.js?v=720"></script> -->
-<script src="studio-connect.js?v=800"></script>
+<script src="reel-studio.js?v=721"></script>
+<script src="studio-connect.js?v=801"></script>
 
-<script type="module" src="wanders-ai.js?v=2001"></script>
-  <script src="photo-mobile.js?v=552"></script>
+<script type="module" src="wanders-ai.js?v=2002"></script>
+  <script src="photo-mobile.js?v=553"></script>
   <script src="library-pro.js?v=2501"></script>
 <script src="media-explorer.js?v=1301"></script>
 <script src="memory-organizer.js?v=2101"></script>
   <script src="smart-cleanup.js?v=1601"></script>
   <script src="library-simple.js?v=1901"></script>
-  <script src="photo-engine.js?v=612"></script>
+  <script src="photo-engine.js?v=613"></script>
   <script src="ocean-video-id.js?v=100"></script>
 <script src="photo-fit.js?v=100"></script>
-  <script src="creator-hub.js?v=120"></script>
-  <script src="guia.js?v=103"></script>
+  <script src="creator-hub.js?v=121"></script>
+  <script src="guia.js?v=104"></script>
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {

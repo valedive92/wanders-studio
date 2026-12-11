@@ -1229,76 +1229,12 @@
 
   }
 
-  function renameAccesses() {
-
-    const home = $("home");
-
-    if (home) {
-
-      home.querySelectorAll(
-        "h2,h3,h4,strong,span,p"
-      ).forEach(node => {
-
-        if (
-          node.children.length === 0 &&
-          node.textContent.trim() ===
-          "Reel Studio"
-        ) {
-
-          node.textContent = "Creator Hub";
-
-        }
-
-        if (
-          node.children.length === 0 &&
-          node.textContent.trim() ===
-          "Crea y comparte"
-        ) {
-
-          node.textContent =
-            "Edita, comparte y guarda";
-
-        }
-
-      });
-
-    }
-
-    document.querySelectorAll(
-      ".bottom-nav button"
-    ).forEach(button => {
-
-      if (
-        button.textContent.trim().endsWith("Reels")
-      ) {
-
-        const walker = document.createTreeWalker(
-          button, NodeFilter.SHOW_TEXT
-        );
-
-        let node;
-
-        while ((node = walker.nextNode())) {
-
-          node.nodeValue =
-            node.nodeValue.replace(
-              /\bReels\b/g, "Crear"
-            );
-
-        }
-
-      }
-
-    });
-
-  }
-
   // ========================================
   // WANDERS — DIRECT EXPORT CONNECTION
   // ========================================
 
   window.wandersReceiveEdition = function (
-    blob, filename, origin = "Magic Edit"
+    blob, filename, origin = "Foto"
   ) {
 
     if (busy) {
@@ -1463,8 +1399,8 @@
             <option>CapCut</option>
             <option>Edits</option>
             <option>Instagram</option>
-            <option>Magic Edit</option>
-            <option>Video Studio</option>
+            <option>Foto</option>
+            <option>Video</option>
             <option>Otro editor</option>
 
           </select>
@@ -1641,8 +1577,6 @@
       renderRemote();
 
     };
-
-    renameAccesses();
 
     updateSelection();
 

@@ -863,7 +863,7 @@ function inspectVideo(url) {
         <div class="wrTop">
           <div>
             <small>WANDERS CREATOR STUDIO</small>
-            <h2>Reel Studio</h2>
+            <h2>Crear</h2>
           </div>
 
           <button id="wrExport" class="wrPrimary">

@@ -395,7 +395,7 @@
           Cambiar foto
         </button>
 
-        <strong>Magic Edit</strong>
+        <strong>Foto</strong>
 
         <button
           class="mobile-export"

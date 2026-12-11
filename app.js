@@ -508,7 +508,7 @@ allSliders.forEach(input => {
   value.id = input.id + "Value";
 
   value.style.cssText =
-    "float:right;color:#46d9cc;font-weight:600;";
+    "float:right;color:#A4C3AD;font-weight:600;";
 
   input.parentElement.insertBefore(value, input);
 
@@ -762,9 +762,9 @@ function openManualCrop() {
     width:min(94vw,950px);
     max-height:95vh;
     overflow:auto;
-    background:#102d3d;
-    color:white;
-    border:1px solid #62dad5;
+    background:#101D20;
+    color:#F4F3EE;
+    border:1px solid #A4C3AD;
     border-radius:20px;
     padding:20px;
   `;
@@ -806,8 +806,8 @@ function openManualCrop() {
   frame.style.cssText = `
     position:absolute;
     box-sizing:border-box;
-    border:2px solid #62dad5;
-    box-shadow:0 0 0 2000px rgba(0,0,0,.55);
+    border:2px solid #A4C3AD;
+    box-shadow:0 0 0 2000px rgba(16,29,32,.55);
     cursor:move;
     touch-action:none;
   `;
@@ -840,7 +840,7 @@ function openManualCrop() {
       width:22px;
       height:22px;
       border-radius:50%;
-      background:#62dad5;
+      background:#A4C3AD;
       touch-action:none;
       cursor:crosshair;
     `;
@@ -1251,7 +1251,7 @@ let photos = 0;
       card.dataset.fileId = file.id;
 
       card.style.cssText =
-        "padding:12px;border-radius:16px;background:#102d3d;overflow:hidden;";
+        "padding:12px;border-radius:16px;background:#101D20;overflow:hidden;";
 
       if (file.thumbnailLink) {
 
@@ -1471,7 +1471,7 @@ async function openDrivePhoto(file, edit) {
     const dialog = document.createElement("dialog");
 
     dialog.style.cssText =
-      "width:min(92vw,900px);max-height:90vh;background:#102d3d;color:white;border:1px solid #427386;border-radius:20px;padding:20px;overflow:auto;";
+      "width:min(92vw,900px);max-height:90vh;background:#101D20;color:#F4F3EE;border:1px solid #648C76;border-radius:20px;padding:20px;overflow:auto;";
 
     const title = document.createElement("h3");
 
@@ -1487,7 +1487,7 @@ async function openDrivePhoto(file, edit) {
 
     const editButton = document.createElement("button");
 
-    editButton.textContent = "✦ Editar en Magic Edit";
+    editButton.textContent = "✦ Editar en Foto";
 
     editButton.className = "primary";
 

@@ -82,9 +82,9 @@ function installStyles() {
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: #173e50;
-      color: #62dad5;
-      border: 1px solid #62dad5;
+      background: #183B40;
+      color: #A4C3AD;
+      border: 1px solid #A4C3AD;
       cursor: pointer;
       font-size: 18px;
       font-weight: 600;
@@ -105,7 +105,7 @@ function installStyles() {
       position: fixed;
       inset: 0;
       z-index: 99999;
-      background: rgba(0,12,20,.75);
+      background: rgba(16,29,32,.75);
       backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
@@ -123,30 +123,30 @@ function installStyles() {
       max-width: 420px;
       max-height: 90vh;
       overflow: auto;
-      background: #102f40;
-      color: #f2f8fa;
-      border: 1px solid #315566;
+      background: #183B40;
+      color: #F4F3EE;
+      border: 1px solid #648C76;
       border-radius: 24px;
       padding: 26px;
       box-sizing: border-box;
       font-family: inherit;
-      box-shadow: 0 20px 80px rgba(0,0,0,.4);
+      box-shadow: 0 20px 80px rgba(16,29,32,.4);
     }
 
     #wcPanel h2 {
       margin: 10px 0;
       font-size: 27px;
-      color: white;
+      color: #F4F3EE;
     }
 
     #wcPanel p {
       font-size: 13px;
-      color: #a8c4d0;
+      color: #A4C3AD;
       line-height: 1.6;
     }
 
     .wcEyebrow {
-      color: #62dad5;
+      color: #A4C3AD;
       font-size: 10px;
       letter-spacing: 2px;
       font-weight: 600;
@@ -156,7 +156,7 @@ function installStyles() {
       float: right;
       border: 0;
       background: transparent;
-      color: white;
+      color: #F4F3EE;
       font-size: 23px;
       cursor: pointer;
     }
@@ -170,14 +170,14 @@ function installStyles() {
       font-family: inherit;
       font-size: 14px;
       font-weight: 600;
-      border: 1px solid #315566;
-      background: #173e50;
-      color: white;
+      border: 1px solid #648C76;
+      background: #183B40;
+      color: #F4F3EE;
     }
 
     #wcPanel .wcPrimary {
-      background: #62dad5;
-      color: #071c29;
+      background: #A4C3AD;
+      color: #101D20;
     }
 
     #wcPanel button:disabled {
@@ -192,7 +192,7 @@ function installStyles() {
       object-fit: cover;
       margin: 15px auto;
       display: block;
-      border: 2px solid #62dad5;
+      border: 2px solid #A4C3AD;
     }
 
     #wcPanel [hidden] {
@@ -201,27 +201,27 @@ function installStyles() {
 
     .wcInfo {
       padding: 14px;
-      border: 1px solid #315566;
+      border: 1px solid #648C76;
       border-radius: 12px;
       margin: 12px 0;
-      background: #071c29;
+      background: #101D20;
     }
 
     .wcInfo span {
       display: block;
       font-size: 11px;
-      color: #91b0bf;
+      color: #A4C3AD;
       margin-bottom: 6px;
     }
 
     .wcInfo strong {
-      color: #62dad5;
+      color: #A4C3AD;
       font-size: 13px;
       overflow-wrap: anywhere;
     }
 
     #wcStatus {
-      color: #62dad5;
+      color: #A4C3AD;
       font-size: 12px;
       margin-top: 15px;
       overflow-wrap: anywhere;

@@ -337,14 +337,14 @@ function installInterface() {
   panel.style.cssText = `
     margin:18px 0;
     padding:18px;
-    background:#102f40;
-    border:1px solid #315566;
+    background:#183B40;
+    border:1px solid #648C76;
     border-radius:16px;
   `;
 
   panel.innerHTML = `
     <div style="
-      color:#62dad5;
+      color:#A4C3AD;
       font-size:10px;
       letter-spacing:2px;
     ">
@@ -355,7 +355,7 @@ function installInterface() {
       ☁ Wanders Cloud
     </h3>
 
-    <p style="font-size:13px;color:#91b0bf">
+    <p style="font-size:13px;color:#A4C3AD">
       Tu organización, en todos tus dispositivos.
     </p>
 
@@ -375,7 +375,7 @@ function installInterface() {
     </div>
 
     <div id="wcsStatus" style="
-      color:#62dad5;
+      color:#A4C3AD;
       font-size:12px;
     ">
       Comprobando sesión...
