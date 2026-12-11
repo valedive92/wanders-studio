@@ -9,7 +9,7 @@
 
   const $ = id => document.getElementById(id);
 
-  const KEYS = ["wanders-gallery-pro-v1", "wanders-watermark-v1"];
+  const KEYS = ["wanders-gallery-pro-v1", "wanders-watermark-v1", "wanders-hidden-folders-v1", "wanders-hide-shared-v1", "wanders-hidden-files-v1"];
   const FOLDER_PATH = ["Wanders Studio", "Respaldos"];
   const LAST = "wanders-backup-last-v1";
   const SAFETY = "wanders-before-restore-v1";

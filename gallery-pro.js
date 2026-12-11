@@ -69,6 +69,339 @@
   }
 
   let data = readStorage();
+
+  // ==========================================
+  // CARPETAS OCULTAS (solo en Mi colección)
+  // ==========================================
+
+  const HIDDEN_KEY = "wanders-hidden-folders-v1";
+  const SHARED_KEY = "wanders-hide-shared-v1";
+  const HIDDEN_FILES_KEY = "wanders-hidden-files-v1";
+
+  const readHiddenFiles = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(HIDDEN_FILES_KEY));
+      return Array.isArray(list) ? list : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const writeHiddenFiles = list => {
+    try { localStorage.setItem(HIDDEN_FILES_KEY, JSON.stringify(list)); } catch (_) {}
+  };
+
+  const hideShared = () => {
+    try { return localStorage.getItem(SHARED_KEY) === "1"; } catch (_) { return false; }
+  };
+
+  function readHidden() {
+    try {
+      const list = JSON.parse(localStorage.getItem(HIDDEN_KEY));
+      return Array.isArray(list) ? list : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeHidden(list) {
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  // Un archivo se oculta si su carpeta, o cualquier carpeta que la contiene, está oculta.
+  function inHiddenFolder(id) {
+    const hidden = readHidden();
+
+    if (!hidden.length) return false;
+
+    const seen = new Set();
+    const stack = [...(fileFolders[id] || [])];
+
+    while (stack.length) {
+      const parent = stack.pop();
+
+      if (seen.has(parent)) continue;
+
+      seen.add(parent);
+
+      if (hidden.includes(parent)) return true;
+
+      stack.push(...(fileFolders[parent] || []));
+    }
+
+    return false;
+  }
+
+  function simpleModal(title, bodyNode, buttons) {
+    const overlay = document.createElement("div");
+    const box = document.createElement("div");
+    const h = document.createElement("h3");
+    const actions = document.createElement("div");
+
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:9999;background:rgba(16,29,32,.55);" +
+      "display:flex;align-items:center;justify-content:center;padding:16px;";
+    box.style.cssText =
+      "background:#F4F3EE;color:#183B40;border-radius:20px;padding:20px;" +
+      "width:100%;max-width:440px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:12px;";
+    h.style.margin = "0";
+    h.textContent = title;
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+
+    buttons.forEach(([label, primary, fn]) => {
+      const b = document.createElement("button");
+
+      b.type = "button";
+      b.textContent = label;
+      b.style.cssText =
+        "flex:1;padding:12px;border-radius:12px;font:inherit;" +
+        (primary
+          ? "border:0;background:#183B40;color:#F4F3EE;"
+          : "border:1px solid #A4C3AD;background:#F4F3EE;color:#183B40;");
+      b.onclick = () => { overlay.remove(); fn && fn(); };
+      actions.appendChild(b);
+    });
+
+    box.append(h, bodyNode, actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }
+
+  function folderPath(id, depth = 0) {
+    const folder = folders.find(f => f.id === id);
+
+    if (!folder || depth > 8) return "";
+
+    const parent = (fileFolders[id] || [])[0];
+    const up = parent ? folderPath(parent, depth + 1) : "";
+
+    return (up ? up + " / " : "") + folder.name;
+  }
+
+  async function showDetails() {
+    const ids = [...selected].slice(0, 5);
+
+    if (!ids.length) return;
+
+    const body = document.createElement("div");
+
+    body.style.cssText = "display:grid;gap:10px;font-size:14px;";
+    body.textContent = "Consultando Drive…";
+    simpleModal("Detalles del archivo", body, [["Cerrar", true]]);
+
+    const rows = [];
+
+    for (const id of ids) {
+      try {
+        const response = await driveFetch(
+          "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) +
+          "?fields=" + encodeURIComponent(
+            "id,name,mimeType,size,createdTime,ownedByMe,owners(displayName,emailAddress)," +
+            "parents,appProperties,originalFilename,imageMediaMetadata(cameraModel,width,height)"
+          )
+        );
+        const f = await response.json();
+        const place = (f.parents || []).map(p => folderPath(p) || "(carpeta compartida o no visible)").join(", ");
+        const owner = (f.owners || []).map(o => o.emailAddress || o.displayName).join(", ");
+
+        rows.push([
+          f.name,
+          "Tipo: " + f.mimeType,
+          "Tamaño: " + (f.size ? (f.size / 1048576).toFixed(2) + " MB" : "—"),
+          "Creado: " + (f.createdTime || "").slice(0, 10),
+          "Carpeta: " + (place || "Mi unidad (sin carpeta)"),
+          "Dueño: " + (f.ownedByMe === false ? "otra persona · " : "tú · ") + (owner || "—"),
+          f.imageMediaMetadata?.cameraModel ? "Cámara: " + f.imageMediaMetadata.cameraModel : "Cámara: sin datos (no parece foto tomada con cámara)"
+        ]);
+      } catch (error) {
+        rows.push([id, "No se pudo consultar: " + error.message]);
+      }
+    }
+
+    body.replaceChildren();
+
+    rows.forEach(lines => {
+      const card = document.createElement("div");
+
+      card.style.cssText = "border:1px solid #A4C3AD;border-radius:12px;padding:10px 12px;display:grid;gap:2px;";
+      lines.forEach((line, i) => {
+        const p = document.createElement("div");
+
+        p.textContent = line;
+        p.style.overflowWrap = "anywhere";
+        if (i === 0) p.style.fontWeight = "700";
+        card.appendChild(p);
+      });
+      body.appendChild(card);
+    });
+  }
+
+  function dropCards(ids) {
+    const set = new Set(ids);
+
+    getCards().forEach(card => {
+      if (set.has(card.dataset.fileId)) card.remove();
+    });
+
+    ids.forEach(id => selected.delete(id));
+    refresh();
+  }
+
+  function deleteSelected() {
+    const ids = [...selected];
+
+    if (!ids.length) return;
+
+    const note = document.createElement("p");
+
+    note.style.margin = "0";
+    note.textContent =
+      ids.length + " archivo(s) irán a la papelera de Google Drive, donde puedes recuperarlos durante 30 días. " +
+      "Si Wanders no tiene permiso para borrar alguno (solo puede borrar lo que él mismo creó), " +
+      "te lo diré y podrás ocultarlo de Mi colección.";
+
+    simpleModal("¿Eliminar archivos?", note, [
+      ["Cancelar", false],
+      ["Mover a la papelera", true, async () => {
+        const done = [];
+        const failed = [];
+
+        status("Moviendo a la papelera…");
+
+        for (const id of ids) {
+          try {
+            await driveFetch(
+              "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id),
+              {
+                method: "PATCH",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({trashed: true})
+              }
+            );
+            done.push(id);
+          } catch (error) {
+            failed.push(id);
+          }
+        }
+
+        dropCards(done);
+
+        if (done.length) status("✓ " + done.length + " archivo(s) en la papelera de Drive.");
+
+        if (failed.length) {
+          const msg = document.createElement("p");
+
+          msg.style.margin = "0";
+          msg.textContent =
+            failed.length + " archivo(s) no se pudieron borrar desde Wanders (no los creó Wanders). " +
+            "Puedes borrarlos desde Google Drive, o solo ocultarlos de Mi colección (no se borra nada).";
+
+          simpleModal("No se pudieron borrar", msg, [
+            ["Dejarlos", false],
+            ["Ocultar de Mi colección", true, () => {
+              writeHiddenFiles([...new Set([...readHiddenFiles(), ...failed])]);
+              dropCards(failed);
+              status("✓ " + failed.length + " archivo(s) ocultos de Mi colección.");
+            }]
+          ]);
+        }
+      }]
+    ]);
+  }
+
+  function openFolderPicker() {
+    const hidden = new Set(readHidden());
+    const overlay = document.createElement("div");
+
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:9999;background:rgba(16,29,32,.55);" +
+      "display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    const box = document.createElement("div");
+
+    box.style.cssText =
+      "background:#F4F3EE;color:#183B40;border-radius:20px;padding:20px;" +
+      "width:100%;max-width:440px;max-height:80vh;display:flex;flex-direction:column;gap:12px;";
+
+    box.innerHTML =
+      '<h3 style="margin:0">Carpetas en Mi colección</h3>' +
+      '<p style="margin:0;font-size:14px">Quita la palomita de las carpetas que no quieres ver aquí (por ejemplo, fotos de tu celular). No se borra nada de Drive.</p>';
+
+    const list = document.createElement("div");
+
+    list.style.cssText = "overflow:auto;display:grid;gap:6px;";
+
+    const sharedRow = document.createElement("label");
+    const sharedCheck = document.createElement("input");
+
+    sharedRow.style.cssText =
+      "display:flex;gap:10px;align-items:center;padding:10px 12px;" +
+      "border:1px solid #648C76;border-radius:12px;cursor:pointer;font-weight:600;";
+    sharedCheck.type = "checkbox";
+    sharedCheck.checked = !hideShared();
+    sharedRow.append(sharedCheck, document.createTextNode("Archivos que otras personas compartieron conmigo"));
+    list.appendChild(sharedRow);
+
+    const hiddenCount = readHiddenFiles().length;
+
+    if (hiddenCount) {
+      const restore = document.createElement("button");
+
+      restore.type = "button";
+      restore.textContent = "Volver a mostrar " + hiddenCount + " archivo(s) ocultados";
+      restore.style.cssText =
+        "padding:10px 12px;border-radius:12px;border:1px solid #648C76;background:#F4F3EE;color:#183B40;font:inherit;";
+      restore.onclick = () => {
+        writeHiddenFiles([]);
+        restore.remove();
+        status("✓ Archivos ocultos restaurados. Toca “Actualizar biblioteca” para verlos.");
+      };
+      list.appendChild(restore);
+    }
+
+    folders.forEach(folder => {
+      const row = document.createElement("label");
+      const check = document.createElement("input");
+
+      row.style.cssText =
+        "display:flex;gap:10px;align-items:center;padding:10px 12px;" +
+        "border:1px solid #A4C3AD;border-radius:12px;cursor:pointer;";
+      check.type = "checkbox";
+      check.checked = !hidden.has(folder.id);
+      check.onchange = () => {
+        check.checked ? hidden.delete(folder.id) : hidden.add(folder.id);
+      };
+      row.append(check, document.createTextNode(folder.name));
+      list.appendChild(row);
+    });
+
+    const actions = document.createElement("div");
+    const save = document.createElement("button");
+    const cancel = document.createElement("button");
+
+    actions.style.cssText = "display:flex;gap:8px;";
+    save.type = cancel.type = "button";
+    save.textContent = "Guardar";
+    cancel.textContent = "Cancelar";
+    save.style.cssText =
+      "flex:1;padding:12px;border-radius:12px;border:0;background:#183B40;color:#F4F3EE;font:inherit;";
+    cancel.style.cssText =
+      "flex:1;padding:12px;border-radius:12px;border:1px solid #A4C3AD;background:#F4F3EE;color:#183B40;font:inherit;";
+    cancel.onclick = () => overlay.remove();
+    save.onclick = () => {
+      writeHidden([...hidden]);
+      try { localStorage.setItem(SHARED_KEY, sharedCheck.checked ? "0" : "1"); } catch (_) {}
+      overlay.remove();
+      applyFilters();
+      status("✓ Carpetas actualizadas en Mi colección.");
+    };
+    actions.append(cancel, save);
+    box.append(list, actions);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }
   window.wandersRefreshGallery = function () {
   data = readStorage();
   selected.clear();
@@ -268,6 +601,8 @@
       .sg-section-title {
 
         display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
         justify-content: space-between;
         align-items: center;
         margin: 20px 0 12px;
@@ -672,6 +1007,10 @@
           Actualizar carpetas
         </button>
 
+        <button id="sgPickFolders">
+          Elegir carpetas
+        </button>
+
       </div>
 
       <select id="sgFolder">
@@ -700,6 +1039,14 @@
 
           <button id="sgRemoveFromAlbum">
             Quitar del álbum
+          </button>
+
+          <button id="sgDetails">
+            Detalles
+          </button>
+
+          <button id="sgDelete">
+            Eliminar
           </button>
 
           <button id="sgClearSelection">
@@ -764,6 +1111,8 @@
 
     $("sgLoadFolders").onclick = loadFolders;
 
+    $("sgPickFolders").onclick = openFolderPicker;
+
     $("sgAddToAlbum").onclick = addToAlbum;
 
     $("sgTagSelected").onclick = () => {
@@ -774,6 +1123,10 @@
 
 
     $("sgRemoveFromAlbum").onclick = removeFromAlbum;
+
+    $("sgDetails").onclick = showDetails;
+
+    $("sgDelete").onclick = deleteSelected;
 
     $("sgClearSelection").onclick = () => {
 
@@ -1618,6 +1971,8 @@
   // ==========================================
 
   function applyFilters() {
+
+    const hiddenFiles = new Set(readHiddenFiles());
     
     // WANDERS — CERRAR ÁLBUM
 
@@ -1738,6 +2093,8 @@
 
       }
 
+      if (hiddenFiles.has(id)) show = false;
+
       if (album) {
 
         show = show && album.files.includes(id);
@@ -1749,6 +2106,14 @@
         show = show &&
 
           (fileFolders[id] || []).includes(currentFolder);
+
+      } else if (!album && !search) {
+
+        if (hideShared() && card.dataset.shared === "1") show = false;
+
+
+        // Vista general: no mostrar carpetas que elegiste ocultar.
+        show = show && !inHiddenFolder(id);
 
       }
 

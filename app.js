@@ -1092,7 +1092,7 @@ async function loadDriveGallery() {
 
         q:"trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
 
-        fields:"nextPageToken,files(id,name,mimeType,size,thumbnailLink,webViewLink)",
+        fields:"nextPageToken,files(id,name,mimeType,size,thumbnailLink,webViewLink,ownedByMe)",
 
         pageSize:"1000",
 
@@ -1148,6 +1148,8 @@ let photos = 0;
       card.dataset.type = isPhoto ? "image" : "video";
 
       card.dataset.fileId = file.id;
+
+      card.dataset.shared = file.ownedByMe === false ? "1" : "";
 
       card.style.cssText =
         "padding:12px;border-radius:16px;background:#101D20;overflow:hidden;";
