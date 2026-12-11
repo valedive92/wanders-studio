@@ -446,13 +446,94 @@ memories = [...grouped.values()].map(memory => ({
   }
 
   // Título corto: una tarjeta puede reunir varios viajes.
+  // El nombre y el año que tú escribes (guardados en Drive) mandan.
   function tripTitle(memory) {
+    const own = memory.appProperties?.memory_name;
+
+    if (own) return own;
+
     const trips = memory.trips?.length ? memory.trips : [memory.trip];
 
     return trips.length > 1
       ? trips[0] + " + " + (trips.length - 1) +
         (trips.length === 2 ? " viaje más" : " viajes más")
       : trips[0];
+  }
+
+  function memoryYear(memory) {
+    return memory.appProperties?.memory_year || memory.year;
+  }
+
+  function showMemoryHeader(memory) {
+    $("wmoMemoryTitle").textContent =
+      tripTitle(memory) + " · " + memory.camera;
+
+    $("wmoMemoryInfo").textContent =
+      (memory.trips?.length > 1 && !memory.appProperties?.memory_name
+        ? memory.trips.join(", ") + " · " : "") +
+      memoryYear(memory) + " · " +
+      items.length + " originales visibles";
+  }
+
+  async function editMemory() {
+    if (!activeMemory) return;
+
+    const memory = activeMemory;
+    const expected = activeToken;
+
+    const name = prompt(
+      "Nombre de esta memoria (déjalo vacío para el nombre automático):",
+      memory.appProperties?.memory_name || ""
+    );
+
+    if (name === null) return;
+
+    const year = prompt(
+      "Año de esta memoria (déjalo vacío para el automático):",
+      memory.appProperties?.memory_year || memory.year
+    );
+
+    if (year === null) return;
+
+    const cleanName = name.trim();
+    const cleanYear = year.trim();
+
+    if (
+      new TextEncoder().encode("memory_name" + cleanName).length > 124 ||
+      new TextEncoder().encode("memory_year" + cleanYear).length > 124
+    ) {
+      alert("Elige un nombre o año más corto.");
+      return;
+    }
+
+    try {
+      const updated = await request(
+        API + "/" + encodeURIComponent(memory.id) +
+        "?fields=id,appProperties",
+        {
+          method: "PATCH",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            appProperties: {
+              memory_name: cleanName || null,
+              memory_year: cleanYear && cleanYear !== memory.year
+                ? cleanYear : null
+            }
+          })
+        },
+        expected
+      );
+
+      memory.appProperties = updated.appProperties || {};
+
+      renderMemories();
+
+      if (activeMemory?.id === memory.id) showMemoryHeader(memory);
+
+      status("Nombre y año guardados en Google Drive.");
+    } catch (error) {
+      status("No se guardó: " + error.message);
+    }
   }
 
   function renderMemories() {
@@ -475,7 +556,7 @@ memories = [...grouped.values()].map(memory => ({
 
       detail.textContent =
         memory.camera + " · SD " +
-        memory.name + " · " + memory.year;
+        memory.name + " · " + memoryYear(memory);
 
       button.append(title,detail);
 
@@ -573,13 +654,7 @@ const files = [...uniqueFiles.values()];
           .includes(mediaType(file))
       );
 
-      $("wmoMemoryTitle").textContent =
-        tripTitle(memory) + " · " + memory.camera;
-
-      $("wmoMemoryInfo").textContent =
-        (memory.trips?.length > 1 ? memory.trips.join(", ") + " · " : "") +
-        items.length + " originales visibles · " +
-        files.length + " archivos respaldados";
+      showMemoryHeader(memory);
 
       $("wmoWorkspace").hidden = false;
 
@@ -2391,6 +2466,8 @@ function installSelection() {
 
         <p id="wmoMemoryInfo"></p>
 
+        <button id="wmoEditMemory">✎ Editar nombre y año</button>
+
         <h3>Carpetas por fecha</h3>
 
         <div id="wmoFolders"></div>
@@ -2482,6 +2559,7 @@ editOriginal.style.cssText = `
 $("wmoDownload").before(editOriginal);
 
     $("wmoLoad").onclick = loadMemories;
+    $("wmoEditMemory").onclick = editMemory;
 
     $("wmoCheckQuota").onclick = quota;
 
