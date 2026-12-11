@@ -91,20 +91,20 @@
   }
 
   const STEPS = [
-    { icon: "🌊", title: "Bienvenida a Wanders",
+    { icon: "wave", title: "Bienvenida a Wanders",
       text: "Tu estudio para editar, organizar y compartir tus fotos y videos submarinos. En menos de un minuto te muestro cómo usarlo." },
-    { icon: "☁️", title: "1 · Conecta tu Google Drive",
+    { icon: "cloud", title: "1 · Conecta tu Google Drive",
       text: "Entra a Galería y conecta Google Drive. Así Wanders puede mostrar tus fotos y videos y guardar tus ediciones.",
       go: ["library", "Ir a Galería"] },
-    { icon: "✦", title: "2 · Edita una foto",
+    { icon: "sparkle", title: "2 · Edita una foto",
       text: "Elige una foto y toca “Auto Edit”: corrige el color del agua por ti. Después afina con los deslizadores y usa “Antes / Después” para comparar. Dentro de Foto hay una guía que explica cada ajuste.",
       go: ["editor", "Ir a Foto"] },
-    { icon: "📅", title: "3 · Encuentra tus recuerdos",
+    { icon: "calendar", title: "3 · Encuentra tus recuerdos",
       text: "En Galería tus archivos se agrupan por el día en que los tomaste, y puedes ponerle nombre a cada día, por ejemplo “Inmersión en Cozumel”." },
-    { icon: "🎬", title: "4 · Crea y comparte",
+    { icon: "film", title: "4 · Crea y comparte",
       text: "En la pestaña Crear elige fotos o videos y compártelos a CapCut, Edits o Instagram. Al terminar, importa tu edición y guárdala en Drive dentro de un proyecto con el nombre que quieras.",
       go: ["reels", "Ir a Crear"] },
-    { icon: "📱", title: "Úsala como app",
+    { icon: "phone", title: "Úsala como app",
       text: "En iPhone o iPad, abre Wanders en Safari, toca Compartir y elige “Añadir a pantalla de inicio”. Después ábrela siempre desde su ícono. Podrás volver a ver esta guía en Mi perfil." }
   ];
 
@@ -130,7 +130,7 @@
 
     overlay.innerHTML = `
       <div class="wg-modal" role="dialog" aria-modal="true" aria-labelledby="wgTitle">
-        <div class="wg-icon" aria-hidden="true">${step.icon}</div>
+        <div class="wg-icon" aria-hidden="true">${window.WandersIcons.svg(step.icon, 40)}</div>
         <h2 id="wgTitle"></h2>
         <p id="wgText"></p>
         <div class="wg-dots" aria-hidden="true">${dots}</div>

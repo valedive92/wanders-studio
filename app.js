@@ -1200,8 +1200,9 @@ img.decoding = "async";
 
       const name = document.createElement("p");
 
-      name.textContent =
-        (isPhoto ? "📷 " : "🎬 ") + file.name;
+      window.WandersIcons.label(
+        name, isPhoto ? "camera" : "film", file.name
+      );
 
       name.style.overflowWrap = "anywhere";
 
@@ -1422,7 +1423,7 @@ async function openDrivePhoto(file, edit) {
 
       const identifyButton = document.createElement("button");
 
-      identifyButton.textContent = "🐠 ¿Qué animal es?";
+      window.WandersIcons.label(identifyButton, "fish", "¿Qué animal es?");
 
       identifyButton.onclick = () => {
 

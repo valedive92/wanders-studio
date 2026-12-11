@@ -34,6 +34,16 @@ function period(dates) {
   return first === last ? first : first + " – " + last;
 }
 
+const ICON = path =>
+  '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#183B40" ' +
+  'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  path + "</svg>";
+
+const FISH = ICON('<path d="M2 12c3-6 9-8 13-3l5-3v12l-5-3c-4 5-10 3-13-3z"/><circle cx="7.5" cy="11" r=".9"/>');
+const BULB = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#648C76" stroke-width="1.8" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px">' +
+  '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
+
 const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:#F4F3EE;color:#101D20;font-family:Montserrat,system-ui,sans-serif;line-height:1.5}
@@ -83,12 +93,12 @@ export function buildLogbook({title, owner, trips}) {
       }).join("");
 
       return `<article class="sp">
-<div class="ph">${sp.thumb ? `<img src="${esc(sp.thumb)}" alt="${esc(sp.common)}">` : "🐠"}</div>
+<div class="ph">${sp.thumb ? `<img src="${esc(sp.thumb)}" alt="${esc(sp.common)}">` : FISH}</div>
 <div><h3>${esc(sp.common)}</h3>${clean(sp.scientific) ? `<em>${esc(sp.scientific)}</em>` : ""}
 ${clean(sp.category) ? `<span class="tag">${esc(sp.category)}</span>` : ""}${clean(sp.family) ? `<span class="tag">${esc(sp.family)}</span>` : ""}
 ${clean(sp.habitat) ? `<p><b>Hábitat:</b> ${esc(sp.habitat)}</p>` : ""}
 <ul>${lines}</ul>
-${clean(sp.curiosity) ? `<p>💡 ${esc(sp.curiosity)}</p>` : ""}</div></article>`;
+${clean(sp.curiosity) ? `<p>${BULB} ${esc(sp.curiosity)}</p>` : ""}</div></article>`;
     }).join("");
 
     return `<section class="trip"><h2>${esc(trip.place)}</h2>

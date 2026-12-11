@@ -982,7 +982,7 @@
 
       } else {
 
-        cover.textContent = "🌊";
+        window.WandersIcons.label(cover, "wave", "");
 
       }
 
@@ -1587,7 +1587,7 @@
 
         option.value = folder.id;
 
-        option.textContent = "📁 " + folder.name;
+        option.textContent = folder.name;
 
         select.appendChild(option);
 

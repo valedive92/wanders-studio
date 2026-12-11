@@ -169,7 +169,7 @@
 
       const play = document.createElement("span");
       play.className = "wme-play";
-      play.textContent = "▶";
+      play.innerHTML = window.WandersIcons.svg("play");
       preview.appendChild(play);
 
     } else {

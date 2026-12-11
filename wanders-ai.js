@@ -16,7 +16,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from
 "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
 import { createMarineStore } from "./marine-store.js?v=3";
-import { buildLogbook } from "./bitacora.js?v=2";
+import { buildLogbook } from "./bitacora.js?v=3";
 
 const $ = id => document.getElementById(id);
 
@@ -1157,7 +1157,9 @@ function dateText(item) {
 }
 
 function thumbBox(item, className) {
-  const box = el("div", "🐠", className || "waiThumb");
+  const box = el("div", undefined, className || "waiThumb");
+
+  box.innerHTML = window.WandersIcons.svg("fish", 26);
 
   if (store) {
     store.thumbURL(item).then(url => {
@@ -2615,11 +2617,11 @@ function buildPage() {
 
       <div class="marineSync">
         <p id="marineSyncStatus" role="status"></p>
-        <button id="marineSync">☁ Sincronizar con Drive</button>
+        <button id="marineSync">${window.WandersIcons.svg("cloud")}Sincronizar con Drive</button>
       </div>
 
       <div class="marineLog">
-        <h3>📖 Bitácora de buceo</h3>
+        <h3>${window.WandersIcons.svg("book")}Bitácora de buceo</h3>
         <p>Una página con tus avistamientos, agrupada por destino y especie.</p>
         <select id="marineLogScope" aria-label="Qué incluir"></select>
         <button id="marineLogMake">Crear bitácora</button>

@@ -1201,7 +1201,7 @@ async function connected17Edit(file, expected) {
 
     const button = document.createElement("button");
 
-    button.textContent = "🐠 ¿Qué animal es?";
+    window.WandersIcons.label(button, "fish", "¿Qué animal es?");
 
     const info = document.createElement("p");
 
@@ -1213,7 +1213,7 @@ async function connected17Edit(file, expected) {
 
     const shot = document.createElement("button");
 
-    shot.textContent = "📷 Usar una captura";
+    window.WandersIcons.label(shot, "camera", "Usar una captura");
     shot.style.marginLeft = "8px";
 
     const picker = document.createElement("input");
@@ -1261,7 +1261,7 @@ async function connected17Edit(file, expected) {
       info.textContent =
         "Este video no se pudo abrir aquí. Ábrelo con “Abrir original " +
         "en Drive”, toma una captura de pantalla cuando se vea el animal " +
-        "y toca “📷 Usar una captura”.";
+        "y toca “Usar una captura”.";
     }
 
     button.onclick = () => {
@@ -2539,7 +2539,7 @@ function installSelection() {
 
         <div class="wmo-controls">
           <button id="wmoEditMemory">✎ Editar nombre y año</button>
-          <button id="wmoShareMemory">🔗 Compartir enlace</button>
+          <button id="wmoShareMemory">${window.WandersIcons.svg("link")}Compartir enlace</button>
         </div>
 
         <h3>Carpetas por fecha</h3>

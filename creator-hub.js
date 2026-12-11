@@ -754,11 +754,12 @@
         "article", undefined, "wchCard"
       );
 
-      const picture = make(
-        "div",
-        file.mimeType.startsWith("video/")
-          ? "🎬" : "📷",
-        "wchPlaceholder"
+      const picture = make("div", undefined, "wchPlaceholder");
+
+      window.WandersIcons.label(
+        picture,
+        file.mimeType.startsWith("video/") ? "film" : "camera",
+        ""
       );
 
       if (file.thumbnailLink) {

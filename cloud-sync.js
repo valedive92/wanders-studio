@@ -352,7 +352,7 @@ function installInterface() {
     </div>
 
     <h3 style="margin:8px 0">
-      ☁ Wanders Cloud
+      ${window.WandersIcons.svg("cloud")}Wanders Cloud
     </h3>
 
     <p style="font-size:13px;color:#A4C3AD">
