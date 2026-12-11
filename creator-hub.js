@@ -529,6 +529,76 @@
 
   }
 
+  function cleanProject(value) {
+
+    return String(value || "")
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+
+  }
+
+  let projectsToken = null;
+
+  async function refreshProjects() {
+
+    const expected = token();
+
+    const list = $("wchProjectList");
+
+    if (!expected || !list) return;
+
+    try {
+
+      const studio = await getFolder(
+        "Wanders Studio", "root", expected, false
+      );
+
+      const projects = studio
+        ? await getFolder(
+            "Proyectos", studio, expected, false
+          )
+        : null;
+
+      if (!projects) return;
+
+      const folders = await listFiles(
+        "trashed = false and mimeType = '" +
+        FOLDER + "' and '" +
+        escapeQuery(projects) + "' in parents",
+        "id,name",
+        expected
+      );
+
+      check(expected);
+
+      list.replaceChildren();
+
+      folders
+        .map(folder => folder.name)
+        .sort((a, b) => a.localeCompare(b))
+        .forEach(name => {
+
+          const option =
+            document.createElement("option");
+
+          option.value = name;
+
+          list.appendChild(option);
+
+        });
+
+      projectsToken = expected;
+
+    } catch (error) {
+
+      // La lista de proyectos es opcional.
+
+    }
+
+  }
+
   async function saveEditions() {
 
     if (busy || !edited.length) return;
@@ -558,9 +628,33 @@
 
     try {
 
-      const folder = await editsFolder(
-        expected, true
+      const projectName = cleanProject(
+        $("wchProject") ? $("wchProject").value : ""
       );
+
+      let folder;
+
+      if (projectName) {
+
+        const studio = await getFolder(
+          "Wanders Studio", "root", expected, true
+        );
+
+        const projects = await getFolder(
+          "Proyectos", studio, expected, true
+        );
+
+        folder = await getFolder(
+          projectName, projects, expected, true
+        );
+
+      } else {
+
+        folder = await editsFolder(
+          expected, true
+        );
+
+      }
 
       const destinations = {};
 
@@ -589,7 +683,7 @@
               ? "Fotografías editadas"
               : "Videos editados";
 
-          if (!destinations[category]) {
+          if (!projectName && !destinations[category]) {
 
             destinations[category] =
               await getFolder(
@@ -600,7 +694,9 @@
 
           await uploadEdition(
             file,
-            destinations[category],
+            projectName
+              ? folder
+              : destinations[category],
             expected,
             origin
           );
@@ -623,8 +719,15 @@
 
       }
 
+      if (projectName && saved) {
+        refreshProjects();
+      }
+
       status(
-        saved + " ediciones guardadas." +
+        saved + " ediciones guardadas" +
+        (projectName
+          ? " en el proyecto " + projectName
+          : "") + "." +
         (errors.length
           ? " Pendientes: " +
             errors.join(" · ")
@@ -1367,6 +1470,16 @@
           </select>
 
           <input
+            id="wchProject"
+            type="text"
+            list="wchProjectList"
+            placeholder="Proyecto o reel (opcional)"
+            maxlength="80"
+            autocomplete="off">
+
+          <datalist id="wchProjectList"></datalist>
+
+          <input
             id="wchEditedInput"
             type="file"
             accept="image/*,video/*,.mov,.mp4"
@@ -1496,6 +1609,10 @@
     };
 
     $("wchSave").onclick = saveEditions;
+
+    $("wchProject").addEventListener("focus", () => {
+      if (projectsToken !== token()) refreshProjects();
+    });
 
     $("wchDrive").onclick = () => {
 
