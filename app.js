@@ -1046,6 +1046,25 @@ async function driveFetch(url, options = {}) {
 // GALERIA INTELIGENTE
 // ==========================================
 
+// Ver un video de Drive dentro de la app (por pedazos, sin descargarlo).
+function viewDriveVideo(file) {
+
+  if (typeof window.wandersOpenMemoryFile !== "function") {
+
+    window.open(
+      "https://drive.google.com/open?id=" +
+      encodeURIComponent(file.id),
+      "_blank",
+      "noopener"
+    );
+
+    return;
+  }
+
+  window.wandersOpenMemoryFile(file.id, 0)
+    .catch(error => alert(error.message));
+}
+
 async function loadDriveGallery() {
 
   if (!driveToken) {
@@ -1172,7 +1191,7 @@ img.decoding = "async";
 
           } else {
 
-            openDriveVideo(file.id);
+            viewDriveVideo(file);
           }
         };
 
@@ -1215,24 +1234,7 @@ img.decoding = "async";
 
         viewButton.textContent = "Ver video";
 
-        // Se ve dentro de la app (por pedazos, sin descargar el video).
-        viewButton.onclick = () => {
-
-          if (typeof window.wandersOpenMemoryFile !== "function") {
-
-            window.open(
-              "https://drive.google.com/open?id=" +
-              encodeURIComponent(file.id),
-              "_blank",
-              "noopener"
-            );
-
-            return;
-          }
-
-          window.wandersOpenMemoryFile(file.id, 0)
-            .catch(error => alert(error.message));
-        };
+        viewButton.onclick = () => viewDriveVideo(file);
 
         editButton.textContent = "✦ Editar video";
 
