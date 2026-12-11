@@ -15,7 +15,7 @@ import { getAuth, onAuthStateChanged } from
 import { getAI, getGenerativeModel, GoogleAIBackend } from
 "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
-import { createMarineStore } from "./marine-store.js?v=1";
+import { createMarineStore } from "./marine-store.js?v=2";
 
 const $ = id => document.getElementById(id);
 
@@ -1257,6 +1257,27 @@ function openDetail(items) {
     row.append(thumbBox(item, "waiSightingThumb"), info);
 
     const actions = el("div", undefined, "waiActions");
+
+    if (item.mediaType === "video" && item.sourceFileId) {
+      const back = el("button", "Ver en mis memorias");
+
+      back.onclick = async () => {
+        back.disabled = true;
+
+        try {
+          if (typeof window.wandersOpenMemoryFile !== "function") {
+            throw new Error("Mis memorias no está disponible.");
+          }
+
+          await window.wandersOpenMemoryFile(item.sourceFileId, item.videoTime);
+        } catch (error) {
+          window.wandersToast?.(error.message);
+        } finally {
+          back.disabled = false;
+        }
+      };
+      actions.appendChild(back);
+    }
 
     if (item.driveFileId) {
       const open = el("button", "Ver original");

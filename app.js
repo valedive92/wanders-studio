@@ -1549,6 +1549,8 @@ function loadVideo(blob) {
 
   videoURL = URL.createObjectURL(blob);
 
+  delete videoSource.dataset.driveId;
+
   videoSource.src = videoURL;
 
   videoSource.playbackRate = 1;
@@ -1601,6 +1603,8 @@ async function openDriveVideo(fileId) {
     const blob = await getDriveBlob(fileId);
 
     loadVideo(blob);
+
+    videoSource.dataset.driveId = fileId;
 
   } catch (error) {
 

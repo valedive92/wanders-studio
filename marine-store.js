@@ -198,6 +198,7 @@ export function createMarineStore({uid, onChange}) {
     if (item.mediaType) record.mediaType = item.mediaType;
     if (Number.isFinite(item.videoTime)) record.videoTime = item.videoTime;
     if (item.driveFileId) record.driveFileId = item.driveFileId;
+    if (item.sourceFileId) record.sourceFileId = item.sourceFileId;
 
     if (thumb) {
       const blob = typeof thumb === "string" ? dataURLToBlob(thumb) : thumb;

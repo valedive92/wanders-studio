@@ -999,6 +999,8 @@ async function connected17Edit(file, expected) {
 
       await loadVideo(blob);
 
+      $("videoSource").dataset.driveId = file.id;
+
     } else {
 
       throw new Error(
@@ -1145,6 +1147,7 @@ async function connected17Edit(file, expected) {
         button,
         info,
         box: resultBox,
+        sourceFileId: file.id,
         active: () =>
           token() === expected &&
           visible[current]?.id === file.id &&
@@ -1443,6 +1446,80 @@ async function connected17Edit(file, expected) {
     };
 
   }
+
+  // Abre un archivo de Drive en el visor de memorias (por ejemplo desde
+  // Marine Collection) y, si es video, salta al segundo guardado.
+  window.wandersOpenMemoryFile = async function (fileId, seconds) {
+
+    const expected = token();
+
+    if (!expected) throw new Error("Conecta Google Drive primero.");
+
+    const file = await request(
+      API + "/" + encodeURIComponent(fileId) + "?fields=" + FIELDS,
+      {},
+      expected
+    );
+
+    if (file.trashed) throw new Error("El archivo está en la papelera de Drive.");
+
+    const saved = {visible, current};
+
+    visible = [file];
+    activeToken = expected;
+
+    $("wmoDialog").addEventListener("close", () => {
+      visible = saved.visible;
+      current = saved.current;
+    }, {once: true});
+
+    await openPreview(0);
+
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+
+    const label = " · Fotograma guardado: segundo " + seconds.toFixed(1);
+
+    const addLabel = () => {
+      if (!$("wmoDetails").textContent.includes("Fotograma guardado")) {
+        $("wmoDetails").textContent += label;
+      }
+    };
+
+    addLabel();
+
+    const viewer = $("wmoViewer");
+
+    const seek = () => {
+
+      const video = viewer.querySelector("video");
+
+      if (!video) return false;
+
+      const go = () => {
+        video.currentTime = seconds;
+        setTimeout(addLabel, 500);
+      };
+
+      if (video.readyState >= 1) go();
+      else video.addEventListener("loadedmetadata", go, {once: true});
+
+      return true;
+    };
+
+    if (!seek()) {
+
+      const watcher = new MutationObserver(() => {
+        if (seek()) watcher.disconnect();
+      });
+
+      watcher.observe(viewer, {childList: true});
+
+      $("wmoDialog").addEventListener(
+        "close", () => watcher.disconnect(), {once: true}
+      );
+    }
+
+  };
 
   async function openPreview(index) {
 

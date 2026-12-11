@@ -100,7 +100,7 @@
     );
   }
 
-  // ui = { button, info, box, active() }  (active: opcional, confirma que
+  // ui = { button, info, box, active(), sourceFileId }  (active: opcional, confirma que
   // el video sigue siendo el mismo al terminar)
   async function identifyFrame(video, ui) {
 
@@ -144,6 +144,8 @@
 
       result.mediaType = "video";
       result.videoTime = seconds;
+
+      if (ui.sourceFileId) result.sourceFileId = ui.sourceFileId;
 
       renderSpecies(result, box, info);
 
@@ -200,7 +202,8 @@
     button.onclick = () => identifyFrame(video, {
       button,
       info: $("ovidStatus"),
-      box: $("ovidResult")
+      box: $("ovidResult"),
+      sourceFileId: video.dataset.driveId || ""
     });
 
   }
