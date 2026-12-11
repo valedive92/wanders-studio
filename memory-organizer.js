@@ -851,24 +851,26 @@ const files = [...uniqueFiles.values()];
           
 const originalThumbnail = file.thumbnailLink;
 
-const betterThumbnail = originalThumbnail.replace(
+const smallThumbnail = originalThumbnail.replace(
   /([?&]sz=)s\d+/,
-  "$1s640"
+  "$1s320"
 ).replace(
   /=s\d+(-[a-z0-9-]+)?$/i,
-  "=s640"
+  "=s320"
 );
 
 img.onerror = () => {
-  img.onerror = null;
-  img.src = originalThumbnail;
+
+  if (img.src !== originalThumbnail) {
+    img.src = originalThumbnail;
+    return;
+  }
+
+  img.remove();
 };
 
-img.src = betterThumbnail;
+img.src = smallThumbnail;
 img.decoding = "async";
-
-
-          img.onerror = () => img.remove();
 
           thumb.appendChild(img);
         }
@@ -1094,111 +1096,14 @@ async function connected17Edit(file, expected) {
 
     $("wmoDetails").after(panel);
 
-    // Los videos grandes se ven con el reproductor de Drive. Para sacar un
-    // fotograma hay que bajarlos completos; solo se hace si lo pides.
-    async function openForIdentify(button, info) {
+    // Los videos grandes se ven con el reproductor de Drive. No se descargan
+    // completos para sacar un fotograma: el iPhone se queda sin memoria.
+    function bigVideoHelp(info) {
 
-      if (!confirm(
-        "Este video pesa " + formatSize(file.size) + ". Para identificar " +
-        "el animal hay que descargarlo completo y puede tardar varios " +
-        "minutos. Verás el avance y podrás cancelar. ¿Descargarlo ahora?"
-      )) {
-
-        info.textContent =
-          "Más rápido: reproduce el video en pantalla completa, " +
-          "toma una captura de pantalla y usa el botón " +
-          "“📷 Usar una captura”.";
-
-        return;
-      }
-
-      const run = previewVersion;
-      const control = new AbortController();
-
-      const cancel = document.createElement("button");
-
-      cancel.textContent = "Cancelar descarga";
-      cancel.onclick = () => control.abort();
-
-      button.disabled = true;
-
-      info.textContent = "Descargando video…";
-      info.after(cancel);
-
-      try {
-
-        const response = await driveFetch(
-          API + "/" + encodeURIComponent(file.id) + "?alt=media",
-          {signal: control.signal}
-        );
-
-        const total = Number(file.size || 0);
-        const reader = response.body.getReader();
-        const parts = [];
-
-        let received = 0;
-
-        for (;;) {
-
-          const {done, value} = await reader.read();
-
-          if (done) break;
-
-          parts.push(value);
-          received += value.length;
-
-          info.textContent =
-            "Descargando video… " + formatSize(received) +
-            (total ? " de " + formatSize(total) : "");
-        }
-
-        const blob = new Blob(
-          parts, {type: response.headers.get("content-type") || "video/mp4"}
-        );
-
-        check(expected);
-
-        if (
-          run !== previewVersion ||
-          visible[current]?.id !== file.id ||
-          !$("wmoDialog").open
-        ) return;
-
-        clearPreview();
-
-        previewURL = URL.createObjectURL(blob);
-
-        const element = document.createElement("video");
-
-        element.controls = true;
-        element.playsInline = true;
-        element.preload = "metadata";
-        element.src = previewURL;
-
-        element.onerror = () => {
-          $("wmoViewer").textContent =
-            "Formato no compatible con este navegador.";
-        };
-
-        $("wmoViewer").appendChild(element);
-
-        info.textContent =
-          "Listo. Pausa el video donde se vea el animal y toca " +
-          "🐠 ¿Qué animal es? otra vez.";
-
-      } catch (error) {
-
-        info.textContent = control.signal.aborted
-          ? "Descarga cancelada."
-          : "No se pudo descargar el video: " + error.message;
-
-      } finally {
-
-        cancel.remove();
-        button.disabled = false;
-
-      }
-
+      info.textContent =
+        "Este video es muy pesado para analizarlo aquí. Ábrelo con " +
+        "“Ver video en pantalla completa (Drive)”, toma una captura " +
+        "de pantalla cuando se vea el animal y toca “📷 Usar una captura”.";
     }
 
     button.onclick = () => {
@@ -1207,7 +1112,7 @@ async function connected17Edit(file, expected) {
 
       if (!video) {
 
-        openForIdentify(button, info);
+        bigVideoHelp(info);
 
         return;
       }

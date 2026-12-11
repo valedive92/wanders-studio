@@ -1142,10 +1142,10 @@ const originalThumbnail = file.thumbnailLink;
 
 const betterThumbnail = originalThumbnail.replace(
   /([?&]sz=)s\d+/,
-  "$1s640"
+  "$1s400"
 ).replace(
   /=s\d+(-[a-z0-9-]+)?$/i,
-  "=s640"
+  "=s400"
 );
 
 img.onerror = () => {
