@@ -341,6 +341,7 @@
           <li>Sube una foto, toca identificar y revisa el resultado. La IA puede equivocarse: confirma tú la especie.</li>
           <li>Toca <strong>Guardar avistamiento</strong>. Se guarda en tu Google Drive (carpeta Wanders Studio / Colección marina).</li>
           <li>En <strong>Marine Collection</strong> toca <strong>Sincronizar con Drive</strong> para actualizar la colección entre tus dispositivos. Necesitas tener Drive conectado en Galería.</li>
+          <li>Para tu <strong>Bitácora de buceo</strong>, baja en Marine Collection, elige qué incluir y toca <strong>Crear bitácora</strong>. Luego ábrela, compártela o guárdala en Drive (carpeta Wanders Studio / Bitácoras).</li>
         </ol>
         <p>Si la IA tarda mucho, toca <strong>Cancelar</strong>. Tus especies guardadas antes siguen ahí.</p></div></details>
 

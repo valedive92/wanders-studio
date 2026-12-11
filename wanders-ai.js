@@ -16,6 +16,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from
 "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
 import { createMarineStore } from "./marine-store.js?v=2";
+import { buildLogbook } from "./bitacora.js?v=1";
 
 const $ = id => document.getElementById(id);
 
@@ -1394,6 +1395,7 @@ function renderCollection() {
   drawStats(all);
   updateFilterOptions("marineCategory", all.map(i => i.data?.category), "Categorías");
   updateFilterOptions("marineDestination", all.map(placeOf), "Destinos");
+  fillLogbookScope(all);
 
   $("marineSyncStatus").textContent = store.state.message ||
     (window.WandersDrive?.connected()
@@ -1444,6 +1446,216 @@ function renderCollection() {
   cards.forEach(entry => {
     list.appendChild(view === "species" ? speciesCard(entry) : sightingCard(entry));
   });
+}
+
+// --- Bitácora de buceo ---------------------------------------------------
+
+let logbook = null;   // {html, name}
+
+function fillLogbookScope(all) {
+  const select = $("marineLogScope");
+  const current = select.value;
+  const places = [...new Set(all.map(placeOf).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "es"));
+
+  select.replaceChildren(new Option("Toda la colección", ""));
+  places.forEach(place => select.appendChild(new Option(place, place)));
+  if (places.includes(current)) select.value = current;
+}
+
+function blobDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function logbookThumb(group) {
+  const item = group.find(x => x.hasThumb || x.thumbId);
+
+  if (!item) return "";
+
+  try {
+    const url = await store.thumbURL(item);
+
+    return url ? await blobDataURL(await (await fetch(url)).blob()) : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+async function makeLogbook() {
+  const out = $("marineLogOut");
+  const note = $("marineLogStatus");
+  const scope = $("marineLogScope").value;
+
+  out.hidden = true;
+  logbook = null;
+
+  if (!store) {
+    needLogin();
+    return;
+  }
+
+  const items = store.items().filter(item => !scope || placeOf(item) === scope);
+
+  if (!items.length) {
+    note.textContent = "Todavía no hay avistamientos para incluir.";
+    return;
+  }
+
+  $("marineLogMake").disabled = true;
+  note.textContent = "Armando tu bitácora…";
+
+  try {
+    const places = new Map();
+
+    items.forEach(item => {
+      const place = placeOf(item) || "Ubicación no registrada";
+
+      if (!places.has(place)) places.set(place, new Map());
+
+      const species = places.get(place);
+      const key = speciesKey(item);
+
+      if (!species.has(key)) species.set(key, []);
+      species.get(key).push(item);
+    });
+
+    const trips = [];
+
+    for (const [place, species] of places) {
+      const list = [];
+
+      for (const group of species.values()) {
+        const first = group[0];
+
+        group.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+        list.push({
+          common: value(first.data, "commonName"),
+          scientific: first.data?.scientificName,
+          family: first.data?.family,
+          category: first.data?.category,
+          habitat: first.data?.habitat,
+          curiosity: first.data?.curiosity,
+          thumb: await logbookThumb(group),
+          sightings: group.map(item => ({
+            date: item.date,
+            depth: item.data?.depth,
+            notes: item.context
+          })),
+          first: group[0].date
+        });
+      }
+
+      list.sort((a, b) => a.common.localeCompare(b.common, "es"));
+      trips.push({place, species: list});
+    }
+
+    // Destinos con avistamientos más recientes primero; sin lugar, al final.
+    trips.sort((a, b) => {
+      if (a.place === "Ubicación no registrada") return 1;
+      if (b.place === "Ubicación no registrada") return -1;
+
+      const last = t => t.species.flatMap(s => s.sightings.map(x => String(x.date))).sort().pop();
+
+      return last(b).localeCompare(last(a));
+    });
+
+    const title = scope ? "Bitácora · " + scope : "Mi bitácora de buceo";
+    const owner = auth?.currentUser?.displayName || "";
+    const day = new Date().toISOString().slice(0, 10);
+    const label = (scope || "completa").replace(/[^\p{L}\p{N} ._-]/gu, "").trim();
+
+    logbook = {
+      html: buildLogbook({title, owner, trips}),
+      name: "Bitacora " + label + " " + day + ".html"
+    };
+
+    const total = trips.reduce((n, t) => n + t.species.length, 0);
+
+    note.textContent = "✓ Lista: " + total + (total === 1 ? " especie" : " especies") +
+      " en " + trips.length + (trips.length === 1 ? " destino." : " destinos.");
+    $("marineLogShare").hidden = !navigator.canShare;
+    out.hidden = false;
+  } catch (error) {
+    note.textContent = "No se pudo crear la bitácora: " + error.message;
+  } finally {
+    $("marineLogMake").disabled = false;
+  }
+}
+
+function logbookFile() {
+  return new File([logbook.html], logbook.name, {type: "text/html"});
+}
+
+function openLogbook() {
+  if (!logbook) return;
+
+  const url = URL.createObjectURL(logbookFile());
+
+  window.open(url, "_blank") || (location.href = url);
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+
+async function shareLogbook() {
+  if (!logbook) return;
+
+  try {
+    const file = logbookFile();
+
+    if (!navigator.canShare?.({files: [file]})) {
+      $("marineLogStatus").textContent = "Este dispositivo no permite compartir; usa “Guardar en Drive”.";
+      return;
+    }
+
+    await navigator.share({files: [file], title: logbook.name});
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      $("marineLogStatus").textContent = "No se pudo compartir: " + error.message;
+    }
+  }
+}
+
+async function saveLogbook() {
+  const note = $("marineLogStatus");
+  const api = window.WandersDrive;
+
+  if (!logbook) return;
+
+  if (!api?.connected()) {
+    note.textContent = "Primero conecta Google Drive en Galería y vuelve aquí.";
+    return;
+  }
+
+  $("marineLogDrive").disabled = true;
+  note.textContent = "Guardando en tu Drive…";
+
+  try {
+    const token = api.token();
+    const folder = await api.path(["Wanders Studio", "Bitácoras"], token);
+    const existing = await api.findFile(logbook.name, folder, token);
+
+    if (existing) {
+      await api.replace(existing.id, logbook.html, "text/html", token);
+    } else {
+      await api.upload(
+        {name: logbook.name, parentId: folder, mimeType: "text/html"},
+        logbook.html,
+        token
+      );
+    }
+
+    note.textContent = "✓ Guardada en Drive: Wanders Studio / Bitácoras.";
+  } catch (error) {
+    note.textContent = "No se pudo guardar en Drive: " + error.message;
+  } finally {
+    $("marineLogDrive").disabled = false;
+  }
 }
 
 async function syncNow() {
@@ -2121,6 +2333,10 @@ function installStyles() {
 .marineSync { border: 1px solid #A4C3AD; border-radius: 16px; padding: 14px; margin: 12px 0; }
 .marineSync p { font-size: 13px; margin: 0 0 10px; }
 .marineSync button { width: 100%; }
+.marineLog { border: 1px solid #A4C3AD; border-radius: 16px; padding: 14px; margin: 12px 0; }
+.marineLog h3 { margin: 0 0 4px; }
+.marineLog p { font-size: 13px; margin: 0 0 10px; }
+.marineLog select, .marineLog > button { width: 100%; margin-bottom: 10px; }
 #waiCollectionList {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2326,6 +2542,19 @@ function buildPage() {
         <button id="marineSync">☁ Sincronizar con Drive</button>
       </div>
 
+      <div class="marineLog">
+        <h3>📖 Bitácora de buceo</h3>
+        <p>Una página con tus avistamientos, agrupada por destino y especie.</p>
+        <select id="marineLogScope" aria-label="Qué incluir"></select>
+        <button id="marineLogMake">Crear bitácora</button>
+        <p id="marineLogStatus" role="status"></p>
+        <div id="marineLogOut" class="waiActions" hidden>
+          <button id="marineLogOpen">Abrir / imprimir</button>
+          <button id="marineLogShare">Compartir</button>
+          <button id="marineLogDrive">Guardar en Drive</button>
+        </div>
+      </div>
+
       <div class="waiActions">
         <button id="waiNewSighting">＋ Nuevo avistamiento</button>
       </div>
@@ -2438,6 +2667,10 @@ function wire() {
   });
 
   $("marineSync").onclick = syncNow;
+  $("marineLogMake").onclick = makeLogbook;
+  $("marineLogOpen").onclick = openLogbook;
+  $("marineLogShare").onclick = shareLogbook;
+  $("marineLogDrive").onclick = saveLogbook;
 
   $("waiNewSighting").onclick = () => {
     clearPhoto();
