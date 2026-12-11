@@ -15,8 +15,8 @@ import { getAuth, onAuthStateChanged } from
 import { getAI, getGenerativeModel, GoogleAIBackend } from
 "https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js";
 
-import { createMarineStore } from "./marine-store.js?v=2";
-import { buildLogbook } from "./bitacora.js?v=1";
+import { createMarineStore } from "./marine-store.js?v=3";
+import { buildLogbook } from "./bitacora.js?v=2";
 
 const $ = id => document.getElementById(id);
 
@@ -830,7 +830,7 @@ function resetResult() {
   lastText = "";
 
   $("waiResult").replaceChildren();
-  $("waiSave").hidden = true;
+  showSave(false);
   $("waiResultCard").hidden = true;
 }
 
@@ -1046,7 +1046,7 @@ No inventes datos que el usuario no proporcionó.
 
       renderSpecies(data, thumbnail, $("waiResult"));
       lastText = $("waiResult").innerText;
-      $("waiSave").hidden = false;
+      showSave(true);
     } else {
       renderText(answer, $("waiResult"));
       lastText = $("waiResult").innerText;
@@ -1068,6 +1068,24 @@ No inventes datos que el usuario no proporcionó.
   }
 }
 
+// Muestra u oculta "Guardar avistamiento" junto con su campo de viaje.
+function showSave(on) {
+  $("waiSave").hidden = !on;
+  $("waiTripBox").hidden = !on;
+
+  if (on && store) {
+    const trips = tripNames(store.items());
+
+    $("waiTripList").replaceChildren(...trips.map(name => new Option(name)));
+    $("waiTrip").value = store.items().find(item => item.trip)?.trip || "";
+  }
+}
+
+function tripNames(all) {
+  return [...new Set(all.map(item => item.trip).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "es"));
+}
+
 function saveSighting() {
   if (!lastResult) return;
 
@@ -1077,14 +1095,14 @@ function saveSighting() {
   }
 
   try {
-    const added = store.add(lastResult, lastResult.image);
+    const added = store.add({...lastResult, trip: $("waiTrip").value}, lastResult.image);
 
     if (!added) {
       status("Este avistamiento ya está guardado.");
       return;
     }
 
-    $("waiSave").hidden = true;
+    showSave(false);
     status(
       window.WandersDrive?.connected()
         ? "✓ Avistamiento guardado en Marine Collection."
@@ -1249,6 +1267,25 @@ function openDetail(items) {
 
     if (item.context) info.appendChild(el("p", item.context));
 
+    const tripRow = el("div", undefined, "waiTripRow");
+    const tripInput = el("input");
+
+    tripInput.setAttribute("list", "waiTripList");
+    tripInput.maxLength = 60;
+    tripInput.placeholder = "Viaje (opcional)";
+    tripInput.value = item.trip || "";
+    tripInput.setAttribute("aria-label", "Viaje");
+
+    const tripSave = el("button", "Guardar viaje");
+
+    tripSave.onclick = () => {
+      store.update(item.id, {trip: tripInput.value.trim()});
+      tripSave.textContent = "✓ Guardado";
+      renderCollection();
+    };
+    tripRow.append(tripInput, tripSave);
+    info.appendChild(tripRow);
+
     if (item.mediaType === "video" && Number.isFinite(item.videoTime)) {
       info.appendChild(
         el("small", "Fotograma: " + item.videoTime.toFixed(1) + " segundos")
@@ -1396,6 +1433,7 @@ function renderCollection() {
   updateFilterOptions("marineCategory", all.map(i => i.data?.category), "Categorías");
   updateFilterOptions("marineDestination", all.map(placeOf), "Destinos");
   fillLogbookScope(all);
+  $("waiTripList").replaceChildren(...tripNames(all).map(name => new Option(name)));
 
   $("marineSyncStatus").textContent = store.state.message ||
     (window.WandersDrive?.connected()
@@ -1457,10 +1495,21 @@ function fillLogbookScope(all) {
   const current = select.value;
   const places = [...new Set(all.map(placeOf).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "es"));
+  const trips = tripNames(all);
 
   select.replaceChildren(new Option("Toda la colección", ""));
-  places.forEach(place => select.appendChild(new Option(place, place)));
-  if (places.includes(current)) select.value = current;
+
+  [["Viajes", "trip:", trips], ["Destinos", "place:", places]].forEach(([label, prefix, names]) => {
+    if (!names.length) return;
+
+    const group = document.createElement("optgroup");
+
+    group.label = label;
+    names.forEach(name => group.appendChild(new Option(name, prefix + name)));
+    select.appendChild(group);
+  });
+
+  if ([...select.options].some(option => option.value === current)) select.value = current;
 }
 
 function blobDataURL(blob) {
@@ -1500,7 +1549,9 @@ async function makeLogbook() {
     return;
   }
 
-  const items = store.items().filter(item => !scope || placeOf(item) === scope);
+  const scopeName = scope.replace(/^(trip|place):/, "");
+  const items = store.items().filter(item =>
+    !scope || (scope.startsWith("trip:") ? item.trip === scopeName : placeOf(item) === scopeName));
 
   if (!items.length) {
     note.textContent = "Todavía no hay avistamientos para incluir.";
@@ -1514,7 +1565,7 @@ async function makeLogbook() {
     const places = new Map();
 
     items.forEach(item => {
-      const place = placeOf(item) || "Ubicación no registrada";
+      const place = item.trip || placeOf(item) || "Ubicación no registrada";
 
       if (!places.has(place)) places.set(place, new Map());
 
@@ -1553,7 +1604,10 @@ async function makeLogbook() {
       }
 
       list.sort((a, b) => a.common.localeCompare(b.common, "es"));
-      trips.push({place, species: list});
+      const sites = [...new Set([...species.values()].flat()
+        .filter(item => item.trip).map(placeOf).filter(Boolean))];
+
+      trips.push({place, sites: sites.slice(0, 4).join(", "), species: list});
     }
 
     // Destinos con avistamientos más recientes primero; sin lugar, al final.
@@ -1566,10 +1620,10 @@ async function makeLogbook() {
       return last(b).localeCompare(last(a));
     });
 
-    const title = scope ? "Bitácora · " + scope : "Mi bitácora de buceo";
+    const title = scope ? "Bitácora · " + scopeName : "Mi bitácora de buceo";
     const owner = auth?.currentUser?.displayName || "";
     const day = new Date().toISOString().slice(0, 10);
-    const label = (scope || "completa").replace(/[^\p{L}\p{N} ._-]/gu, "").trim();
+    const label = (scopeName || "completa").replace(/[^\p{L}\p{N} ._-]/gu, "").trim();
 
     logbook = {
       html: buildLogbook({title, owner, trips}),
@@ -1579,7 +1633,7 @@ async function makeLogbook() {
     const total = trips.reduce((n, t) => n + t.species.length, 0);
 
     note.textContent = "✓ Lista: " + total + (total === 1 ? " especie" : " especies") +
-      " en " + trips.length + (trips.length === 1 ? " destino." : " destinos.");
+      " en " + trips.length + (trips.length === 1 ? " sección." : " secciones.");
     $("marineLogShare").hidden = !navigator.canShare;
     out.hidden = false;
   } catch (error) {
@@ -2334,6 +2388,9 @@ function installStyles() {
 .marineSync p { font-size: 13px; margin: 0 0 10px; }
 .marineSync button { width: 100%; }
 .marineLog { border: 1px solid #A4C3AD; border-radius: 16px; padding: 14px; margin: 12px 0; }
+.waiTripRow { display: flex; gap: 6px; margin-top: 6px; }
+.waiTripRow input { flex: 1; min-width: 0; }
+#waiTripBox input { width: 100%; margin: 8px 0; }
 .marineLog h3 { margin: 0 0 4px; }
 .marineLog p { font-size: 13px; margin: 0 0 10px; }
 .marineLog select, .marineLog > button { width: 100%; margin-bottom: 10px; }
@@ -2505,6 +2562,11 @@ function buildPage() {
     <small>OCEAN INTELLIGENCE · RESULTADO</small>
     <div id="waiResult"></div>
     <div class="waiActions">
+      <div id="waiTripBox" hidden>
+        <input id="waiTrip" list="waiTripList" maxlength="60"
+          placeholder="Viaje (opcional), ej. Cancún dic 2026" aria-label="Viaje">
+        <datalist id="waiTripList"></datalist>
+      </div>
       <button id="waiSave" hidden>＋ Guardar avistamiento</button>
       <button id="waiCopy">Copiar resultado</button>
       <button id="waiClear">Nuevo análisis</button>

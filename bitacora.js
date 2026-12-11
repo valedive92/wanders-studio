@@ -92,7 +92,7 @@ ${clean(sp.curiosity) ? `<p>💡 ${esc(sp.curiosity)}</p>` : ""}</div></article>
     }).join("");
 
     return `<section class="trip"><h2>${esc(trip.place)}</h2>
-<p>${esc(period(dates))}${period(dates) ? " · " : ""}${trip.species.length} especie${trip.species.length === 1 ? "" : "s"}</p>${cards}</section>`;
+<p>${esc(trip.sites ? trip.sites + " · " : "")}${esc(period(dates))}${period(dates) ? " · " : ""}${trip.species.length} especie${trip.species.length === 1 ? "" : "s"}</p>${cards}</section>`;
   }).join("");
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -102,6 +102,6 @@ ${clean(sp.curiosity) ? `<p>💡 ${esc(sp.curiosity)}</p>` : ""}</div></article>
 <style>${CSS}</style></head><body>
 <header class="cover"><small>BITÁCORA DE BUCEO</small><h1>${esc(title)}</h1>
 ${owner ? `<p>${esc(owner)}</p>` : ""}<p>${esc(period(allDates))}</p>
-<div class="stats"><div><b>${speciesTotal}</b><span>especies</span></div><div><b>${sightingsTotal}</b><span>avistamientos</span></div><div><b>${trips.length}</b><span>destinos</span></div></div></header>
+<div class="stats"><div><b>${speciesTotal}</b><span>especies</span></div><div><b>${sightingsTotal}</b><span>avistamientos</span></div><div><b>${trips.length}</b><span>viajes y destinos</span></div></div></header>
 <main>${body}<footer>Hecho con Wanders Studio · Las identificaciones con IA pueden contener errores.</footer></main></body></html>`;
 }
