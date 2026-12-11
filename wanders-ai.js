@@ -1763,7 +1763,8 @@ window.wandersSaveMarineResult = function (result) {
 };
 
 // Abre una foto de Galería en Creator AI.
-window.wandersOpenCreatorAI = async function (fileId, filename) {
+// Trae una foto de Drive y la deja lista en la herramienta pedida.
+async function openFromDrive(fileId, filename, mode, message) {
   await whenAuthReady();
 
   if (task) throw new Error("Hay un análisis en proceso.");
@@ -1784,15 +1785,24 @@ window.wandersOpenCreatorAI = async function (fileId, filename) {
   }
 
   openSection("wandersAI");
-  selectMode("caption");
+  selectMode(mode);
   $("waiText").value = "";
   resetResult();
   selectPhoto(new File([blob], filename || "wanders.jpg", {type: blob.type}));
-  status(
-    "✓ Fotografía importada desde Galería. " +
-    "Selecciona el estilo y genera tu caption."
-  );
-};
+  status(message);
+}
+
+window.wandersOpenCreatorAI = (fileId, filename) => openFromDrive(
+  fileId, filename, "caption",
+  "✓ Fotografía importada desde Galería. " +
+  "Selecciona el estilo y genera tu caption."
+);
+
+window.wandersOpenIdentifyAI = (fileId, filename) => openFromDrive(
+  fileId, filename, "species",
+  "✓ Fotografía importada desde Galería. " +
+  "Toca el botón para identificar el animal."
+);
 
 function canvasBlob(canvas) {
   return new Promise((resolve, reject) => {

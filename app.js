@@ -1401,7 +1401,26 @@ async function openDrivePhoto(file, edit) {
 
     }, {once:true});
 
-    buttons.append(editButton, closeButton);
+    buttons.append(editButton);
+
+    if (typeof window.wandersOpenIdentifyAI === "function") {
+
+      const identifyButton = document.createElement("button");
+
+      identifyButton.textContent = "🐠 ¿Qué animal es?";
+
+      identifyButton.onclick = () => {
+
+        dialog.close();
+
+        window.wandersOpenIdentifyAI(file.id, file.name)
+          .catch(error => alert(error.message));
+      };
+
+      buttons.append(identifyButton);
+    }
+
+    buttons.append(closeButton);
 
     dialog.append(title, img, buttons);
 

@@ -6,7 +6,7 @@
 (() => {
   "use strict";
 
-  const SOURCE = "./wanders-ai.js?v=3001";
+  const SOURCE = "./wanders-ai.js?v=3002";
   const LABEL = "✦ Crear caption con IA";
 
   let loading = null;
@@ -54,12 +54,23 @@
     return window.wandersOpenCreatorAI(...args);
   };
 
+  const openIdentifyStub = async (...args) => {
+    await load();
+
+    if (window.wandersOpenIdentifyAI === openIdentifyStub) {
+      throw new Error("Wanders AI no está disponible.");
+    }
+
+    return window.wandersOpenIdentifyAI(...args);
+  };
+
   const saveStub = () => {
     throw new Error("Wanders AI todavía no está listo. Identifica la especie primero.");
   };
 
   window.wandersIdentifySpecies = identifyStub;
   window.wandersOpenCreatorAI = openCreatorStub;
+  window.wandersOpenIdentifyAI = openIdentifyStub;
   window.wandersSaveMarineResult = saveStub;
 
   async function sendToCreator(source, button) {
@@ -135,7 +146,62 @@
     }
   }
 
-  // --- Botón en cada foto de Galería ---
+  // --- Botones en cada foto y video de Galería ---
+
+  const GALLERY_STYLE =
+    "background:#A4C3AD;color:#183B40;border:1px solid #648C76;" +
+    "border-radius:12px;padding:10px 12px;margin:6px 0;" +
+    "font-family:inherit;font-size:12px;font-weight:600;" +
+    "cursor:pointer;width:100%;";
+
+  function galleryButton(card, className, label, busyLabel, action) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.style.cssText = GALLERY_STYLE;
+
+    button.onclick = async event => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (button.disabled) return;
+
+      button.disabled = true;
+      button.textContent = busyLabel;
+
+      try {
+        await action();
+      } catch (error) {
+        fail(error);
+      } finally {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    };
+
+    card.appendChild(button);
+  }
+
+  // Abre el video en Video y lleva al panel de identificar fotograma.
+  async function identifyInVideo(card) {
+    if (typeof openDriveVideo !== "function") {
+      throw new Error("Video no está disponible.");
+    }
+
+    await openDriveVideo(card.dataset.fileId);
+
+    const panel = document.getElementById("oceanVideoID");
+
+    if (panel) panel.scrollIntoView({behavior: "smooth", block: "center"});
+
+    if (typeof window.wandersToast === "function") {
+      window.wandersToast(
+        "Pausa el video donde se vea el animal y toca Identificar fotograma."
+      );
+    }
+  }
 
   function installGalleryButtons() {
     const gallery = document.getElementById("mediaGallery");
@@ -147,41 +213,33 @@
         const type = card.dataset.type || "";
         const name = card.dataset.name || "";
 
-        if (!type.startsWith("image")) return;
         if (/\.(thm|lrv)$/i.test(name)) return;
-        if (card.querySelector(".wandersCreatorDirect")) return;
 
-        const button = document.createElement("button");
-
-        button.type = "button";
-        button.className = "wandersCreatorDirect";
-        button.textContent = LABEL;
-        button.style.cssText =
-          "background:#A4C3AD;color:#183B40;border:1px solid #648C76;" +
-          "border-radius:12px;padding:10px 12px;margin:6px 0;" +
-          "font-family:inherit;font-size:12px;font-weight:600;" +
-          "cursor:pointer;width:100%;";
-
-        button.onclick = async event => {
-          event.preventDefault();
-          event.stopPropagation();
-
-          if (button.disabled) return;
-
-          button.disabled = true;
-          button.textContent = "Preparando foto…";
-
-          try {
-            await window.wandersOpenCreatorAI(card.dataset.fileId, card.dataset.name);
-          } catch (error) {
-            fail(error);
-          } finally {
-            button.disabled = false;
-            button.textContent = LABEL;
+        if (type.startsWith("image")) {
+          if (!card.querySelector(".wandersIdentifyDirect")) {
+            galleryButton(
+              card, "wandersIdentifyDirect",
+              "🐠 ¿Qué animal es?", "Preparando foto…",
+              () => window.wandersOpenIdentifyAI(card.dataset.fileId, card.dataset.name)
+            );
           }
-        };
 
-        card.appendChild(button);
+          if (!card.querySelector(".wandersCreatorDirect")) {
+            galleryButton(
+              card, "wandersCreatorDirect",
+              LABEL, "Preparando foto…",
+              () => window.wandersOpenCreatorAI(card.dataset.fileId, card.dataset.name)
+            );
+          }
+        } else if (type.startsWith("video")) {
+          if (!card.querySelector(".wandersIdentifyVideo")) {
+            galleryButton(
+              card, "wandersIdentifyVideo",
+              "🐠 ¿Qué animal es?", "Abriendo video…",
+              () => identifyInVideo(card)
+            );
+          }
+        }
       });
     }
 
