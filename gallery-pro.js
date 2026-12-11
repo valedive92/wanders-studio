@@ -698,10 +698,6 @@
             Etiquetas
           </button>
 
-          <button id="sgPrepareReel">
-            ▷ Preparar reel
-          </button>
-
           <button id="sgRemoveFromAlbum">
             Quitar del álbum
           </button>
@@ -776,7 +772,6 @@
 
     };
 
-    $("sgPrepareReel").onclick = prepareReel;
 
     $("sgRemoveFromAlbum").onclick = removeFromAlbum;
 
@@ -1656,35 +1651,21 @@
 
     const isOpen = currentAlbum !== "all";
 
-    if (closeAlbum && gallery) {
+    // Los archivos siempre se ven; las pestañas de Mi biblioteca ya
+    // separan fotos y videos. El botón solo sirve para salir de un álbum.
+    if (gallery) gallery.style.display = "";
 
-      gallery.style.display = isOpen
-        ? "" : "none";
+    if (closeAlbum) {
 
-      closeAlbum.textContent = isOpen
-        ? "← Cerrar álbum"
-        : "Ver todos los archivos";
+      closeAlbum.hidden = !isOpen;
+
+      closeAlbum.textContent = "← Cerrar álbum";
 
       closeAlbum.onclick = () => {
 
-        if (currentAlbum !== "all") {
-
-          currentAlbum = "all";
-          selected.clear();
-          refresh();
-
-        } else {
-
-          gallery.style.display =
-            gallery.style.display === "none"
-              ? "" : "none";
-
-          closeAlbum.textContent =
-            gallery.style.display === "none"
-              ? "Ver todos los archivos"
-              : "Ocultar archivos";
-
-        }
+        currentAlbum = "all";
+        selected.clear();
+        refresh();
 
       };
 
@@ -1803,65 +1784,42 @@
 
       " · " + visible;
 
+    // Aviso cuando no hay nada que mostrar con el filtro actual.
+    if (gallery) {
+
+      let none = $("sgNoMatch");
+
+      if (!none) {
+
+        none = document.createElement("p");
+
+        none.id = "sgNoMatch";
+        none.className = "sg-empty";
+        none.style.gridColumn = "1 / -1";
+
+        gallery.prepend(none);
+      }
+
+      const total = getCards().length;
+
+      none.hidden = visible > 0 || total === 0;
+
+      none.textContent = search
+        ? "No encontré archivos con esa búsqueda."
+        : currentFilter === "favorites"
+          ? "Todavía no tienes favoritos. Toca ♡ en una foto o un video."
+          : currentFilter === "image"
+            ? "No hay fotos para mostrar."
+            : currentFilter === "video"
+              ? "No hay videos para mostrar."
+              : "No hay archivos para mostrar.";
+    }
+
   }
 
   // ==========================================
   // SELECCION PARA REEL STUDIO
   // ==========================================
-
-  function prepareReel() {
-
-    const clips = getCards()
-
-      .filter(card =>
-
-        selected.has(card.dataset.fileId) &&
-
-        (card.dataset.type || "").startsWith("video")
-
-      )
-
-      .map(card => ({
-
-        id: card.dataset.fileId,
-
-        name: card.dataset.name || "Video"
-
-      }));
-
-    if (!clips.length) {
-
-      status("Selecciona al menos un video.");
-
-      return;
-
-    }
-
-    try {
-
-      localStorage.setItem(
-
-        "wanders-reel-queue",
-
-        JSON.stringify(clips)
-
-      );
-
-      status(
-
-        "✓ " + clips.length +
-
-        " clips preparados para Crear."
-
-      );
-
-    } catch (error) {
-
-      status("No se pudo guardar la selección.");
-
-    }
-
-  }
 
   // ==========================================
   // ESTADISTICAS

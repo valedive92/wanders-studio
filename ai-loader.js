@@ -184,22 +184,6 @@
     card.appendChild(button);
   }
 
-  // Abre el video en el visor de memorias (se reproduce desde Drive sin
-  // descargarlo completo) para pausar donde se vea el animal.
-  async function identifyInVideo(card) {
-    if (typeof window.wandersOpenMemoryFile !== "function") {
-      throw new Error("Mis memorias no está disponible.");
-    }
-
-    await window.wandersOpenMemoryFile(card.dataset.fileId, 0);
-
-    if (typeof window.wandersToast === "function") {
-      window.wandersToast(
-        "Pausa el video donde se vea el animal y toca 🐠 ¿Qué animal es?"
-      );
-    }
-  }
-
   function installGalleryButtons() {
     const gallery = document.getElementById("mediaGallery");
 
@@ -213,27 +197,11 @@
         if (/\.(thm|lrv)$/i.test(name)) return;
 
         if (type.startsWith("image")) {
-          if (!card.querySelector(".wandersIdentifyDirect")) {
-            galleryButton(
-              card, "wandersIdentifyDirect",
-              "🐠 ¿Qué animal es?", "Preparando foto…",
-              () => window.wandersOpenIdentifyAI(card.dataset.fileId, card.dataset.name)
-            );
-          }
-
           if (!card.querySelector(".wandersCreatorDirect")) {
             galleryButton(
               card, "wandersCreatorDirect",
               LABEL, "Preparando foto…",
               () => window.wandersOpenCreatorAI(card.dataset.fileId, card.dataset.name)
-            );
-          }
-        } else if (type.startsWith("video")) {
-          if (!card.querySelector(".wandersIdentifyVideo")) {
-            galleryButton(
-              card, "wandersIdentifyVideo",
-              "🐠 ¿Qué animal es?", "Abriendo video…",
-              () => identifyInVideo(card)
             );
           }
         }

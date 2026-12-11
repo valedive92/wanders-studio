@@ -1215,14 +1215,23 @@ img.decoding = "async";
 
         viewButton.textContent = "Ver video";
 
+        // Se ve dentro de la app (por pedazos, sin descargar el video).
         viewButton.onclick = () => {
 
-          window.open(
-            "https://drive.google.com/open?id=" +
-            encodeURIComponent(file.id),
-            "_blank",
-            "noopener"
-          );
+          if (typeof window.wandersOpenMemoryFile !== "function") {
+
+            window.open(
+              "https://drive.google.com/open?id=" +
+              encodeURIComponent(file.id),
+              "_blank",
+              "noopener"
+            );
+
+            return;
+          }
+
+          window.wandersOpenMemoryFile(file.id, 0)
+            .catch(error => alert(error.message));
         };
 
         editButton.textContent = "✦ Editar video";
