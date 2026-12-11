@@ -144,11 +144,8 @@
       "application/octet-stream";
   }
 
-  function escapeQuery(value) {
-    return String(value)
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
-  }
+  const escapeQuery = value =>
+    window.WandersDrive.escapeQuery(value);
 
   function check(token) {
     if (cancelled) {

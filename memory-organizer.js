@@ -27,88 +27,19 @@
     $("wmoStatus").textContent = message;
   }
 
-  function token() {
-    return typeof driveToken !== "undefined"
-      ? driveToken : null;
-  }
-
-  function check(expected) {
-    if (!expected || token() !== expected)
-      throw new Error("Conecta nuevamente Google Drive.");
-  }
-
-  function escapeQuery(value) {
-    return String(value)
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
-  }
-
-  async function request(url, options, expected) {
-    check(expected);
-
-    const response = await driveFetch(
-      url, options || {}
-    );
-
-    check(expected);
-
-    if (!response.ok)
-      throw new Error("Drive HTTP " + response.status);
-
-    return response.json();
-  }
-
-  async function list(query, expected) {
-
-    let next = "";
-    const result = [];
-
-    do {
-
-      const params = new URLSearchParams({
-        q: query,
-        pageSize: "1000",
-        fields:
-          "nextPageToken,files(id,name,mimeType,size," +
-          "modifiedTime,createdTime,imageMediaMetadata(time)," +
-          "thumbnailLink,appProperties,sha256Checksum)"
-      });
-
-      if (next)
-        params.set("pageToken", next);
-
-      const data = await request(
-        API + "?" + params, {}, expected
-      );
-
-      result.push(...(data.files || []));
-
-      next = data.nextPageToken || "";
-
-    } while (next);
-
-    return result;
-  }
-
-  async function children(id, expected) {
-
-    return list(
-      "trashed = false and '" +
-      escapeQuery(id) + "' in parents",
-      expected
-    );
-  }
-
-  async function folders(id, expected) {
-
-    return list(
-      "trashed = false and mimeType = '" +
-      FOLDER + "' and '" +
-      escapeQuery(id) + "' in parents",
-      expected
-    );
-  }
-
+  // Funciones de Drive compartidas (ver drive.js)
+  const D = window.WandersDrive;
+  const FIELDS =
+    "id,name,mimeType,size,modifiedTime,createdTime," +
+    "imageMediaMetadata(time),thumbnailLink,appProperties,sha256Checksum";
+  const token = () => D.token();
+  const check = expected => D.check(expected);
+  const escapeQuery = value => D.escapeQuery(value);
+  const request = (url, options, expected) =>
+    D.request(url, options, expected);
+  const list = (query, expected) => D.list(query, expected, FIELDS);
+  const children = (id, expected) => D.children(id, expected, FIELDS);
+  const folders = (id, expected) => D.subfolders(id, expected, FIELDS);
   function formatSize(bytes) {
 
     const n = Number(bytes || 0);

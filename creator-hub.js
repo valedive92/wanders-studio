@@ -283,13 +283,8 @@
 
   }
 
-  function escapeQuery(value) {
-
-    return String(value)
-      .replace(/\\/g, "\\\\")
-      .replace(/'/g, "\\'");
-
-  }
+  const escapeQuery = value =>
+    window.WandersDrive.escapeQuery(value);
 
   async function request(url, options, expected) {
 

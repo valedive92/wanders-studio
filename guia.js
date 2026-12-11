@@ -335,6 +335,15 @@
         </ol>
         <p>Al compartir o guardar, el límite actual es de 128 MB por vez. Si tu video pesa más, usa <strong>Descargar archivos</strong> o envía menos archivos a la vez.</p></div></details>
 
+      <details class="wg-help"><summary>Colección marina y Wanders IA</summary>
+        <div class="wg-body"><ol>
+          <li>Abre el botón <strong>✦ Wanders AI</strong> de Inicio y elige <strong>Ocean ID</strong>.</li>
+          <li>Sube una foto, toca identificar y revisa el resultado. La IA puede equivocarse: confirma tú la especie.</li>
+          <li>Toca <strong>Guardar avistamiento</strong>. Se guarda en tu Google Drive (carpeta Wanders Studio / Colección marina).</li>
+          <li>En <strong>Marine Collection</strong> toca <strong>Sincronizar con Drive</strong> para actualizar la colección entre tus dispositivos. Necesitas tener Drive conectado en Galería.</li>
+        </ol>
+        <p>Si la IA tarda mucho, toca <strong>Cancelar</strong>. Tus especies guardadas antes siguen ahí.</p></div></details>
+
       <details class="wg-help"><summary>Mis recuerdos no salen en el día correcto</summary>
         <div class="wg-body"><p>Wanders usa primero la fecha en que se tomó la foto. Si no la tiene, la busca en el nombre del archivo (por ejemplo IMG_20250307) y, como último recurso, usa la fecha de Drive. Los videos de algunas cámaras pueden quedar en la fecha de subida.</p></div></details>
 

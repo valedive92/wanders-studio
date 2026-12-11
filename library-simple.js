@@ -38,57 +38,12 @@
       </svg>`;
   }
 
-  function token() {
-    return typeof driveToken !== "undefined"
-      ? driveToken : null;
-  }
-
-  function check(expected) {
-    if (!expected || token() !== expected) {
-      throw new Error(
-        "Conecta nuevamente Google Drive."
-      );
-    }
-  }
-
-  async function list(query, expected) {
-
-    const result = [];
-    let pageToken = "";
-
-    do {
-
-      check(expected);
-
-      const params = new URLSearchParams({
-        q: query,
-        pageSize: "1000",
-        fields:
-          "nextPageToken,files(id,name,mimeType,parents)"
-      });
-
-      if (pageToken) {
-        params.set("pageToken", pageToken);
-      }
-
-      const response = await driveFetch(
-        "https://www.googleapis.com/drive/v3/files?"
-        + params.toString()
-      );
-
-      const data = await response.json();
-
-      check(expected);
-
-      result.push(...(data.files || []));
-
-      pageToken = data.nextPageToken || "";
-
-    } while (pageToken);
-
-    return result;
-  }
-
+  // Funciones de Drive compartidas (ver drive.js)
+  const D = window.WandersDrive;
+  const token = () => D.token();
+  const check = expected => D.check(expected);
+  const list = (query, expected) =>
+    D.list(query, expected, "id,name,mimeType,parents");
   function folderQuery(parent) {
 
     return "'" + parent + "' in parents"

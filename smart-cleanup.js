@@ -11,16 +11,10 @@
 
   let busy = false;
 
-  function token() {
-    return typeof driveToken !== "undefined"
-      ? driveToken : null;
-  }
-
-  function check(expected) {
-    if (!expected || token() !== expected) {
-      throw new Error("Reconecta Google Drive.");
-    }
-  }
+  // Funciones de Drive compartidas (ver drive.js)
+  const D = window.WandersDrive;
+  const token = () => D.token();
+  const check = expected => D.check(expected);
 
   function size(bytes) {
     return bytes >= 1e9
@@ -35,48 +29,10 @@
       .replace(/\s+/g, " ");
   }
 
-  async function children(id, expected) {
-    let result = [];
-    let page = "";
-
-    do {
-      check(expected);
-
-      const params = new URLSearchParams({
-        q: "'" + id + "' in parents and trashed = false",
-        fields: "nextPageToken,files(id,name,mimeType,size,sha256Checksum,md5Checksum,parents)",
-        pageSize: "1000"
-      });
-
-      if (page) params.set("pageToken", page);
-
-      const response = await fetch(API + "?" + params, {
-        headers: {
-          Authorization: "Bearer " + expected
-        }
-      });
-
-      check(expected);
-
-      if (!response.ok) {
-        throw new Error("Drive: " + response.status);
-      }
-
-      const data = await response.json();
-
-      result.push(...(data.files || []));
-      page = data.nextPageToken || "";
-
-    } while (page);
-
-    return result;
-  }
-
-  async function folders(id, expected) {
-    return (await children(id, expected))
-      .filter(file => file.mimeType === FOLDER);
-  }
-
+  const FIELDS =
+    "id,name,mimeType,size,sha256Checksum,md5Checksum,parents";
+  const children = (id, expected) => D.children(id, expected, FIELDS);
+  const folders = (id, expected) => D.subfolders(id, expected, FIELDS);
   async function walk(id, expected, visited) {
     if (visited.has(id)) return [];
     visited.add(id);
