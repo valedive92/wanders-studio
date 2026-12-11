@@ -1019,13 +1019,89 @@ async function connected17Edit(file, expected) {
   }
 }
 
+  // Identificar el animal en el fotograma que estás viendo.
+  // Solo se puede en videos que se abren aquí mismo; los más grandes se ven
+  // con el reproductor de Drive, del que no se puede sacar un fotograma.
+  function installVideoID(file, expected) {
+
+    const panel = document.createElement("div");
+
+    panel.id = "wmoOceanID";
+
+    panel.style.cssText = `
+      padding:14px;
+      margin:12px 0;
+      border:1px solid #A4C3AD;
+      border-radius:14px;
+      background:#F4F3EE;
+      color:#183B40;
+    `;
+
+    const button = document.createElement("button");
+
+    button.textContent = "🐠 ¿Qué animal es?";
+
+    const info = document.createElement("p");
+
+    info.style.fontSize = "13px";
+    info.textContent =
+      "Pausa el video donde se vea el animal y toca el botón.";
+
+    const resultBox = document.createElement("div");
+
+    panel.append(button, info, resultBox);
+
+    $("wmoDetails").after(panel);
+
+    button.onclick = () => {
+
+      const video = $("wmoViewer").querySelector("video");
+
+      if (!video) {
+
+        info.textContent =
+          "Este video se ve con el reproductor de Drive, y de ahí no se " +
+          "puede sacar el fotograma. Pausa donde se vea el animal, toma " +
+          "una captura de pantalla y súbela en Wanders AI → Ocean ID.";
+
+        return;
+      }
+
+      if (typeof window.wandersIdentifyVideoFrame !== "function") {
+
+        info.textContent = "Wanders AI no está disponible.";
+
+        return;
+      }
+
+      window.wandersIdentifyVideoFrame(video, {
+        button,
+        info,
+        box: resultBox,
+        active: () =>
+          token() === expected &&
+          visible[current]?.id === file.id &&
+          $("wmoDialog").open
+      });
+
+    };
+
+  }
+
   function installOceanID(file, expected) {
 
     document.getElementById(
       "wmoOceanID"
     )?.remove();
 
-    if (mediaType(file) !== "photo") return;
+    const kind = mediaType(file);
+
+    if (kind === "video") {
+      installVideoID(file, expected);
+      return;
+    }
+
+    if (kind !== "photo") return;
 
     const panel = document.createElement("div");
 
@@ -1369,7 +1445,7 @@ editButton.onclick = () =>
 
     
  if (
-  Number(file.size || 0) > 134217728
+  Number(file.size || 0) > 67108864
 ) { 
 
       check(expected);
@@ -2030,11 +2106,17 @@ function installSelection() {
       #wmoDialog {
         width:min(92vw,1000px);
         max-height:90vh;
+        overflow:auto;
         background:#101D20;
         color:#F4F3EE;
         border:1px solid #648C76;
         border-radius:16px;
         padding:16px;
+      }
+
+      #wmoDialog #wmoTitle,
+      #wmoDialog #wmoDetails {
+        color:#F4F3EE !important;
       }
 
       #wmoDialog::backdrop {
