@@ -143,19 +143,6 @@ function loadImageEditor(img, filename) {
 // CONTROLES DE EDICION
 // ==========================================
 
-function setAdjustments(values) {
-
-  controls.forEach((id, index) => {
-    $(id).value = values[index] || 0;
-  });
-
-  showingOriginal = false;
-
-  updateProValues();
-
-  scheduleRender();
-}
-
 function clearProAdjustments() {
 
   proControls.forEach(id => {
@@ -354,113 +341,6 @@ function renderPhoto() {
   }
 
   ctx.putImageData(edited, 0, 0);
-}
-
-// ==========================================
-// OCEAN PRESETS
-// ==========================================
-
-const presets = {
-
-  natural: [2, 6, 3, 8, 1],
-
-  shark: [-2, 12, -5, 5, 0],
-
-  deep: [-3, 12, 5, 4, -2],
-
-  macro: [3, 12, 8, 10, 2],
-
-  tropical: [4, 8, 12, 12, 2],
-
-  vale: [2, 14, 6, 10, 1]
-};
-
-function applyPreset(name) {
-
-  if (!originalPixels || !presets[name]) return;
-
-  clearProAdjustments();
-
-  setAdjustments(presets[name]);
-}
-
-// ==========================================
-// AUTO EDIT ADAPTATIVO
-// ==========================================
-
-function autoEdit() {
-
-  if (!originalPixels) return;
-
-  const d = originalPixels.data;
-
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let n = 0;
-
-  for (let i = 0; i < d.length; i += 64) {
-
-    if (d[i + 3] < 128) continue;
-
-    r += d[i];
-    g += d[i + 1];
-    b += d[i + 2];
-
-    n++;
-  }
-
-  if (!n) return;
-
-  r /= n;
-  g /= n;
-  b /= n;
-
-  const s = getValue("autoIntensity") / 100;
-
-  const missingRed = Math.max(
-    0, (g + b) / 2 - r
-  );
-
-  clearProAdjustments();
-
-  setAdjustments([
-    Math.round(3 * s),
-    Math.round(12 * s),
-    Math.round(6 * s),
-    Math.round(Math.min(24, missingRed * 0.65) * s),
-    Math.round(
-      Math.max(-4, Math.min(6, (b - g) * 0.12)) * s
-    )
-  ]);
-
-  const automatic = {
-
-    tint: Math.max(0, Math.min(10, (g - b) * 0.15)),
-
-    ambiance: 8,
-
-    shadows: 10,
-
-    highlights: -8,
-
-    structure: 8,
-
-    sharpness: 6,
-
-    dehaze: 8
-  };
-
-  Object.keys(automatic).forEach(id => {
-
-    $(id).value = Math.round(automatic[id] * s);
-  });
-
-  showingOriginal = false;
-
-  updateProValues();
-
-  scheduleRender();
 }
 
 // ==========================================
