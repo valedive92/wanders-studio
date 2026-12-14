@@ -1682,11 +1682,11 @@ async function connected17Edit(file, expected) {
   }
 
   // Reproductor de Drive (respaldo).
-  function showDriveIframe(file) {
+  function showDriveIframe(file, keep) {
 
     const viewer = $("wmoViewer");
 
-    viewer.replaceChildren();
+    if (!keep) viewer.replaceChildren();
 
     const player = document.createElement("iframe");
 
@@ -1711,6 +1711,8 @@ async function connected17Edit(file, expected) {
     `;
 
     viewer.appendChild(player);
+
+    return player;
   }
 
   async function openPreview(index) {
@@ -1802,9 +1804,100 @@ editButton.onclick = () =>
         showDriveIframe(file);
       };
 
+      player.preload = "auto";
+
       player.src = streamURL(file);
 
       viewer.appendChild(player);
+
+      const hint = document.createElement("p");
+      const toggle = document.createElement("button");
+
+      hint.style.cssText = "margin:8px 0 0;font-size:13px;";
+      toggle.type = "button";
+      toggle.textContent = "Reproducción rápida (Drive)";
+      toggle.style.marginTop = "8px";
+
+      // Alternar entre el original (calidad completa) y el reproductor de Drive (más ligero).
+      let fast = false;
+
+      toggle.onclick = () => {
+
+        if (run !== previewVersion || !$("wmoDialog").open) return;
+
+        fast = !fast;
+
+        if (fast) {
+
+          player.pause();
+          player.style.display = "none";
+          hint.textContent = "Reproducción rápida: Drive ajusta la calidad a tu internet. Tu archivo original no cambia.";
+          toggle.textContent = "Ver original (calidad completa)";
+
+          let frame = viewer.querySelector("iframe");
+
+          if (!frame) {
+            frame = showDriveIframe(file, true);
+            viewer.insertBefore(frame, hint);
+          }
+
+          frame.style.display = "block";
+
+        } else {
+
+          const frame = viewer.querySelector("iframe");
+
+          if (frame) frame.style.display = "none";
+
+          player.style.display = "";
+          hint.textContent = "";
+          toggle.textContent = "Reproducción rápida (Drive)";
+        }
+      };
+
+      // Si el internet no alcanza para el video, avisarlo en vez de dejarlo trabado sin explicación.
+      player.addEventListener("waiting", () => {
+        if (!fast) {
+          hint.textContent =
+            "Cargando más video… este archivo es pesado. Si se traba, prueba “Reproducción rápida”.";
+        }
+      });
+
+      player.addEventListener("playing", () => {
+        if (!fast) hint.textContent = "";
+      });
+
+      viewer.append(hint, toggle);
+
+      // Calidad real del original: resolución, duración y velocidad de internet necesaria.
+      request(
+        API + "/" + encodeURIComponent(file.id) +
+        "?fields=videoMediaMetadata(width,height,durationMillis)",
+        {},
+        expected
+      ).then(info => {
+
+        const meta = info.videoMediaMetadata;
+
+        if (!meta || run !== previewVersion) return;
+
+        const seconds = Number(meta.durationMillis || 0) / 1000;
+        const mbps = seconds && file.size
+          ? (Number(file.size) * 8 / seconds / 1048576)
+          : 0;
+        const time = seconds
+          ? Math.floor(seconds / 60) + ":" + String(Math.round(seconds % 60)).padStart(2, "0")
+          : "";
+
+        $("wmoDetails").textContent =
+          dateLabel(dateKey(file)) + " · " +
+          formatSize(file.size) + " · " +
+          (meta.width && meta.height ? meta.width + " × " + meta.height + " · " : "") +
+          (time ? time + " · " : "") +
+          (mbps ? "necesita ~" + Math.round(mbps) + " Mbps de internet · " : "") +
+          "Archivo original";
+
+      }).catch(() => {});
 
       return;
     }
