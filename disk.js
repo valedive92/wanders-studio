@@ -236,7 +236,34 @@
       if (url) URL.revokeObjectURL(url);
       overlay.remove();
       document.removeEventListener("keydown", keys);
+      document.removeEventListener("wanders-favorites-changed", onFavorite);
     };
+
+    // Al marcar favorito, se copia a Drive (si está activado en Mi disco).
+    async function onFavorite() {
+      const cur = list[index];
+
+      if (!cur || !window.wandersFavorites || !window.wandersFavorites.has(cur.id)) return;
+      if (!favoriteUpload() || typeof window.wandersUploadFavorite !== "function") return;
+
+      if (typeof driveToken === "undefined" || !driveToken) {
+        info.textContent = "Favorito guardado. Conecta Google Drive si quieres que también se copie allá.";
+        return;
+      }
+
+      try {
+        const file = await fileFor(cur);
+        info.textContent = "Copiando favorito a Drive…";
+        const r = await window.wandersUploadFavorite(file, cur.id, p => {
+          info.textContent = "Copiando favorito a Drive… " + Math.round(p * 100) + "%";
+        });
+        info.textContent = r.already ? "Este favorito ya está en Drive." : "✓ Favorito copiado a Drive (Wanders Studio / Favoritos).";
+      } catch (error) {
+        info.textContent = "No pude copiarlo a Drive: " + error.message;
+      }
+    }
+
+    document.addEventListener("wanders-favorites-changed", onFavorite);
 
     const keys = ev => {
       if (ev.key === "Escape") close();
@@ -311,6 +338,21 @@
     document.body.appendChild(overlay);
     document.addEventListener("keydown", keys);
     show();
+  }
+
+  const FAV_UPLOAD_KEY = "wanders-disk-fav-upload-v1";
+
+  function favoriteUpload() {
+    try { return localStorage.getItem(FAV_UPLOAD_KEY) !== "0"; } catch (_) { return true; }
+  }
+
+  function diskFavoriteCount() {
+    try {
+      const data = JSON.parse(localStorage.getItem("wanders-gallery-pro-v1")) || {};
+      return (data.favorites || []).filter(id => String(id).startsWith("disk:")).length;
+    } catch (_) {
+      return 0;
+    }
   }
 
   // ----- pantalla -----
@@ -428,6 +470,15 @@
     change.onclick = pick;
     top.append(el("strong", rootName), refresh, change);
     page.append(top);
+
+    const favRow = el("label", undefined, "dk-note");
+    const favCheck = el("input");
+    favCheck.type = "checkbox";
+    favCheck.checked = favoriteUpload();
+    favCheck.onchange = () => { try { localStorage.setItem(FAV_UPLOAD_KEY, favCheck.checked ? "1" : "0"); } catch (_) { /* sin acción */ } };
+    favRow.style.cssText = "display:flex;gap:8px;align-items:center";
+    favRow.append(favCheck, document.createTextNode("Al marcar un favorito aquí, copiarlo también a Drive (Wanders Studio / Favoritos)"));
+    page.append(favRow);
 
     if (scanning) {
       page.append(el("p", "Leyendo tu disco… " + items.length + " archivos encontrados", "dk-note"));
@@ -593,5 +644,37 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 
-  window.wandersDisk = { open };
+  function linkFromGallery() {
+    const bar = $("sgPlaceBar");
+
+    if (!bar || $("sgDiskFavs")) return !!$("sgDiskFavs");
+
+    const button = el("button", undefined, "sg-disk-favs");
+    button.id = "sgDiskFavs";
+    button.type = "button";
+    button.style.cssText = "margin:6px 0;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #648C76;background:#F4F3EE;color:#183B40;font:600 13px Montserrat,sans-serif;cursor:pointer";
+
+    const paint = () => { button.textContent = "Favoritos de mi disco (" + diskFavoriteCount() + ")"; };
+    paint();
+    document.addEventListener("wanders-favorites-changed", paint);
+
+    button.onclick = () => {
+      filter = { kind: "all", place: "", year: "", text: "", fav: true };
+      shown = PAGE;
+      openSection("disk");
+      open();
+    };
+
+    bar.after(button);
+    return true;
+  }
+
+  let linkTries = 0;
+  const linkTimer = setInterval(() => { if (linkFromGallery() || ++linkTries > 40) clearInterval(linkTimer); }, 500);
+
+  window.wandersDisk = {
+    open,
+    root: () => (root && granted ? root : null),
+    rescanLater: () => { if (root && granted) rescan(); }
+  };
 })();

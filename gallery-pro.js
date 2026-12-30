@@ -1202,6 +1202,10 @@
             Quitar del álbum
           </button>
 
+          <button id="sgToDisk">
+            Mandar a mi disco
+          </button>
+
           <button id="sgDetails">
             Detalles
           </button>
@@ -1284,6 +1288,10 @@
 
 
     $("sgRemoveFromAlbum").onclick = removeFromAlbum;
+
+    $("sgToDisk").onclick = () => {
+      if (typeof window.wandersMoveToDisk === "function") window.wandersMoveToDisk([...selected]);
+    };
 
     $("sgDetails").onclick = showDetails;
 
