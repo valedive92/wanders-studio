@@ -203,11 +203,14 @@ function renderPhoto() {
 
   const data = edited.data;
 
+  // Balance de blancos con gotero (photo-wb.js)
+  const wbTables = window.wandersPhotoWB ? window.wandersPhotoWB.tables() : null;
+
   for (let i = 0; i < data.length; i += 4) {
 
-    let r = data[i];
-    let g = data[i + 1];
-    let b = data[i + 2];
+    let r = wbTables ? wbTables[0][data[i]] : data[i];
+    let g = wbTables ? wbTables[1][data[i + 1]] : data[i + 1];
+    let b = wbTables ? wbTables[2][data[i + 2]] : data[i + 2];
 
     const missingRed = Math.max(
       0, (g + b) / 2 - r

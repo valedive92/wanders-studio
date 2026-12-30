@@ -1,52 +1,83 @@
 /* Gotero de balance de blancos para fotos (tipo Lightroom).
-   Toca un punto que debería ser gris o blanco y ajusta Temperatura y Matiz. */
+   Toca un punto que debería ser gris o blanco: se calculan ganancias por canal
+   (como en la cámara) y se aplican en luz lineal, sin saturar la foto. */
 (() => {
   "use strict";
 
   const $ = id => document.getElementById(id);
   let armed = false;
+  let gains = null;          // [r, g, b] o null
+  let tablesCache = null;
+  let forPixels = null;      // la foto a la que pertenecen las ganancias
 
-  function solve(r, g, b) {
-    // Mismas fórmulas que renderPhoto(): r += w; b -= 0.7w; tinte: r += t/2, g -= t, b += t/2
-    const w = (b - r) / 1.7;
-    const t = (g - r - w) / 1.5;
-    return { warmth: w / 0.7, tint: t / 0.45 };
+  const toLinear = v => Math.pow(v / 255, 2.2);
+  const fromLinear = v => Math.round(Math.max(0, Math.min(1, v)) ** (1 / 2.2) * 255);
+
+  function tables() {
+    // Si cargaste otra foto, el balance anterior ya no aplica.
+    if (typeof originalPixels !== "undefined" && originalPixels !== forPixels) {
+      forPixels = originalPixels;
+      gains = null;
+      tablesCache = null;
+    }
+
+    if (!gains) return null;
+
+    if (!tablesCache) {
+      tablesCache = gains.map(gain => {
+        const t = new Uint8ClampedArray(256);
+        for (let i = 0; i < 256; i++) t[i] = fromLinear(toLinear(i) * gain);
+        return t;
+      });
+    }
+
+    return tablesCache;
+  }
+
+  window.wandersPhotoWB = { tables, active: () => !!gains };
+
+  function redraw() {
+    if (typeof renderPhoto === "function") renderPhoto();
   }
 
   function sample(ev) {
-    const canvas = $("photoCanvas");
     if (typeof originalPixels === "undefined" || !originalPixels) return null;
-    const rect = canvas.getBoundingClientRect();
+    const rect = $("photoCanvas").getBoundingClientRect();
     const x = Math.round((ev.clientX - rect.left) / rect.width * originalPixels.width);
     const y = Math.round((ev.clientY - rect.top) / rect.height * originalPixels.height);
-    const radius = Math.max(2, Math.round(originalPixels.width / 300));
-    let r = 0, g = 0, b = 0, n = 0;
+    const radius = Math.max(4, Math.round(originalPixels.width / 200));
+    const rs = [], gs = [], bs = [];
+
     for (let yy = y - radius; yy <= y + radius; yy++) {
       for (let xx = x - radius; xx <= x + radius; xx++) {
         if (xx < 0 || yy < 0 || xx >= originalPixels.width || yy >= originalPixels.height) continue;
         const i = (yy * originalPixels.width + xx) * 4;
-        r += originalPixels.data[i]; g += originalPixels.data[i + 1]; b += originalPixels.data[i + 2]; n++;
+        rs.push(originalPixels.data[i]);
+        gs.push(originalPixels.data[i + 1]);
+        bs.push(originalPixels.data[i + 2]);
       }
     }
-    return n ? [r / n, g / n, b / n] : null;
+
+    if (!rs.length) return null;
+
+    const median = arr => arr.sort((a, b) => a - b)[arr.length >> 1];
+    return [median(rs), median(gs), median(bs)];
   }
 
-  function set(id, value) {
-    const input = $(id);
-    const v = Math.max(Number(input.min), Math.min(Number(input.max), Math.round(value)));
-    input.value = v;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+  function solve(px) {
+    const lin = px.map(v => Math.max(toLinear(v), 0.002));
+    const mean = (lin[0] + lin[1] + lin[2]) / 3;
+    return lin.map(v => Math.max(0.35, Math.min(3, mean / v)));
   }
 
   function setArmed(on) {
     armed = on;
-    const button = $("wpbEyedropper");
-    button.classList.toggle("active", on);
+    document.body.classList.toggle("wpb-armed", on);
+    $("wpbEyedropper").classList.toggle("active", on);
     $("wpbHint").textContent = on
-      ? "Toca en la foto un punto que debería ser gris o blanco (arena, nube, tanque, escudo)."
+      ? "Toca en la foto un punto que debería ser gris o blanco (arena, nube, tanque, escudo). Evita zonas con mucho color, como el cielo."
       : "";
-    $("photoCanvas").style.cursor = on ? "crosshair" : "";
+    if (!on) $("wpbLoupe").style.display = "none";
     if (on) $("photoCanvas").scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
@@ -65,8 +96,16 @@
       #wpbBox button.active{background:#648C76;color:#101D20}
       #wpbBox svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;
         stroke-linecap:round;stroke-linejoin:round}
-      #wpbHint{margin:0;font-size:12px;color:#A4C3AD}`;
+      #wpbHint{margin:0;font-size:12px;color:#648C76}
+      .wpb-armed #photoCanvas,.wpb-armed #compareSlider,.wpb-armed #originalCanvas{cursor:crosshair!important}
+      #wpbLoupe{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+        border:2px solid #F4F3EE;box-shadow:0 0 0 2px #101D20,inset 0 0 0 2px #101D20;
+        pointer-events:none;display:none;z-index:9999}`;
     document.head.appendChild(style);
+
+    const loupe = document.createElement("div");
+    loupe.id = "wpbLoupe";
+    document.body.appendChild(loupe);
 
     const box = document.createElement("div");
     box.id = "wpbBox";
@@ -82,34 +121,55 @@
     warmth.closest("label").parentElement.prepend(box);
 
     $("wpbEyedropper").addEventListener("click", () => setArmed(!armed));
+
     $("wpbReset").addEventListener("click", () => {
-      set("warmth", 0);
-      set("tint", 0);
+      gains = null;
+      tablesCache = null;
       setArmed(false);
+      redraw();
     });
 
-    // Sobre la foto hay un control de comparar; se intercepta el toque antes de que lo reciba.
     const inside = ev => {
       const r = canvas.getBoundingClientRect();
       return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
     };
 
+    // Sobre la foto hay un control de comparar; se intercepta el toque antes de que lo reciba.
     ["pointerdown", "mousedown", "touchstart"].forEach(type => {
       document.addEventListener(type, ev => {
         if (armed && inside(ev.touches ? ev.touches[0] : ev)) ev.stopPropagation();
       }, true);
     });
 
+    document.addEventListener("pointermove", ev => {
+      if (!armed) return;
+      const on = inside(ev);
+      loupe.style.display = on ? "block" : "none";
+      loupe.style.left = ev.clientX + "px";
+      loupe.style.top = ev.clientY + "px";
+    });
+
     document.addEventListener("click", ev => {
       if (!armed || !inside(ev)) return;
       ev.stopPropagation();
       ev.preventDefault();
+
       const px = sample(ev);
       if (!px) return;
-      const s = solve(px[0], px[1], px[2]);
-      set("warmth", s.warmth);
-      set("tint", s.tint);
+
+      const top = Math.max(...px), low = Math.min(...px);
+      const saturation = top ? (top - low) / top : 0;
+
+      gains = solve(px);
+      tablesCache = null;
+      forPixels = typeof originalPixels !== "undefined" ? originalPixels : null;
       setArmed(false);
+      redraw();
+
+      if (saturation > 0.45) {
+        $("wpbHint").textContent =
+          "Ese punto tiene mucho color, así que el resultado puede verse raro. Prueba con algo gris o blanco, o toca Reiniciar.";
+      }
     }, true);
   }
 
