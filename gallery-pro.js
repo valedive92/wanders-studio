@@ -612,6 +612,41 @@
 
       }
 
+      .wfav {
+        position:absolute;
+        top:8px;
+        right:8px;
+        z-index:3;
+        width:38px;
+        height:38px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        border-radius:50%;
+        background:rgba(244,243,238,.92);
+        color:#183B40;
+        font-size:20px;
+        line-height:1;
+        cursor:pointer;
+        user-select:none;
+      }
+
+      .wfav.active { color:#648C76; background:#183B40; }
+
+      .wfav.wfav-label {
+        position:static;
+        width:auto;
+        height:auto;
+        display:inline-flex;
+        margin:10px 0;
+        padding:12px 18px;
+        border-radius:999px;
+        font-size:15px;
+        border:1px solid #648C76;
+      }
+
+      .wfav.wfav-label.active { color:#F4F3EE; }
+
       #sgFolderBox {
         margin:14px 0 6px;
       }
@@ -1733,6 +1768,61 @@
   // FAVORITOS
   // ==========================================
 
+  // Corazón reutilizable (lo usa también Mis memorias), con la misma lista de favoritos.
+  window.wandersFavorites = {
+
+    has: id => data.favorites.includes(id),
+
+    toggle: id => toggleFavorite(id),
+
+    button(id, labeled) {
+
+      const heart = document.createElement("span");
+
+      heart.setAttribute("role", "button");
+      heart.tabIndex = 0;
+
+      const paint = () => {
+        const on = data.favorites.includes(id);
+
+        heart.className = "wfav" + (labeled ? " wfav-label" : "") + (on ? " active" : "");
+        heart.textContent = labeled
+          ? (on ? "♥ Favorito" : "♡ Marcar favorito")
+          : (on ? "♥" : "♡");
+        heart.setAttribute("aria-pressed", on ? "true" : "false");
+        heart.setAttribute("aria-label", on ? "Quitar de favoritos" : "Marcar como favorito");
+      };
+
+      const flip = event => {
+        event.stopPropagation();
+        event.preventDefault();
+        toggleFavorite(id);
+        paint();
+      };
+
+      heart.onclick = flip;
+      heart.onkeydown = event => {
+        if (event.key === "Enter" || event.key === " ") flip(event);
+      };
+
+      paint();
+
+      // Si se marca en otro lugar (tarjeta o visor), este corazón se actualiza.
+      const sync = () => {
+        if (!heart.isConnected) {
+          document.removeEventListener("wanders-favorites-changed", sync);
+          return;
+        }
+
+        paint();
+      };
+
+      document.addEventListener("wanders-favorites-changed", sync);
+
+      return heart;
+    }
+  };
+
   function toggleFavorite(id) {
 
     if (data.favorites.includes(id)) {
@@ -1752,6 +1842,8 @@
     saveStorage();
 
     refresh();
+
+    document.dispatchEvent(new CustomEvent("wanders-favorites-changed"));
 
   }
 

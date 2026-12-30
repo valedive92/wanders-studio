@@ -1053,6 +1053,10 @@ img.decoding = "async";
 
         card.append(thumb,name,info);
 
+        if (window.wandersFavorites) {
+          thumb.appendChild(window.wandersFavorites.button(file.id));
+        }
+
         
 card.dataset.mediaId = file.id;
 
@@ -1737,6 +1741,16 @@ async function connected17Edit(file, expected) {
     $("wmoDetails").textContent =
       dateLabel(dateKey(file)) + " · " +
       formatSize(file.size);
+
+    // Favorito dentro del visor, sin salir del video.
+    $("wmoFavorite")?.remove();
+
+    if (window.wandersFavorites) {
+      const fav = window.wandersFavorites.button(file.id, true);
+
+      fav.id = "wmoFavorite";
+      $("wmoDetails").insertAdjacentElement("afterend", fav);
+    }
 
     $("wmoBack").disabled = index === 0;
 
