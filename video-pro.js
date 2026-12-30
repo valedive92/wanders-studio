@@ -1444,6 +1444,17 @@
 
     video.addEventListener("loadeddata", onVideoLoaded);
 
+    // Algunos navegadores (sobre todo en iPhone) no entregan imagen hasta
+    // que el video "se mueve" un poquito: se fuerza el primer cuadro.
+    video.addEventListener("loadeddata", () => {
+      if (video.currentTime === 0 && video.paused) {
+        try { video.currentTime = 0.01; } catch (e) { /* sin acción */ }
+      }
+    });
+
+    video.addEventListener("canplay", render);
+    video.addEventListener("playing", render);
+
     video.addEventListener("seeked", render);
 
     video.addEventListener("timeupdate", updatePlayer);
@@ -1491,11 +1502,48 @@
     // CICLO DE REPRODUCCION
     // ======================================
 
+    // Si el video suena pero la imagen sigue negra, se avisa en vez de quedarse mudo.
+    let blackFrames = 0;
+    let blackWarned = false;
+
+    function watchBlack() {
+
+      if (blackWarned || video.currentTime < 0.5 || output.width < 8) return;
+
+      let dark = true;
+
+      try {
+        const d = context.getImageData(
+          Math.floor(output.width / 2) - 4, Math.floor(output.height / 2) - 4, 8, 8
+        ).data;
+
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] + d[i + 1] + d[i + 2] > 12) { dark = false; break; }
+        }
+      } catch (e) {
+        return;
+      }
+
+      blackFrames = dark ? blackFrames + 1 : 0;
+
+      if (blackFrames > 90) {
+        blackWarned = true;
+        setStatus(
+          "El video suena pero la imagen no se muestra: este navegador no puede decodificar su video " +
+          "(suele pasar con HEVC o HDR). Prueba abrirlo en Safari, o en la computadora con Chrome."
+        );
+      }
+    }
+
+    video.addEventListener("loadstart", () => { blackFrames = 0; blackWarned = false; });
+
     function loop() {
 
       if (!video.paused && !video.ended) {
 
         render();
+
+        watchBlack();
 
         if (
           state.previewEnd !== null &&
