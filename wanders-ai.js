@@ -983,6 +983,9 @@ No inventes datos que el usuario no proporcionó.
     } else {
       renderText(answer, $("waiResult"));
       lastText = $("waiResult").innerText;
+
+      // Para "Listo para Instagram" (ig-ready.js)
+      if (currentMode === "caption") window.wandersLastCaption = lastText;
     }
 
     status("✓ Análisis terminado.");

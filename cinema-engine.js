@@ -676,80 +676,112 @@
       const mode =
         modes[s.encoding] || modes.balanced;
 
-      const args = [
-        "-y",
-        "-ss", s.start.toFixed(6),
-        "-i", inputName
-      ];
+      // "Sin recomprimir": solo recorta, copia el video y el audio tal cual (calidad idéntica).
+      let args;
 
-      if (watermark) {
-        args.push("-i", logoName);
+      if (s.encoding === "copy") {
+        args = [
+          "-y",
+          "-ss", s.start.toFixed(6),
+          "-i", inputName,
+          "-t", duration.toFixed(6),
+          "-map", "0:v:0",
+          "-c:v", "copy"
+        ];
 
-        const coordinates =
-          watermarkCoordinates(
-            s.watermarkPosition,
-            dimensions
+        if (s.audio) {
+          args.push("-map", "0:a:0?", "-c:a", "copy");
+        } else {
+          args.push("-an");
+        }
+
+        args.push(
+          "-avoid_negative_ts", "make_zero",
+          "-movflags", "+faststart",
+          outputName
+        );
+
+      } else {
+        args = [
+          "-y",
+          "-ss", s.start.toFixed(6),
+          "-i", inputName
+        ];
+
+        if (watermark) {
+          args.push("-i", logoName);
+
+          const coordinates =
+            watermarkCoordinates(
+              s.watermarkPosition,
+              dimensions
+            );
+
+          args.push(
+            "-filter_complex",
+
+            `[0:v]${filter}[base];` +
+            `[base][1:v]overlay=${coordinates}:` +
+            "eof_action=repeat:format=auto[outv]",
+
+            "-map", "[outv]"
           );
 
-        args.push(
-          "-filter_complex",
-
-          `[0:v]${filter}[base];` +
-          `[base][1:v]overlay=${coordinates}:` +
-          "eof_action=repeat:format=auto[outv]",
-
-          "-map", "[outv]"
-        );
-
-      } else {
-        args.push(
-          "-map", "0:v:0",
-          "-vf", filter
-        );
-      }
-
-      args.push(
-        "-t", duration.toFixed(6),
-        "-c:v", "libx264",
-        "-preset", mode.preset,
-        "-crf", mode.crf,
-        "-pix_fmt", "yuv420p",
-        "-threads", "1"
-      );
-
-      if (s.fps === "original") {
-        args.push("-fps_mode", "passthrough");
-      } else {
-        args.push("-fps_mode", "cfr");
-      }
-
-      if (s.audio) {
-        args.push(
-          "-map", "0:a:0?",
-          "-c:a", "aac",
-          "-b:a", "192k"
-        );
-
-        if (s.speed !== 1) {
+        } else {
           args.push(
-            "-af", `atempo=${s.speed}`
+            "-map", "0:v:0",
+            "-vf", filter
           );
         }
 
-      } else {
-        args.push("-an");
-      }
+        args.push(
+          "-t", duration.toFixed(6),
+          "-c:v", "libx264",
+          "-preset", mode.preset,
+          "-crf", mode.crf,
+          "-pix_fmt", "yuv420p",
+          "-threads", "1"
+        );
 
-      args.push(
-        "-movflags", "+faststart",
-        outputName
-      );
+        if (s.fps === "original") {
+          args.push("-fps_mode", "passthrough");
+        } else {
+          args.push("-fps_mode", "cfr");
+        }
+
+        if (s.audio) {
+          args.push(
+            "-map", "0:a:0?",
+            "-c:a", "aac",
+            "-b:a", "192k"
+          );
+
+          if (s.speed !== 1) {
+            args.push(
+              "-af", `atempo=${s.speed}`
+            );
+          }
+
+        } else {
+          args.push("-an");
+        }
+
+        args.push(
+          "-movflags", "+faststart",
+          outputName
+        );
+
+      }
 
       status(
         "Procesando " +
         dimensions.width + " × " +
         dimensions.height + "…"
       );
+
+      if (s.encoding === "copy") {
+        status("Sin recomprimir: solo se recorta. No se aplican color, formato ni marca de agua.");
+      }
 
       console.log("Wanders FFmpeg:", args);
 
@@ -966,6 +998,9 @@
         </option>
         <option value="quality">
           Máxima calidad
+        </option>
+        <option value="copy">
+          Sin recomprimir (solo recorte, calidad idéntica)
         </option>
       </select>
 
