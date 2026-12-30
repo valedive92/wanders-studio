@@ -298,9 +298,26 @@
 
   // ----- cambios -----
 
+  function snapshot() {
+    return JSON.stringify({ curves: state.curves, hsl: state.hsl });
+  }
+
+  function restore(text) {
+    try {
+      const d = JSON.parse(text);
+      state.curves = d.curves || freshCurves();
+      state.hsl = d.hsl || freshHsl();
+    } catch (_) {
+      state.curves = freshCurves();
+      state.hsl = freshHsl();
+    }
+    changed();
+  }
+
   function changed() {
     tablesCache = null;
     lutCache = null;
+    document.dispatchEvent(new Event("wanders-look-changed"));
     listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
   }
 
@@ -658,6 +675,6 @@
   window.wandersLook = {
     presets,
     state, active, curvesActive, hslActive,
-    apply, tables, curveFilter, cube, reset, mount, changed
+    apply, tables, curveFilter, cube, reset, mount, changed, snapshot, restore
   };
 })();

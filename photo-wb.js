@@ -34,7 +34,16 @@
     return tablesCache;
   }
 
-  window.wandersPhotoWB = { tables, active: () => !!gains };
+  window.wandersPhotoWB = {
+    tables,
+    active: () => !!gains,
+    snapshot: () => JSON.stringify(gains),
+    restore: text => {
+      try { gains = JSON.parse(text); } catch (_) { gains = null; }
+      tablesCache = null;
+      forPixels = typeof originalPixels !== "undefined" ? originalPixels : null;
+    }
+  };
 
   function redraw() {
     if (typeof renderPhoto === "function") renderPhoto();
@@ -127,6 +136,7 @@
       tablesCache = null;
       setArmed(false);
       redraw();
+      document.dispatchEvent(new Event("wanders-look-changed"));
     });
 
     const inside = ev => {
@@ -165,6 +175,7 @@
       forPixels = typeof originalPixels !== "undefined" ? originalPixels : null;
       setArmed(false);
       redraw();
+      document.dispatchEvent(new Event("wanders-look-changed"));
 
       if (saturation > 0.45) {
         $("wpbHint").textContent =

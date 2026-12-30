@@ -1752,6 +1752,29 @@ async function connected17Edit(file, expected) {
       $("wmoDetails").insertAdjacentElement("afterend", fav);
     }
 
+    // Lugar de buceo del archivo que estás viendo.
+    $("wmoPlaceFile")?.remove();
+
+    if (window.wandersPlaces) {
+      const day = dateKey(file) === "Sin fecha" ? "" : dateKey(file);
+      const current = window.wandersPlaces.placeOf(file.id, day);
+      const place = document.createElement("button");
+
+      place.id = "wmoPlaceFile";
+      place.type = "button";
+      place.className = "wmo-place-file";
+      place.textContent = current ? "Lugar: " + current : "Lugar de buceo";
+      place.onclick = () => window.wandersPlaces.ask(
+        [{ id: file.id, date: day }],
+        () => {
+          const now = window.wandersPlaces.placeOf(file.id, day);
+          place.textContent = now ? "Lugar: " + now : "Lugar de buceo";
+        }
+      );
+
+      ($("wmoFavorite") || $("wmoDetails")).insertAdjacentElement("afterend", place);
+    }
+
     $("wmoBack").disabled = index === 0;
 
     $("wmoForward").disabled =
@@ -2611,6 +2634,12 @@ function installSelection() {
         padding:16px 16px 28px;
       }
 
+      #wmoPlaceFile {
+        min-height:40px;padding:0 14px;margin:6px 0 0 8px;border-radius:10px;
+        border:1px solid #A4C3AD;background:#F4F3EE;color:#183B40;
+        font:600 14px Montserrat,sans-serif;cursor:pointer;
+      }
+
       #wmoDialog #wmoTitle,
       #wmoDialog #wmoDetails {
         color:#F4F3EE !important;
@@ -2698,6 +2727,7 @@ function installSelection() {
 
         <div class="wmo-controls">
           <button id="wmoEditMemory">✎ Editar nombre y año</button>
+          <button id="wmoPlaceMemory">Lugar de buceo</button>
           <button id="wmoShareMemory">${window.WandersIcons.svg("link")}Compartir enlace</button>
         </div>
 
@@ -2793,6 +2823,15 @@ $("wmoDownload").before(editOriginal);
 
     $("wmoLoad").onclick = loadMemories;
     $("wmoEditMemory").onclick = editMemory;
+
+    $("wmoPlaceMemory").onclick = () => {
+      if (!window.wandersPlaces || !items.length) return;
+
+      window.wandersPlaces.ask(
+        items.map(f => ({ id: f.id, date: dateKey(f) === "Sin fecha" ? "" : dateKey(f) })),
+        () => status("✓ Lugar de buceo guardado. Ya aparece en la Galería y en Mi disco.")
+      );
+    };
     $("wmoShareMemory").onclick = shareMemory;
 
     $("wmoCheckQuota").onclick = quota;

@@ -38,6 +38,10 @@
       }
     });
 
+    // Curva, color por tonos y balance del gotero también entran en Deshacer.
+    if (window.wandersLook) state.look = window.wandersLook.snapshot();
+    if (window.wandersPhotoWB) state.wb = window.wandersPhotoWB.snapshot();
+
     return state;
   }
 
@@ -99,6 +103,12 @@
         input.value = 0;
       }
     });
+
+    if (reset && state.look === undefined && window.wandersLook) window.wandersLook.reset();
+    if (reset && state.wb === undefined && window.wandersPhotoWB) window.wandersPhotoWB.restore("null");
+
+    if (state.wb !== undefined && window.wandersPhotoWB) window.wandersPhotoWB.restore(state.wb);
+    if (state.look !== undefined && window.wandersLook) window.wandersLook.restore(state.look);
 
     showingOriginal = false;
     updateProValues();
@@ -687,6 +697,13 @@
     `;
 
     document.head.appendChild(css);
+
+    let lookTimer = null;
+
+    document.addEventListener("wanders-look-changed", () => {
+      clearTimeout(lookTimer);
+      lookTimer = setTimeout(remember, 350);
+    });
 
     el("wpUndo").onclick = undo;
     el("wpRedo").onclick = redo;

@@ -1782,45 +1782,6 @@ function drawVideo() {
 
     videoCanvas.height
   );
-
-  const red = getValue("videoRed") / 100;
-
-  const sat = 1 + getValue("videoSat") / 100;
-
-  if (!red && sat === 1) return;
-
-  const image = videoCtx.getImageData(
-
-    0, 0,
-
-    videoCanvas.width,
-
-    videoCanvas.height
-  );
-
-  const data = image.data;
-
-  for (let i = 0; i < data.length; i += 4) {
-
-    let r = data[i];
-
-    let g = data[i + 1];
-
-    let b = data[i + 2];
-
-    r += Math.max(0, (g + b) / 2 - r) * red;
-
-    const gray =
-      .299 * r + .587 * g + .114 * b;
-
-    data[i] = clamp(gray + (r - gray) * sat);
-
-    data[i + 1] = clamp(gray + (g - gray) * sat);
-
-    data[i + 2] = clamp(gray + (b - gray) * sat);
-  }
-
-  videoCtx.putImageData(image, 0, 0);
 }
 
 function videoLoop() {
@@ -1845,7 +1806,7 @@ function videoLoop() {
 
 videoLoop();
 
-["videoRed", "videoSat", "videoRatio"].forEach(id => {
+["videoRatio"].forEach(id => {
 
   $(id).addEventListener("input", drawVideo);
 });
