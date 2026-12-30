@@ -17,6 +17,8 @@
   let cancelled = false;
   let watermarkFile = null;
 
+  const LOOK_NAME = "wanders-look.cube";
+
   function status(message) {
     if ($("ovlStatus")) {
       $("ovlStatus").textContent = message;
@@ -351,6 +353,22 @@
       filters.push("format=yuv420p");
     }
 
+    // Curvas y color por tonos (histograma/curva/mezclador), igual que el preview.
+    const look = window.wandersLook;
+
+    if (look && look.active()) {
+      filters.push("format=gbrp");
+
+      const curve = look.curveFilter();
+      if (curve) filters.push(curve);
+
+      if (look.hslActive()) {
+        filters.push("lut3d=file=" + LOOK_NAME + ":interp=trilinear");
+      }
+
+      filters.push("format=yuv420p");
+    }
+
     filters.push("setpts=PTS-STARTPTS");
 
     if (s.speed !== 1) {
@@ -624,6 +642,11 @@
 
       await ffmpeg.writeFile(inputName, bytes);
 
+      const lookCube = window.wandersLook && window.wandersLook.cube();
+      if (lookCube) {
+        await ffmpeg.writeFile(LOOK_NAME, new TextEncoder().encode(lookCube));
+      }
+
       if (watermark) {
         await ffmpeg.writeFile(logoName, watermark);
       }
@@ -800,7 +823,8 @@
         for (const filename of [
           inputName,
           outputName,
-          logoName
+          logoName,
+          LOOK_NAME
         ]) {
           await ffmpeg.deleteFile(filename)
             .catch(() => {});

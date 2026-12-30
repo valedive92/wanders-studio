@@ -276,6 +276,9 @@ function renderPhoto() {
     data[i + 2] = clamp(b);
   }
 
+  // Curvas y color por tonos (color-look.js)
+  if (window.wandersLook) window.wandersLook.apply(data);
+
   // Estructura y nitidez
 
   if (structure > 0 || sharpness > 0) {

@@ -47,6 +47,7 @@
       ? "Toca en la foto un punto que debería ser gris o blanco (arena, nube, tanque, escudo)."
       : "";
     $("photoCanvas").style.cursor = on ? "crosshair" : "";
+    if (on) $("photoCanvas").scrollIntoView({ block: "center", behavior: "smooth" });
   }
 
   function init() {
@@ -78,7 +79,7 @@
         <button type="button" id="wpbReset" style="flex:0 0 auto;padding:0 14px">Reiniciar</button>
       </div>
       <p id="wpbHint"></p>`;
-    warmth.closest("label").before(box);
+    warmth.closest("label").parentElement.prepend(box);
 
     $("wpbEyedropper").addEventListener("click", () => setArmed(!armed));
     $("wpbReset").addEventListener("click", () => {

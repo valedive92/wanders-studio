@@ -735,6 +735,10 @@
         element.style.cursor = "crosshair";
         element.addEventListener("click", handler);
       });
+
+      // El video queda a la vista para poder tocarlo.
+      const preview = $("ovlOriginal") || $("ovlEdited");
+      if (preview && preview.scrollIntoView) preview.scrollIntoView({ block: "center", behavior: "smooth" });
     }
 
     function stopPicking() {
@@ -889,6 +893,8 @@
         pixels[i + 2] = clamp(b);
 
       }
+
+      if (window.wandersLook) window.wandersLook.apply(pixels);
 
       context.putImageData(image, 0, 0);
 
@@ -1576,6 +1582,16 @@
 
       requestAnimationFrame(loop);
 
+    }
+
+    if (window.wandersLook) {
+      const colorPanel = document.querySelector('[data-ovl-panel="color"]');
+      const toneTitle = [...colorPanel.querySelectorAll("h3")].find(h => h.textContent.trim() === "Tono");
+
+      // Primero el gotero (balance de blancos); después histograma y curva.
+      window.wandersLook.mount(colorPanel, {
+        canvas: output, redraw: render, interval: 400, before: toneTitle
+      });
     }
 
     syncControls();
