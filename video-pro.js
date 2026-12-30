@@ -33,6 +33,16 @@
       warmth: 0,
       tint: 0,
       dehaze: 0,
+      exposure: 0,
+      highlights: 0,
+      shadows: 0,
+      whites: 0,
+      blacks: 0,
+      vibrance: 0,
+      shHue: 200, shAmt: 0,
+      miHue: 40, miAmt: 0,
+      hiHue: 40, hiAmt: 0,
+      wb: [1, 1, 1],
       ratio: "original",
       quality: 1080,
       speed: 1,
@@ -64,6 +74,20 @@
       "tint",
       "dehaze"
     ];
+
+    // Controles nuevos (estilo Lumetri). Los 7 de arriba siguen siendo los de los presets.
+    const extraKeys = [
+      "exposure", "highlights", "shadows", "whites", "blacks", "vibrance",
+      "shHue", "shAmt", "miHue", "miAmt", "hiHue", "hiAmt"
+    ];
+
+    const extraDefaults = {
+      exposure: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0, vibrance: 0,
+      shHue: 200, shAmt: 0, miHue: 40, miAmt: 0, hiHue: 40, hiAmt: 0
+    };
+
+    const ICON_EYEDROPPER =
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4a2.1 2.1 0 0 0-3 0l-3 3-1-1-2 2 1 1-7 7v3h3l7-7 1 1 2-2-1-1 3-3a2.1 2.1 0 0 0 0-3z"/></svg>';
 
     const clamp = (n, min = 0, max = 255) =>
       Math.max(min, Math.min(max, n));
@@ -230,9 +254,37 @@
 
           <section data-ovl-panel="color" hidden>
 
-            <h3>Ajustes profesionales</h3>
+            <h3>Balance de blancos</h3>
+
+            <button id="ovlEyedropper" class="ovl-wide">
+              ${ICON_EYEDROPPER} Gotero
+            </button>
+
+            <p id="ovlEyedropperHint" class="ovl-hint">
+              Toca el gotero y luego algo que debería ser blanco o gris en el video.
+            </p>
+
+            <button id="ovlWbReset" class="ovl-wide" hidden>
+              Quitar balance de blancos
+            </button>
+
+            <div id="ovlWbControls"></div>
+
+            <h3>Tono</h3>
+
+            <div id="ovlToneControls"></div>
+
+            <h3>Color</h3>
 
             <div id="ovlColorControls"></div>
+
+            <h3>Tintes de color</h3>
+
+            <p class="ovl-hint">
+              Agrega un tono a las sombras, a los medios o a las luces, como las ruedas de color de Premiere.
+            </p>
+
+            <div id="ovlTintControls"></div>
 
           </section>
 
@@ -311,53 +363,80 @@
     // CONTROLES DE COLOR
     // ======================================
 
-    const sliders = [
-      ["brightness", "Brillo", -50, 50],
-      ["contrast", "Contraste", -50, 80],
-      ["saturation", "Saturación", -100, 100],
-      ["red", "Recuperación de rojos", 0, 100],
-      ["warmth", "Temperatura", -50, 50],
-      ["tint", "Matiz", -50, 50],
-      ["dehaze", "Eliminar neblina", 0, 100]
-    ];
+    const groups = {
+      ovlWbControls: [
+        ["warmth", "Temperatura", -50, 50],
+        ["tint", "Matiz", -50, 50]
+      ],
+      ovlToneControls: [
+        ["exposure", "Exposición", -100, 100],
+        ["brightness", "Brillo", -50, 50],
+        ["contrast", "Contraste", -50, 80],
+        ["highlights", "Altas luces", -100, 100],
+        ["shadows", "Sombras", -100, 100],
+        ["whites", "Blancos", -100, 100],
+        ["blacks", "Negros", -100, 100]
+      ],
+      ovlColorControls: [
+        ["saturation", "Saturación", -100, 100],
+        ["vibrance", "Intensidad", -100, 100],
+        ["red", "Recuperación de rojos", 0, 100],
+        ["dehaze", "Eliminar neblina", 0, 100]
+      ],
+      ovlTintControls: [
+        ["shHue", "Sombras · color", 0, 360, "hue"],
+        ["shAmt", "Sombras · cantidad", 0, 100],
+        ["miHue", "Medios · color", 0, 360, "hue"],
+        ["miAmt", "Medios · cantidad", 0, 100],
+        ["hiHue", "Luces · color", 0, 360, "hue"],
+        ["hiAmt", "Luces · cantidad", 0, 100]
+      ]
+    };
 
-    sliders.forEach(([key, name, min, max]) => {
+    Object.entries(groups).forEach(([containerId, list]) => {
 
-      const label = document.createElement("label");
+      list.forEach(([key, name, min, max, kind]) => {
 
-      label.className = "ovl-control";
+        const label = document.createElement("label");
 
-      label.innerHTML = `
-        ${name}
-        <output id="ovlValue-${key}">0</output>
-        <input type="range"
-          id="ovlControl-${key}"
-          min="${min}" max="${max}" value="0">
-      `;
+        label.className = "ovl-control";
 
-      $("ovlColorControls").appendChild(label);
+        label.innerHTML = `
+          ${name}
+          <output id="ovlValue-${key}">${state[key]}</output>
+          <input type="range"
+            id="ovlControl-${key}"
+            class="${kind === "hue" ? "ovl-hue" : ""}"
+            min="${min}" max="${max}" value="${state[key]}">
+        `;
 
-      $(`ovlControl-${key}`).oninput = event => {
+        $(containerId).appendChild(label);
 
-        state[key] = Number(event.target.value);
+        $(`ovlControl-${key}`).oninput = event => {
 
-        $(`ovlValue-${key}`).textContent = state[key];
+          state[key] = Number(event.target.value);
 
-        render();
+          $(`ovlValue-${key}`).textContent = state[key];
 
-      };
+          render();
+
+        };
+
+      });
 
     });
 
     function syncControls() {
 
-      keys.forEach(key => {
+      keys.concat(extraKeys).forEach(key => {
 
         $(`ovlControl-${key}`).value = state[key];
 
         $(`ovlValue-${key}`).textContent = state[key];
 
       });
+
+      $("ovlWbReset").hidden = state.wb.every(g => g === 1);
 
     }
 
@@ -408,6 +487,280 @@
       };
 
     }
+
+    // ======================================
+    // BALANCE DE BLANCOS (GOTERO) Y TONO
+    // ======================================
+
+    // Tablas para trabajar la luz de forma física (lineal) sin calcular potencias por pixel.
+    const toLinear = new Float32Array(256);
+
+    for (let i = 0; i < 256; i++) {
+      const v = i / 255;
+      toLinear[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+
+    const fromLinear = v => {
+      v = Math.max(0, Math.min(1, v));
+      return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+    };
+
+    function wbTables() {
+
+      return state.wb.map(gain => {
+
+        const table = new Uint8Array(256);
+
+        for (let v = 0; v < 256; v++) {
+          table[v] = fromLinear(toLinear[v] * gain);
+        }
+
+        return table;
+      });
+    }
+
+    const smooth = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+
+    // Curva de tono: exposición, altas luces, sombras, blancos y negros.
+    function toneTable() {
+
+      const table = new Uint8Array(256);
+      const stops = Math.pow(2, state.exposure / 50);
+      const identity =
+        !state.exposure && !state.highlights && !state.shadows &&
+        !state.whites && !state.blacks;
+
+      for (let v = 0; v < 256; v++) {
+
+        if (identity) {
+          table[v] = v;
+          continue;
+        }
+
+        let x = fromLinear(toLinear[v] * stops) / 255;
+
+        x += state.shadows / 100 * 0.25 * Math.pow(1 - x, 2) * (x < 0.75 ? 1 : 0);
+        x += state.highlights / 100 * 0.25 * x * x * (x > 0.25 ? 1 : 0);
+        x += state.whites / 100 * 0.15 * smooth(0.55, 1, x);
+        x += state.blacks / 100 * 0.15 * (1 - smooth(0, 0.45, x));
+
+        table[v] = Math.round(clamp(x * 255));
+      }
+
+      return table;
+    }
+
+    function hueVector(hue) {
+
+      // Color puro de ese tono, centrado en gris, para sumarlo como tinte.
+      const h = (hue % 360) / 60;
+      const c = 1;
+      const x = 1 - Math.abs((h % 2) - 1);
+      const [r, g, b] =
+        h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] :
+        h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
+      const mean = (r + g + b) / 3;
+
+      return [r - mean, g - mean, b - mean];
+    }
+
+    // Para exportar: la misma matemática del preview, convertida a curvas de FFmpeg.
+    const curveString = table => {
+      const points = [];
+
+      for (let i = 0; i <= 32; i++) {
+        const x = i / 32;
+        const y = table[Math.round(x * 255)] / 255;
+
+        points.push(x.toFixed(4) + "/" + y.toFixed(4));
+      }
+
+      return points.join(" ");
+    };
+
+    window.wandersVideoColor = {
+
+      active() {
+        return {
+          wb: state.wb.some(g => g !== 1),
+          tone: state.exposure || state.highlights || state.shadows ||
+                state.whites || state.blacks,
+          vibrance: state.vibrance,
+          tint: state.shAmt || state.miAmt || state.hiAmt
+        };
+      },
+
+      wbCurves() {
+        const [r, g, b] = wbTables();
+
+        return {r: curveString(r), g: curveString(g), b: curveString(b)};
+      },
+
+      toneCurve() {
+        return curveString(toneTable());
+      },
+
+      vibrance() {
+        return state.vibrance / 100;
+      },
+
+      // Tintes de color como curvas por canal (con el valor del canal como guía de luz).
+      tintCurves() {
+        const vs = hueVector(state.shHue);
+        const vm = hueVector(state.miHue);
+        const vh = hueVector(state.hiHue);
+        const as = state.shAmt / 100 * 60;
+        const am = state.miAmt / 100 * 60;
+        const ah = state.hiAmt / 100 * 60;
+        const tables = [0, 1, 2].map(channel => {
+          const table = new Uint8Array(256);
+
+          for (let i = 0; i < 256; i++) {
+            const lum = i / 255;
+            const wSh = (1 - lum) * (1 - lum);
+            const wHi = lum * lum;
+            const wMi = Math.max(0, 1 - wSh - wHi);
+
+            table[i] = Math.round(clamp(
+              i + as * wSh * vs[channel] + am * wMi * vm[channel] + ah * wHi * vh[channel]
+            ));
+          }
+
+          return curveString(table);
+        });
+
+        return {r: tables[0], g: tables[1], b: tables[2]};
+      }
+    };
+
+    // ----- Gotero -----
+
+    let picking = false;
+
+    function pickAt(event, fromCanvas) {
+
+      const element = event.currentTarget;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+
+      if (!vw || !vh || video.readyState < 2) return;
+
+      const rect = element.getBoundingClientRect();
+      const contentW = fromCanvas ? output.width : vw;
+      const contentH = fromCanvas ? output.height : vh;
+      const scale = Math.min(rect.width / contentW, rect.height / contentH);
+      const shownW = contentW * scale;
+      const shownH = contentH * scale;
+      const fx = (event.clientX - rect.left - (rect.width - shownW) / 2) / shownW;
+      const fy = (event.clientY - rect.top - (rect.height - shownH) / 2) / shownH;
+
+      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+
+      let sx = fx * vw;
+      let sy = fy * vh;
+
+      if (fromCanvas) {
+        const d = dimensions(720);
+
+        sx = (vw - d.sw) / 2 + fx * d.sw;
+        sy = (vh - d.sh) / 2 + fy * d.sh;
+      }
+
+      // Promedio de una zona pequeña, para no depender de un solo pixel con ruido.
+      const n = Math.max(5, Math.round(Math.min(vw, vh) / 100));
+      const sample = document.createElement("canvas");
+
+      sample.width = sample.height = n;
+
+      const c = sample.getContext("2d", {willReadFrequently: true});
+
+      c.drawImage(video, sx - n / 2, sy - n / 2, n, n, 0, 0, n, n);
+
+      const data = c.getImageData(0, 0, n, n).data;
+      let r = 0, g = 0, b = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        r += toLinear[data[i]];
+        g += toLinear[data[i + 1]];
+        b += toLinear[data[i + 2]];
+      }
+
+      const count = data.length / 4;
+
+      r /= count; g /= count; b /= count;
+
+      if (r < 0.002 || g < 0.002 || b < 0.002) {
+        setStatus("Ese punto está muy oscuro. Toca algo más claro.");
+        return;
+      }
+
+      // El punto elegido se vuelve gris neutro conservando su brillo.
+      const lum = r * 0.2126 + g * 0.7152 + b * 0.0722;
+      const limit = g => Math.max(0.35, Math.min(8, g));
+
+      state.wb = [limit(lum / r), limit(lum / g), limit(lum / b)];
+
+      stopPicking();
+      syncControls();
+      render();
+      setStatus("✓ Balance de blancos aplicado");
+    }
+
+    const pickTargets = () => [
+      [$("ovlOriginal"), false],
+      [$("ovlEdited"), true]
+    ];
+
+    const pickHandlers = new Map();
+
+    function startPicking() {
+
+      if (video.readyState < 2) {
+        setStatus("Primero carga un video.");
+        return;
+      }
+
+      picking = true;
+      $("ovlEyedropper").classList.add("active");
+      $("ovlEyedropperHint").textContent =
+        "Toca en el video algo que debería ser blanco o gris (arena, una nube, un tanque).";
+
+      pickTargets().forEach(([element, fromCanvas]) => {
+        const handler = event => pickAt(event, fromCanvas);
+
+        pickHandlers.set(element, handler);
+        element.style.cursor = "crosshair";
+        element.addEventListener("click", handler);
+      });
+    }
+
+    function stopPicking() {
+
+      picking = false;
+      $("ovlEyedropper").classList.remove("active");
+      $("ovlEyedropperHint").textContent =
+        "Toca el gotero y luego algo que debería ser blanco o gris en el video.";
+
+      pickHandlers.forEach((handler, element) => {
+        element.style.cursor = "";
+        element.removeEventListener("click", handler);
+      });
+
+      pickHandlers.clear();
+    }
+
+    $("ovlEyedropper").onclick = () => picking ? stopPicking() : startPicking();
+
+    $("ovlWbReset").onclick = () => {
+
+      state.wb = [1, 1, 1];
+      syncControls();
+      render();
+      setStatus("Balance de blancos quitado");
+    };
 
     function render() {
 
@@ -461,11 +814,29 @@
 
       const haze = 1 + state.dehaze / 250;
 
+      const [wbR, wbG, wbB] = wbTables();
+      const useWb = state.wb.some(g => g !== 1);
+      const tone = toneTable();
+      const vibrance = state.vibrance / 100;
+      const useTint = state.shAmt || state.miAmt || state.hiAmt;
+      const tintSh = hueVector(state.shHue);
+      const tintMi = hueVector(state.miHue);
+      const tintHi = hueVector(state.hiHue);
+      const ampSh = state.shAmt / 100 * 60;
+      const ampMi = state.miAmt / 100 * 60;
+      const ampHi = state.hiAmt / 100 * 60;
+
       for (let i = 0; i < pixels.length; i += 4) {
 
         let r = pixels[i];
         let g = pixels[i + 1];
         let b = pixels[i + 2];
+
+        if (useWb) {
+          r = wbR[r];
+          g = wbG[g];
+          b = wbB[b];
+        }
 
         const missing = Math.max(0, (g + b) / 2 - r);
 
@@ -485,9 +856,37 @@
         g = gray + (g - gray) * saturation;
         b = gray + (b - gray) * saturation;
 
-        pixels[i] = clamp((r - 128) * haze + 128);
-        pixels[i + 1] = clamp((g - 128) * haze + 128);
-        pixels[i + 2] = clamp((b - 128) * haze + 128);
+        r = tone[clamp(Math.round((r - 128) * haze + 128))];
+        g = tone[clamp(Math.round((g - 128) * haze + 128))];
+        b = tone[clamp(Math.round((b - 128) * haze + 128))];
+
+        if (vibrance) {
+          // Intensidad: sube más los colores apagados que los ya saturados.
+          const top = Math.max(r, g, b);
+          const low = Math.min(r, g, b);
+          const sat = top ? (top - low) / top : 0;
+          const mix = 1 + vibrance * (1 - sat);
+          const mid = (r + g + b) / 3;
+
+          r = mid + (r - mid) * mix;
+          g = mid + (g - mid) * mix;
+          b = mid + (b - mid) * mix;
+        }
+
+        if (useTint) {
+          const lum = (r * .299 + g * .587 + b * .114) / 255;
+          const wSh = (1 - lum) * (1 - lum);
+          const wHi = lum * lum;
+          const wMi = Math.max(0, 1 - wSh - wHi);
+
+          r += ampSh * wSh * tintSh[0] + ampMi * wMi * tintMi[0] + ampHi * wHi * tintHi[0];
+          g += ampSh * wSh * tintSh[1] + ampMi * wMi * tintMi[1] + ampHi * wHi * tintHi[1];
+          b += ampSh * wSh * tintSh[2] + ampMi * wMi * tintMi[2] + ampHi * wHi * tintHi[2];
+        }
+
+        pixels[i] = clamp(r);
+        pixels[i + 1] = clamp(g);
+        pixels[i + 2] = clamp(b);
 
       }
 
@@ -660,6 +1059,10 @@
     $("ovlReset").onclick = () => {
 
       keys.forEach(key => state[key] = 0);
+
+      Object.assign(state, extraDefaults);
+
+      state.wb = [1, 1, 1];
 
       state.ratio = "original";
       state.speed = 1;

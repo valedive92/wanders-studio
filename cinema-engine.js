@@ -240,6 +240,8 @@
   // COLOR ENGINE OPTIMIZADO
   // ==========================================
 
+  window.wandersBuildVideoFilters = (video, s) => buildFilters(video, s);
+
   function buildFilters(video, s) {
     const d = getDimensions(video, s);
     const filters = [];
@@ -256,6 +258,18 @@
     ) {
       filters.push(
         `scale=${d.width}:${d.height}:flags=bicubic`
+      );
+    }
+
+    // Balance de blancos con gotero (misma curva que el preview).
+    const lab = window.wandersVideoColor;
+    const act = lab?.active() || {};
+
+    if (act.wb) {
+      const w = lab.wbCurves();
+
+      filters.push(
+        "curves=r='" + w.r + "':g='" + w.g + "':b='" + w.b + "'"
       );
     }
 
@@ -309,6 +323,33 @@
       `contrast=${n(contrast)}:` +
       `saturation=${n(saturation)}`
     );
+
+    // Tono, intensidad y tintes de color (pestaña Color), igual que el preview.
+    if (act.tone || act.vibrance || act.tint) {
+
+      filters.push("format=gbrp");
+
+      if (act.tone) {
+        filters.push("curves=all='" + lab.toneCurve() + "'");
+      }
+
+      if (act.vibrance) {
+        filters.push(
+          "vibrance=intensity=" +
+          n(clamp(lab.vibrance() * 0.6, -2, 2))
+        );
+      }
+
+      if (act.tint) {
+        const t = lab.tintCurves();
+
+        filters.push(
+          "curves=r='" + t.r + "':g='" + t.g + "':b='" + t.b + "'"
+        );
+      }
+
+      filters.push("format=yuv420p");
+    }
 
     filters.push("setpts=PTS-STARTPTS");
 
