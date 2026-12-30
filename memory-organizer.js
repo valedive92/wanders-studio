@@ -153,6 +153,9 @@
     return info;
   }
 
+  // Fecha de captura compartida con la Galería (un solo cálculo, sin duplicarlo).
+  window.wandersCaptureDate = file => captureInfo(file).stamp || "";
+
   function dateKey(file) {
 
     const stamp = captureInfo(file).stamp;

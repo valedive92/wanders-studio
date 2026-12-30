@@ -74,6 +74,9 @@
   // CARPETAS OCULTAS (solo en Mi colección)
   // ==========================================
 
+  let currentPlace = "all";
+  let currentYear = "all";
+
   const HIDDEN_KEY = "wanders-hidden-folders-v1";
   const SHARED_KEY = "wanders-hide-shared-v1";
   const HIDDEN_FILES_KEY = "wanders-hidden-files-v1";
@@ -609,6 +612,67 @@
 
       }
 
+      #sgFolderBox {
+        margin:14px 0 6px;
+      }
+
+      #sgFolderBox > summary {
+        cursor:pointer;
+        font-size:14px;
+        color:#183B40;
+        padding:8px 0;
+      }
+
+      #sgPlaceBar {
+        display:flex;
+        gap:8px;
+        align-items:center;
+        margin:12px 0 4px;
+      }
+
+      #sgPlaces {
+        display:flex;
+        gap:8px;
+        overflow-x:auto;
+        flex:1;
+        padding-bottom:4px;
+        scrollbar-width:none;
+      }
+
+      #sgPlaces::-webkit-scrollbar { display:none; }
+
+      .sg-place {
+        flex:0 0 auto;
+        padding:10px 14px;
+        border-radius:999px;
+        border:1px solid #648C76;
+        background:#F4F3EE;
+        color:#183B40;
+        font:inherit;
+        font-size:13px;
+        cursor:pointer;
+        white-space:nowrap;
+      }
+
+      .sg-place.active {
+        background:#183B40;
+        color:#F4F3EE;
+        border-color:#183B40;
+      }
+
+      #sgYear {
+        flex:0 0 auto;
+        width:auto;
+        max-width:42%;
+        padding:10px;
+        border-radius:12px;
+        border:1px solid #648C76;
+        background:#F4F3EE;
+        color:#183B40;
+        font:inherit;
+        font-size:13px;
+      }
+
       #sgSearch,
       #sgFolder {
 
@@ -1009,6 +1073,16 @@
         type="search"
         placeholder="Buscar archivos, especies, destinos...">
 
+      <div id="sgPlaceBar">
+
+        <div id="sgPlaces" role="group" aria-label="Lugares de buceo"></div>
+
+        <select id="sgYear" aria-label="Año">
+          <option value="all">Todos los años</option>
+        </select>
+
+      </div>
+
       <div class="sg-filters" style="display:none" aria-hidden="true">
 
         <button data-sg-filter="all" class="active">
@@ -1041,6 +1115,10 @@
 
       <div id="sgAlbums"></div>
 
+      <details id="sgFolderBox">
+
+        <summary>Filtrar por carpeta de Drive</summary>
+
       <div class="sg-section-title">
 
         <h3>Carpetas de Drive</h3>
@@ -1063,6 +1141,8 @@
 
       </select>
 
+      </details>
+
       <div id="sgSelection" hidden>
 
         <strong id="sgSelectedCount">
@@ -1073,6 +1153,10 @@
 
           <button id="sgAddToAlbum">
             ＋ Agregar a álbum
+          </button>
+
+          <button id="sgPlace">
+            Lugar de buceo
           </button>
 
           <button id="sgTagSelected">
@@ -1167,6 +1251,13 @@
     $("sgRemoveFromAlbum").onclick = removeFromAlbum;
 
     $("sgDetails").onclick = showDetails;
+
+    $("sgPlace").onclick = assignPlaceToSelection;
+
+    $("sgYear").onchange = event => {
+      currentYear = event.target.value;
+      applyFilters();
+    };
 
     $("sgDelete").onclick = deleteSelected;
 
@@ -2012,7 +2103,103 @@
   // BUSCADOR Y FILTROS
   // ==========================================
 
+  // ==========================================
+  // LUGARES DE BUCEO (barra de chips y año)
+  // ==========================================
+
+  const placeOfCard = card =>
+    window.wandersPlaces?.placeOf(card.dataset.fileId, card.dataset.date) || "";
+
+  function renderPlaces() {
+
+    const bar = $("sgPlaces");
+    const yearSelect = $("sgYear");
+
+    if (!bar || !yearSelect) return;
+
+    const counts = new Map();
+    const years = new Set();
+    let none = 0;
+    let total = 0;
+
+    getCards().forEach(card => {
+
+      // Los números respetan la vista actual (fotos o videos).
+      const type = card.dataset.type || "";
+
+      if (currentFilter === "image" && !type.startsWith("image")) return;
+      if (currentFilter === "video" && !type.startsWith("video")) return;
+
+      total++;
+
+      const place = placeOfCard(card);
+
+      if (place) counts.set(place, (counts.get(place) || 0) + 1);
+      else none++;
+
+      if (card.dataset.date) years.add(card.dataset.date.slice(0, 4));
+    });
+
+    const order = window.wandersPlaces ? window.wandersPlaces.list() : [];
+    const names = [
+      ...order.filter(name => counts.has(name)),
+      ...[...counts.keys()].filter(name => !order.includes(name))
+    ];
+
+    const chips = [["all", "Todos", total]];
+
+    names.forEach(name => chips.push([name, name, counts.get(name)]));
+
+    if (none && names.length) chips.push(["none", "Sin lugar", none]);
+
+    bar.replaceChildren();
+
+    chips.forEach(([value, label, count]) => {
+
+      const chip = document.createElement("button");
+
+      chip.type = "button";
+      chip.className = "sg-place" + (currentPlace === value ? " active" : "");
+      chip.textContent = label + " · " + count;
+      chip.onclick = () => {
+        currentPlace = currentPlace === value ? "all" : value;
+        applyFilters();
+      };
+      bar.appendChild(chip);
+    });
+
+    const sorted = [...years].sort().reverse();
+    const previous = currentYear;
+
+    yearSelect.replaceChildren(new Option("Todos los años", "all"));
+    sorted.forEach(year => yearSelect.appendChild(new Option(year, year)));
+    yearSelect.value = sorted.includes(previous) ? previous : "all";
+    currentYear = yearSelect.value;
+  }
+
+  function assignPlaceToSelection() {
+
+    const items = getCards()
+      .filter(card => selected.has(card.dataset.fileId))
+      .map(card => ({id: card.dataset.fileId, date: card.dataset.date}));
+
+    window.wandersPlaces?.ask(items, () => {
+      status("✓ Lugar guardado.");
+      applyFilters();
+    });
+  }
+
   function applyFilters() {
+
+    renderPlaces();
+
+    // Mover Wanders Cloud debajo de la colección para llegar antes a tus archivos.
+    const cloud = $("wcsPanel");
+    const gal = $("mediaGallery");
+
+    if (cloud && gal && gal.nextElementSibling !== cloud) {
+      gal.insertAdjacentElement("afterend", cloud);
+    }
 
     const hiddenFiles = new Set(readHiddenFiles());
     
@@ -2089,7 +2276,8 @@
 
       const type = card.dataset.type || "";
 
-      const tags = (data.tags[id] || []).join(" ");
+      const tags = (data.tags[id] || []).join(" ") + " " +
+        placeOfCard(card).toLowerCase();
 
       const albumNames = data.albums
 
@@ -2136,6 +2324,16 @@
       }
 
       if (hiddenFiles.has(id)) show = false;
+
+      if (currentPlace !== "all") {
+        const place = placeOfCard(card);
+
+        show = show && (currentPlace === "none" ? !place : place === currentPlace);
+      }
+
+      if (currentYear !== "all") {
+        show = show && (card.dataset.date || "").startsWith(currentYear);
+      }
 
       if (album) {
 

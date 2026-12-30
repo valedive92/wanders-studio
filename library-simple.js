@@ -437,15 +437,25 @@
           padding:14px;
         }
 
-        #ws18Navigation,
         #ws18Trips {
           grid-template-columns:
             repeat(2,minmax(0,1fr));
         }
 
+        #ws18Navigation {
+          grid-template-columns:
+            repeat(3,minmax(0,1fr));
+          gap:8px;
+        }
+
         #ws18Navigation button {
-          min-height:82px;
-          padding:12px;
+          min-height:72px;
+          padding:10px;
+          gap:6px;
+        }
+
+        #ws18Navigation strong {
+          font-size:12px;
         }
       }
     `;

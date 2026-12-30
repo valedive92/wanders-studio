@@ -1139,7 +1139,7 @@ async function loadDriveGallery() {
 
         q:"trashed = false and (mimeType contains 'image/' or mimeType contains 'video/')",
 
-        fields:"nextPageToken,files(id,name,mimeType,size,thumbnailLink,webViewLink,ownedByMe)",
+        fields:"nextPageToken,files(id,name,mimeType,size,thumbnailLink,webViewLink,ownedByMe,createdTime,modifiedTime,imageMediaMetadata(time))",
 
         pageSize:"1000",
 
@@ -1197,6 +1197,8 @@ let photos = 0;
       card.dataset.fileId = file.id;
 
       card.dataset.shared = file.ownedByMe === false ? "1" : "";
+
+      card.dataset.date = (window.wandersCaptureDate?.(file) || "").slice(0, 10);
 
       card.style.cssText =
         "padding:12px;border-radius:16px;background:#101D20;overflow:hidden;";
