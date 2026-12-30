@@ -24,69 +24,10 @@
   let activeSource = null;
   let restoring = false;
 
-  const oceanPresets = {
-    natural: {
-      brightness: 2, contrast: 5,
-      saturation: 3, red: 10,
-      warmth: 1, ambiance: 4,
-      highlights: -8
-    },
-
-    shark: {
-      brightness: -2, contrast: 12,
-      saturation: -6, red: 8,
-      shadows: 5, dehaze: 8,
-      structure: 5
-    },
-
-    tropical: {
-      brightness: 3, contrast: 8,
-      saturation: 12, red: 18,
-      warmth: 3, highlights: -16
-    },
-
-    deep: {
-      brightness: 4, contrast: 10,
-      saturation: 3, red: 22,
-      shadows: 10, dehaze: 10,
-      highlights: -22
-    },
-
-    macro: {
-      brightness: 2, contrast: 8,
-      saturation: 8, red: 8,
-      structure: 12, sharpness: 10,
-      highlights: -17
-    },
-
-    green: {
-      brightness: 3, contrast: 8,
-      saturation: -3, red: 18,
-      tint: 14, warmth: -3,
-      dehaze: 8, highlights: -18
-    },
-
-    strobe: {
-      brightness: 0, contrast: 5,
-      saturation: 2, red: 0,
-      highlights: -15, shadows: 5,
-      sharpness: 5
-    },
-
-    cinematic: {
-      brightness: -3, contrast: 15,
-      saturation: -8, red: 8,
-      warmth: -3, highlights: -10,
-      dehaze: 8
-    },
-
-    vale: {
-      brightness: 2, contrast: 10,
-      saturation: 6, red: 12,
-      warmth: 1, ambiance: 5,
-      structure: 6, highlights: -19
-    }
-  };
+  // Los presets viven en color-look.js (compartidos con Video).
+  const oceanPresets = Object.fromEntries(
+    Object.entries(window.wandersLook.presets).map(([k, v]) => [k, v.values])
+  );
 
   function readState() {
     const state = {};
@@ -612,15 +553,8 @@
       <p class="wp-label">Ocean Presets</p>
 
       <div class="wp-presets">
-        <button data-wp="natural">Natural</button>
-        <button data-wp="shark">Shark</button>
-        <button data-wp="tropical">Tropical</button>
-        <button data-wp="deep">Deep Ocean</button>
-        <button data-wp="macro">Macro</button>
-        <button data-wp="green">Green Water</button>
-        <button data-wp="strobe">Strobe</button>
-        <button data-wp="cinematic">Cinematic</button>
-        <button data-wp="vale">Wanders</button>
+        ${Object.entries(window.wandersLook.presets).map(([k, v]) =>
+          `<button data-wp="${k}">${v.label}</button>`).join("\n        ")}
       </div>
 
       <p class="wp-label">Guardar tu foto</p>

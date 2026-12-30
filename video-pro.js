@@ -50,14 +50,8 @@
       previewEnd: null
     };
 
-    const presets = {
-      natural: [2, 5, 3, 12, 1, 0, 3],
-      shark: [-2, 12, -8, 8, 0, 0, 8],
-      tropical: [4, 8, 15, 18, 4, 2, 5],
-      deep: [3, 10, 5, 25, 2, 3, 10],
-      cinematic: [-4, 18, -10, 12, -3, 0, 12],
-      macro: [3, 10, 12, 10, 3, 0, 6]
-    };
+    // Los presets viven en color-look.js (compartidos con Foto).
+    const sharedPresets = window.wandersLook.presets;
 
     // Íconos propios (sin emojis del sistema, que no combinan con la paleta).
     const ICON_PLAY =
@@ -241,12 +235,8 @@
 
             <div class="ovl-presets">
 
-              <button data-ovl-preset="natural">Natural</button>
-              <button data-ovl-preset="shark">Shark</button>
-              <button data-ovl-preset="tropical">Tropical</button>
-              <button data-ovl-preset="deep">Deep Ocean</button>
-              <button data-ovl-preset="cinematic">Cinematic</button>
-              <button data-ovl-preset="macro">Macro</button>
+              ${Object.entries(window.wandersLook.presets).map(([k, p]) =>
+                `<button data-ovl-preset="${k}">${p.label}</button>`).join("")}
 
             </div>
 
@@ -988,11 +978,11 @@
 
       button.onclick = () => {
 
-        const preset = presets[button.dataset.ovlPreset];
+        const preset = sharedPresets[button.dataset.ovlPreset].values;
 
-        keys.forEach((key, i) => {
+        keys.forEach(key => {
 
-          state[key] = preset[i];
+          state[key] = preset[key] || 0;
 
         });
 

@@ -798,6 +798,15 @@ function fillSelect(node, options) {
   options.forEach(option => node.add(new Option(option, option)));
 }
 
+// Lugares de buceo (los mismos de la Galería), para que el caption los mencione.
+function loadPlaceChoices() {
+  const select = $("wcoPlace");
+  const names = window.wandersPlaces ? window.wandersPlaces.list() : [];
+
+  select.replaceChildren(new Option("Elegir lugar", ""));
+  names.forEach(name => select.add(new Option(name, name)));
+}
+
 function loadMarineChoices() {
   const select = $("wcoMarine");
 
@@ -865,6 +874,7 @@ function selectMode(next) {
     fillSelect($("wcoFormat"), FORMATS[next]);
     fillSelect($("wcoTone"), TONES[next]);
     loadMarineChoices();
+    loadPlaceChoices();
   }
 
 }
@@ -883,6 +893,10 @@ Idioma:
 ${$("wcoLanguage").value}
 Utiliza el idioma solicitado, incluso
 si otra instrucción general pide español.
+Si el contexto trae "Lugar:" o "Especie:", menciónalos de forma
+natural en el texto (nombre común; el científico solo si el
+estilo es educativo). Usa solo el lugar y la especie indicados:
+no agregues otros ni inventes datos.
 `;
   }
 
@@ -2188,6 +2202,9 @@ function buildPage() {
           <option value="Español e inglés">Bilingüe</option>
         </select>
       </label>
+      <label>Lugar de buceo
+        <select id="wcoPlace"><option value="">Elegir lugar</option></select>
+      </label>
       <label>Mi colección marina
         <select id="wcoMarine"><option value="">Elegir especie</option></select>
       </label>
@@ -2328,6 +2345,15 @@ function wire() {
     $("waiText").value = "";
     resetResult();
     status("");
+  };
+
+  $("wcoPlace").onchange = () => {
+    const selected = $("wcoPlace").value;
+    const lines = $("waiText").value.split("\n").filter(line => !line.startsWith("Lugar: "));
+
+    if (selected) lines.push("Lugar: " + selected);
+
+    $("waiText").value = lines.join("\n").trim();
   };
 
   $("wcoMarine").onchange = () => {

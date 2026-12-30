@@ -643,7 +643,20 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPhoto);
   else mountPhoto();
 
+  // Presets submarinos compartidos por Foto y Video (una sola definición).
+  const presets = {
+    agua: {
+      label: "Agua azul",
+      values: { brightness: 1, contrast: 6, saturation: 4, red: 16, warmth: 12, tint: 0, dehaze: 8, shadows: 6, highlights: -10 }
+    },
+    rojos: {
+      label: "Rojos vivos",
+      values: { brightness: 1, contrast: 8, saturation: 8, red: 30, warmth: 6, tint: 3, dehaze: 4, highlights: -12 }
+    }
+  };
+
   window.wandersLook = {
+    presets,
     state, active, curvesActive, hslActive,
     apply, tables, curveFilter, cube, reset, mount, changed
   };
