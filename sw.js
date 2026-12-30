@@ -2,7 +2,8 @@
 // Estrategia: primero red (siempre la version mas nueva); si no hay
 // conexion o tarda mucho, usa la copia guardada.
 
-const CACHE = "wanders-v3";
+const CACHE = "wanders-v4";
+const LIBS = "wanders-libs-v1"; // librerias externas (ffmpeg, Firebase, tipografia): se guardan para usar sin internet
 const CORE = [
   "./",
   "./index.html",
@@ -24,7 +25,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+        keys.filter(k => k !== CACHE && k !== LIBS).map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -132,6 +133,29 @@ self.addEventListener("fetch", event => {
   if (request.headers.has("range")) return;
 
   const url = new URL(request.url);
+
+  // Librerias externas con version fija: primero la copia guardada; si no hay, red y se guarda.
+  if (/^(cdn\.jsdelivr\.net|www\.gstatic\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(url.hostname)) {
+    event.respondWith(
+      caches.open(LIBS).then(cache =>
+        cache.match(request).then(cached => {
+          const load = () => fetch(request).then(response => {
+            if (response && (response.ok || response.type === "opaque")) cache.put(request, response.clone());
+            return response;
+          });
+
+          if (!cached) return load();
+
+          // Solo las hojas de tipografia se refrescan en segundo plano.
+          if (url.hostname === "fonts.googleapis.com") load().catch(() => {});
+
+          return cached;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   const isImage = /\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);

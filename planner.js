@@ -408,14 +408,14 @@
     add.type = "button";
     add.onclick = addExample;
 
-    const ask = el("button", "Pedir más ideas a Creator AI", "pl-small");
+    const ask = el("button", "Copiar petición para pedir ideas", "pl-small");
     ask.type = "button";
-    ask.onclick = () => {
-      if (typeof window.wandersOpenCreatorAI === "function") window.wandersOpenCreatorAI();
-      setTimeout(() => {
-        const text = $("waiText");
-        if (text) text.value = "Dame 10 ideas de publicaciones para el Instagram de Wanders by Vale (buceo y fotografía submarina). Para cada una: formato (foto, carrusel, reel o historia), la idea y un gancho para el primer texto.";
-      }, 600);
+    ask.onclick = async () => {
+      const text = "Dame 10 ideas de publicaciones para el Instagram de Wanders by Vale (buceo y fotografía submarina). Para cada una: formato (foto, carrusel, reel o historia), la idea y un gancho para el primer texto.";
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { /* sin acción */ }
+      ask.textContent = ok ? "Copiado. Pégalo en ChatGPT o Claude" : "No pude copiar";
+      setTimeout(() => { ask.textContent = "Copiar petición para pedir ideas"; }, 3500);
     };
 
     const row = el("div", undefined, "pl-row");
