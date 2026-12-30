@@ -592,7 +592,7 @@
 
       status("Leyendo video original…");
 
-      const response = await fetch(video.currentSrc);
+      const response = await fetch(video.dataset.originalSrc || video.currentSrc);
 
       if (!response.ok) {
         throw new Error("No se pudo leer el video.");
@@ -816,6 +816,69 @@
       exporting = false;
     }
   }
+
+  // ==========================================
+  // VISTA PREVIA COMPATIBLE
+  // Para videos que el navegador no puede mostrar (HEVC/HDR en Windows):
+  // se crea una copia ligera H.264 solo para ver y editar.
+  // La exportación sigue usando el video ORIGINAL.
+  // ==========================================
+
+  window.wandersMakePreviewProxy = async function (video) {
+    const inName = "proxy_in";
+    const outName = "proxy_out.mp4";
+    const originalSrc = video.dataset.originalSrc || video.currentSrc;
+    let ffmpeg = null;
+
+    try {
+      ffmpeg = await loadEngine();
+      status("Creando vista previa compatible… (el original no se toca)");
+
+      const response = await fetch(originalSrc);
+      if (!response.ok) throw new Error("No se pudo leer el video.");
+
+      await ffmpeg.writeFile(inName, new Uint8Array(await (await response.blob()).arrayBuffer()));
+
+      const onProgress = ({ progress: p }) => {
+        if (Number.isFinite(p)) status("Creando vista previa compatible · " + Math.round(clamp(p * 100, 0, 99)) + "%");
+      };
+      ffmpeg.on("progress", onProgress);
+
+      const code = await ffmpeg.exec([
+        "-i", inName,
+        "-vf", "scale=-2:540,format=yuv420p",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "27",
+        "-c:a", "aac", "-b:a", "96k",
+        "-movflags", "+faststart",
+        outName
+      ]);
+      ffmpeg.off("progress", onProgress);
+
+      if (code !== 0) throw new Error("No se pudo crear la vista previa.");
+
+      const data = await ffmpeg.readFile(outName);
+      const url = URL.createObjectURL(new Blob([data], { type: "video/mp4" }));
+      const time = video.currentTime;
+
+      video.dataset.originalSrc = originalSrc;
+      video.src = url;
+      video.addEventListener("loadeddata", () => {
+        try { video.currentTime = time || 0.01; } catch (e) { /* sin acción */ }
+      }, { once: true });
+      status("Vista previa lista. Al exportar se usa tu video original con toda su calidad.");
+      return true;
+
+    } catch (error) {
+      console.error("Vista previa compatible:", error);
+      status("No pude crear la vista previa: " + error.message);
+      return false;
+
+    } finally {
+      if (ffmpeg) {
+        for (const name of [inName, outName]) await ffmpeg.deleteFile(name).catch(() => {});
+      }
+    }
+  };
 
   // ==========================================
   // INTERFAZ VIDEO STUDIO

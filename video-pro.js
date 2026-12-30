@@ -1526,16 +1526,32 @@
 
       blackFrames = dark ? blackFrames + 1 : 0;
 
-      if (blackFrames > 90) {
+      if (blackFrames > 150) {
         blackWarned = true;
         setStatus(
-          "El video suena pero la imagen no se muestra: este navegador no puede decodificar su video " +
-          "(suele pasar con HEVC o HDR). Prueba abrirlo en Safari, o en la computadora con Chrome."
+          "El video suena pero la imagen no se muestra: este navegador no puede decodificar su video (suele pasar con HEVC de iPhone en Windows)."
         );
+
+        if (typeof window.wandersMakePreviewProxy === "function" && !$("ovlProxyBtn")) {
+          const button = document.createElement("button");
+          button.id = "ovlProxyBtn";
+          button.type = "button";
+          button.textContent = "Crear vista previa compatible";
+          button.style.cssText =
+            "display:block;margin:8px 0;min-height:44px;padding:0 16px;border-radius:12px;" +
+            "border:1px solid #648C76;background:#183B40;color:#F4F3EE;font:600 14px Montserrat,sans-serif;cursor:pointer";
+          $("ovlStatus").after(button);
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            const ok = await window.wandersMakePreviewProxy(video);
+            if (ok) { button.remove(); blackFrames = 0; blackWarned = false; }
+            else button.disabled = false;
+          });
+        }
       }
     }
 
-    video.addEventListener("loadstart", () => { blackFrames = 0; blackWarned = false; });
+    video.addEventListener("loadstart", () => { blackFrames = 0; blackWarned = false; $("ovlProxyBtn")?.remove(); });
 
     function loop() {
 

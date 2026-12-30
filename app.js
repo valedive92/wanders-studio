@@ -1617,6 +1617,7 @@ function loadVideo(blob) {
   videoURL = URL.createObjectURL(blob);
 
   delete videoSource.dataset.driveId;
+  delete videoSource.dataset.originalSrc;
 
   videoSource.src = videoURL;
 
