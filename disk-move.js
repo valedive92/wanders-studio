@@ -228,32 +228,16 @@
 
   // ----- disco → Drive (favoritos) -----
 
-  async function findOrCreateFolder(name, parent) {
-    const q = "name = '" + name.replace(/'/g, "\\'") + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" +
-      (parent ? " and '" + parent + "' in parents" : "");
-    const list = await (await driveFetch(
-      "https://www.googleapis.com/drive/v3/files?fields=files(id)&q=" + encodeURIComponent(q)
-    )).json();
-
-    if (list.files && list.files[0]) return list.files[0].id;
-
-    const created = await (await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name, mimeType: "application/vnd.google-apps.folder", parents: parent ? [parent] : undefined
-      })
-    })).json();
-
-    return created.id;
+  // Carpeta "Wanders Studio / Favoritos": se usa el ayudante común de Drive.
+  function favoritesFolder() {
+    return window.WandersDrive.path(["Wanders Studio", "Favoritos"]);
   }
 
   async function uploadFavorite(file, key, onProgress) {
     const uploaded = read(UPLOADED_KEY);
     if (uploaded[key]) return { id: uploaded[key], already: true };
 
-    const wanders = await findOrCreateFolder("Wanders Studio");
-    const folder = await findOrCreateFolder("Favoritos", wanders);
+    const folder = await favoritesFolder();
 
     const start = await driveFetch(
       "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size",

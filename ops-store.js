@@ -81,6 +81,11 @@
     try {
       return normalize(JSON.parse(localStorage.getItem(KEY)));
     } catch (_) {
+      // Dato dañado: se guarda una copia aparte antes de empezar limpio (nunca se pierde).
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) localStorage.setItem(KEY + "-danado-" + Date.now(), raw);
+      } catch (_2) {}
       return emptyState();
     }
   })();
