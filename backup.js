@@ -9,7 +9,7 @@
 
   const $ = id => document.getElementById(id);
 
-  const KEYS = ["wanders-gallery-pro-v1", "wanders-watermark-v1", "wanders-hidden-folders-v1", "wanders-hide-shared-v1", "wanders-hidden-files-v1", "wanders-places-v1", "wanders-planner-v1", "wanders-disk-moved-v1", "wanders-disk-uploaded-v1", "wanders-disk-fav-upload-v1"];
+  const KEYS = ["wanders-gallery-pro-v1", "wanders-watermark-v1", "wanders-hidden-folders-v1", "wanders-hide-shared-v1", "wanders-hidden-files-v1", "wanders-places-v1", "wanders-planner-v1", "wanders-ops-v1", "wanders-disk-moved-v1", "wanders-disk-uploaded-v1", "wanders-disk-fav-upload-v1"];
   const FOLDER_PATH = ["Wanders Studio", "Respaldos"];
   const LAST = "wanders-backup-last-v1";
   const SAFETY = "wanders-before-restore-v1";
@@ -203,7 +203,7 @@
 
       if (!confirm(
         "¿Restaurar el respaldo del " + label + "?\n\n" +
-        "Reemplaza los álbumes, favoritos, etiquetas y la marca de agua " +
+        "Reemplaza los álbumes, favoritos, etiquetas, marca de agua y el Planeador " +
         "de este dispositivo. Antes se guarda una copia de lo actual."
       )) {
         return;
@@ -252,7 +252,7 @@
 
     panel.innerHTML = `
       <h3>Respaldo</h3>
-      <p>Guarda en tu Drive tus álbumes, favoritos, etiquetas y marca de agua.
+      <p>Guarda en tu Drive tus álbumes, favoritos, etiquetas, marca de agua y el Planeador.
          Se guarda solo una vez al día cuando Drive está conectado.</p>
       <p id="wbStatus" role="status"></p>
       <div class="wbActions">
