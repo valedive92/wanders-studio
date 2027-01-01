@@ -28,7 +28,7 @@
   const OVERLAP_MS = 10 * 60 * 1000;
   const FULL_EVERY_MS = 24 * 60 * 60 * 1000;
 
-  const COLLECTIONS = ["posts", "ideas", "pillars", "campaigns", "brand"];
+  const COLLECTIONS = ["posts", "ideas", "pillars", "campaigns", "brand", "metrics", "brands", "deals", "deliverables", "payments", "rates", "settings"];
 
   const STAGE_FROM_OLD = { idea: "idea", editando: "edicion", listo: "listo", publicado: "publicado" };
 

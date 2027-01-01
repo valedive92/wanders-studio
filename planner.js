@@ -43,6 +43,8 @@
 
   const tabs = [];
   let tab = "calendar";
+  let group = "editorial";
+  const lastTab = { editorial: "calendar", business: "summary" };
   let cursor = new Date();
   cursor.setDate(1);
   const filters = { pillar: "", campaign: "" };
@@ -154,14 +156,18 @@
     const s = document.createElement("style");
     s.textContent = `
       #home .module:nth-child(5)::before{background-image:url('jellyfish.png')}
+      #home .module:nth-child(7)::before{background-image:url('manta.png')}
       #planner{padding:16px 16px 110px;color:#183B40;font-family:Montserrat,sans-serif}
       #planner h2{margin:0 0 4px}
       #planner h3{margin:14px 0 6px;font-size:16px}
       #planner .pl-sub{margin:0 0 10px;color:#648C76;font-size:14px}
       #planner button{font:600 14px Montserrat,sans-serif;cursor:pointer}
-      #planner .pl-tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+      #planner .pl-groups{display:flex;gap:8px;margin-bottom:10px}
+      #planner .pl-groups button{flex:1;min-height:44px;border-radius:12px;border:1px solid #183B40;background:#F4F3EE;color:#183B40}
+      #planner .pl-groups button.on{background:#183B40;color:#F4F3EE}
+      #planner .pl-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
       #planner .pl-tabs::-webkit-scrollbar{display:none}
-      #planner .pl-tabs button{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:12px;border:1px solid #648C76;background:#F4F3EE;color:#183B40}
+      #planner .pl-tabs button{flex:0 0 auto;min-height:38px;padding:0 12px;font-size:13px;border-radius:12px;border:1px solid #648C76;background:#F4F3EE;color:#183B40}
       #planner .pl-tabs button.on{background:#183B40;color:#F4F3EE}
       #planner .pl-sync{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#648C76;margin:0 0 10px}
       #planner .pl-sync b{color:#183B40}
@@ -232,8 +238,9 @@
     page.id = "planner";
     page.innerHTML = `
       <h2>Planeador</h2>
-      <p class="pl-sub">Centro editorial: ideas, calendario, producción y marca.</p>
+      <p class="pl-sub">Centro de operaciones: contenido, estadísticas, colaboraciones y cobros.</p>
       <div id="plSync" class="pl-sync"></div>
+      <div class="pl-groups" id="plGroups"></div>
       <div class="pl-tabs" id="plTabs"></div>
       <div id="plBody"></div>`;
 
@@ -246,14 +253,29 @@
       const tile = el("button", undefined, "module");
       tile.type = "button";
       tile.innerHTML = '<span class="module-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></span><strong>Planeador</strong><small>Ideas, calendario y producción</small>';
-      tile.addEventListener("click", () => { openSection("planner"); render(); });
+      tile.addEventListener("click", () => { openSection("planner"); setGroup("editorial"); });
       modules.appendChild(tile);
+
+      // Se agrega al final, cuando ya existen los demás accesos de Inicio
+      // (así conserva su lugar y cada icono su imagen).
+      const addBusiness = () => {
+        if ($("homeBusinessTile")) return;
+        const biz = el("button", undefined, "module");
+        biz.type = "button";
+        biz.id = "homeBusinessTile";
+        biz.innerHTML = '<span class="module-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><strong>Negocio</strong><small>Estadísticas, marcas y cobros</small>';
+        biz.addEventListener("click", () => { openSection("planner"); setGroup("business"); });
+        modules.appendChild(biz);
+      };
+
+      if (document.readyState === "complete") addBusiness();
+      else window.addEventListener("load", addBusiness);
     }
   }
 
-  function addTab(id, label, renderFn, order) {
+  function addTab(id, label, renderFn, order, tabGroup) {
     const i = tabs.findIndex(t => t.id === id);
-    const entry = { id, label, render: renderFn, order: order === undefined ? 50 : order };
+    const entry = { id, label, render: renderFn, order: order === undefined ? 50 : order, group: tabGroup || "editorial" };
 
     if (i >= 0) tabs[i] = entry; else tabs.push(entry);
 
@@ -268,8 +290,8 @@
 
     bar.replaceChildren();
 
-    tabs.forEach(t => {
-      const b = button(t.label, t.id === tab ? "on" : "pl-tabbtn", () => { tab = t.id; drawTabs(); render(); });
+    tabs.filter(t => t.group === group).forEach(t => {
+      const b = button(t.label, t.id === tab ? "on" : "pl-tabbtn", () => { tab = t.id; lastTab[group] = t.id; drawTabs(); render(); });
       b.dataset.plTab = t.id;
       bar.appendChild(b);
     });
@@ -280,9 +302,34 @@
   }
 
   function goTab(id) {
+    const t = tabs.find(x => x.id === id);
+    if (t) group = t.group;
     tab = id;
+    lastTab[group] = id;
+    drawGroups();
     drawTabs();
     render();
+  }
+
+  function setGroup(next) {
+    group = next === "business" ? "business" : "editorial";
+    tab = lastTab[group];
+    if (!tabs.some(t => t.id === tab && t.group === group)) {
+      const first = tabs.find(t => t.group === group);
+      tab = first ? first.id : tab;
+    }
+    drawGroups();
+    drawTabs();
+    render();
+  }
+
+  function drawGroups() {
+    const bar = $("plGroups");
+    if (!bar) return;
+    bar.replaceChildren();
+    [["editorial", "Editorial"], ["business", "Negocio"]].forEach(([id, label]) => {
+      bar.append(button(label, id === group ? "on" : "pl-groupbtn", () => setGroup(id)));
+    });
   }
 
   // ---------- estado de sincronización y copia ----------
@@ -791,7 +838,7 @@
     drawSync();
     body.replaceChildren();
 
-    const current = tabs.find(t => t.id === tab) || tabs[0];
+    const current = tabs.find(t => t.id === tab && t.group === group) || tabs.find(t => t.group === group);
 
     if (current) current.render(body);
   }
@@ -803,6 +850,7 @@
     addTab("calendar", "Calendario", renderCalendar, 10);
     addTab("production", "Producción", renderProduction, 20);
     addTab("feed", "Mi perfil", renderFeed, 90);
+    drawGroups();
     render();
 
     // Cualquier cambio (aquí o llegado de otro dispositivo) repinta si la pantalla está abierta.
@@ -820,6 +868,7 @@
     render,
     addTab,
     goTab,
+    setGroup,
     setFilter,
     editPost,
     newPost,
