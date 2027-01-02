@@ -102,7 +102,7 @@
       #wpbBox button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
         min-height:44px;border-radius:12px;border:1px solid #648C76;background:#183B40;
         color:#F4F3EE;font:600 14px Montserrat,sans-serif;cursor:pointer}
-      #wpbBox button.active{background:#648C76;color:#101D20}
+      #wpbBox button.active{background:#648C76!important;color:#101D20!important}
       #wpbBox svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;
         stroke-linecap:round;stroke-linejoin:round}
       #wpbHint{margin:0;font-size:12px;color:#648C76}

@@ -1945,7 +1945,7 @@ function installStyles() {
 }
 .waiTool span { display: block; margin-bottom: 8px; }
 .waiTool svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-#waiStudio .waiTool.active { background: #A4C3AD; border-color: #648C76; }
+#waiStudio .waiTool.active { background: #A4C3AD !important; border-color: #648C76 !important; }
 .waiCard {
   background: #F4F3EE;
   border: 1px solid #A4C3AD;
@@ -2061,7 +2061,7 @@ function installStyles() {
 #waiResult hr { border: 0; border-top: 1px solid #A4C3AD; margin: 20px 0; }
 .marineFilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
 .marineFilters .wide { grid-column: 1 / -1; }
-#waiStudio #marineFavOnly[aria-pressed="true"] { background: #A4C3AD; border-color: #648C76; font-weight: 600; }
+#waiStudio #marineFavOnly[aria-pressed="true"] { background: #A4C3AD !important; border-color: #648C76 !important; font-weight: 600; }
 #marineProStats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2079,7 +2079,7 @@ function installStyles() {
 #marineProStats small { font-size: 10px; }
 #marineProView { display: flex; gap: 8px; margin: 16px 0; }
 #marineProView button { flex: 1; }
-#waiStudio #marineProView button.active { background: #A4C3AD; border-color: #648C76; }
+#waiStudio #marineProView button.active { background: #A4C3AD !important; border-color: #648C76 !important; }
 .marineSync { border: 1px solid #A4C3AD; border-radius: 16px; padding: 14px; margin: 12px 0; }
 .marineSync p { font-size: 13px; margin: 0 0 10px; }
 .marineSync button { width: 100%; }

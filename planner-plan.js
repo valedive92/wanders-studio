@@ -232,7 +232,7 @@
 
         if (!rows.length) {
           window.wandersSimpleModal("No encontré nada para importar", U.el("p", "Revisa que cada elemento esté en su propia línea, separado por “|”, o pega un JSON."), [["Entendido", true]]);
-          return;
+          return false;
         }
 
         const body = U.el("div", undefined, "pl-form");
@@ -278,7 +278,7 @@
     file.onchange = async () => { if (file.files[0]) image = await U.thumbFromFile(file.files[0]); };
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!title.value.trim() && !text.value.trim()) return;
+      if (!title.value.trim() && !text.value.trim()) { U.toast("Escribe un título o una descripción."); return false; }
       O().put("ideas", Object.assign({}, base, {
         title: title.value.trim() || "Mi idea", text: text.value.trim(), format: format.value, pillarId: pillar.value,
         priority: Number(priority.value), status: status.value, place: place.value, species: species.value.trim(),
@@ -395,7 +395,7 @@
     form.append(U.field("Nombre", name), U.field("Descripción", desc), U.field("Meta: publicaciones por semana", goal), U.field("Color en el calendario", tone));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre del pilar."); return false; }
       O().put("pillars", Object.assign({}, base, { name: name.value.trim(), description: desc.value.trim(), goal: Number(goal.value) || 0, tone: Number(tone.value) }));
     }]];
 
@@ -468,7 +468,7 @@
     form.append(U.field("Nombre", name), U.field("Inicio", start), U.field("Fin", end), U.field("Objetivo", goal), U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre de la campaña."); return false; }
       O().put("campaigns", Object.assign({}, base, { name: name.value.trim(), start: start.value, end: end.value, goal: goal.value.trim(), notes: notes.value.trim() }));
     }]];
 

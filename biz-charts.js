@@ -228,7 +228,7 @@
       #planner .bz-hrow small{font-size:11px;color:#648C76}
       #planner .bz-seg{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
       #planner .bz-seg button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #648C76;background:#F4F3EE;color:#183B40}
-      #planner .bz-seg button.on{background:#183B40;color:#F4F3EE}
+      #planner .bz-seg button.on{background:#183B40!important;color:#F4F3EE!important}
       #planner .bz-table{width:100%;border-collapse:collapse;font-size:12px}
       #planner .bz-table td,#planner .bz-table th{padding:6px 4px;border-bottom:1px solid #A4C3AD;text-align:left;vertical-align:top}
       #planner .bz-table th{color:#648C76;font-weight:600}

@@ -1118,7 +1118,7 @@ function viewDriveVideo(file) {
     .catch(error => alert(error.message));
 }
 
-async function loadDriveGallery() {
+async function loadDriveGallery(stay) {
 
   if (!driveToken) {
 
@@ -1319,7 +1319,8 @@ gallery.appendChild(galleryFragment);
 
     filterGallery();
 
-    openSection("library");
+    // Al restaurar la sesión no se cambia de pantalla: la persona ya está en otra cosa.
+    if (stay !== true) openSection("library");
 
   } catch (error) {
 
@@ -2111,7 +2112,7 @@ console.log("Wanders Studio 3.0 — Ready 🌊");
     if (el) el.textContent = message;
   }
 
-  async function activate() {
+  async function activate(stay) {
     const token = driveToken;
 
     const response = await originalFetch(
@@ -2131,7 +2132,7 @@ console.log("Wanders Studio 3.0 — Ready 🌊");
 
     setStatus("Google Drive conectado ✓ " + email);
 
-    await loadDriveGallery();
+    await loadDriveGallery(stay);
   }
 
   connectDrive = function () {
@@ -2263,7 +2264,7 @@ if (!reconnectButton) {
 
       setStatus("Restaurando conexión con Drive…");
 
-      await activate();
+      await activate(true);
 
     } catch (error) {
       clearSession();

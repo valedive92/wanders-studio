@@ -19,6 +19,8 @@
   const FONT_ROLES = ["Titulares", "Texto", "Detalles"];
   const APP_PALETTE = ["#101D20", "#183B40", "#648C76", "#A4C3AD", "#F4F3EE"];
 
+  const PLAYGROUND_PALETTE = ["#FF713B", "#FFC83D", "#B9DB65", "#073B4C", "#FAFAF5", "#171717"];
+
   const EXAMPLE_TEMPLATES = [
     ["Especie de la semana", "caption", "{especie}\n\nLa vi en {lugar}. Dato curioso: …\n\nGuarda esta publicación para tu próxima inmersión."],
     ["Hashtags base de buceo", "hashtags", "#buceo #fotografiasubmarina #vidamarina #oceano #scubadiving #underwaterphotography"],
@@ -67,7 +69,7 @@
     form.append(U.field("Nombre", name), U.el("strong", "Colores"), box, U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim() || !colors.length) return;
+      if (!name.value.trim() || !colors.length) { U.toast(colors.length ? "Escribe el nombre de la paleta." : "Agrega al menos un color."); return false; }
       O().put("brand", Object.assign({}, base, { name: name.value.trim(), colors, notes: notes.value.trim() }));
     }]];
 
@@ -84,7 +86,7 @@
 
     item.colors.forEach(c => {
       const sw = U.button(c.toUpperCase(), "", async () => { U.toast((await U.copyText(c.toUpperCase())) ? c.toUpperCase() + " copiado" : "No pude copiar"); });
-      sw.style.cssText = "width:78px;height:58px;border-radius:10px;border:1px solid #183B40;background:" + c + ";color:" + (lum(c) > 0.55 ? "#101D20" : "#F4F3EE") + ";font:600 11px Montserrat,sans-serif;cursor:pointer";
+      sw.style.cssText = "width:78px;height:58px;border-radius:10px;border:1px solid #183B40;background:" + c + "!important;color:" + (lum(c) > 0.55 ? "#101D20" : "#F4F3EE") + "!important;font:600 11px Montserrat,sans-serif;cursor:pointer";
       row.append(sw);
     });
 
@@ -114,7 +116,7 @@
     form.append(U.field("Nombre de la tipografía", name), U.field("Uso", role), U.field("Enlace", url), U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre de la tipografía."); return false; }
       O().put("brand", Object.assign({}, base, { name: name.value.trim(), role: role.value, url: url.value.trim(), notes: notes.value.trim() }));
     }]];
 
@@ -186,22 +188,278 @@
 
     window.wandersSimpleModal(kind === "logo" ? "Agregar logo" : "Agregar sticker", form, [
       ["Cancelar", false],
-      ["Guardar", true, async () => {
+      ["Guardar", true, () => {
         const f = file.files[0];
-        if (!f) return;
+        if (!f) { U.toast("Elige un archivo."); return false; }
         U.toast("Guardando en Drive…");
+        saveOne(f, name.value.trim());
+      }]
+    ]);
+
+    async function saveOne(f, label) {
         try {
           const token = drive.token();
           const parent = await drive.path(["Wanders Studio", "Marca", identityName(identity)], token);
           const up = await drive.upload({ name: f.name, mimeType: f.type || "application/octet-stream", parentId: parent }, f, token);
           const thumb = await pngThumb(f);
-          O().put("brand", { kind, identity, name: name.value.trim() || f.name, driveId: up.id, fileName: f.name, mime: f.type, size: f.size, thumb });
+          O().put("brand", { kind, identity, name: label || f.name, driveId: up.id, fileName: f.name, mime: f.type, size: f.size, thumb });
           U.toast("Guardado en tu Drive.");
         } catch (error) {
           U.toast("No se pudo guardar: " + (error.message || error));
         }
+    }
+  }
+
+  // ---------- paquete completo: un ZIP o varios archivos de una vez ----------
+
+  const PACK_NAME = "01_Marca_Logos_Stickers_Plantillas.zip";
+  const KIND_LABEL = { sticker: "stickers", logo: "logos", graphic: "portadas, destacadas e historias" };
+  const MIME = { png: "image/png", svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+  const extOf = path => (/\.([a-z0-9]+)$/i.exec(path) || ["", ""])[1].toLowerCase();
+  const plain = text => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  // Lee un ZIP dentro del navegador, sin librerías externas.
+  async function readZip(blob, depth) {
+    const buf = await blob.arrayBuffer();
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+    let end = -1;
+
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+
+    if (end < 0) throw new Error("El ZIP está incompleto o dañado. Descárgalo otra vez.");
+
+    const count = view.getUint16(end + 10, true);
+    let at = view.getUint32(end + 16, true);
+    const out = [];
+
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(at, true) !== 0x02014b50) throw new Error("No pude leer el contenido del ZIP.");
+
+      const method = view.getUint16(at + 10, true);
+      const size = view.getUint32(at + 20, true);
+      const nameLen = view.getUint16(at + 28, true);
+      const local = view.getUint32(at + 42, true);
+      const path = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
+
+      at += 46 + nameLen + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+
+      const ext = extOf(path);
+      const inner = ext === "zip" && !depth;
+
+      if (/(^|\/)(__MACOSX\/|\.)/.test(path) || (!MIME[ext] && !inner)) continue;
+
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      let data = new Blob([bytes.subarray(start, start + size)]);
+
+      if (method === 8) {
+        if (typeof DecompressionStream !== "function") throw new Error("Este navegador no puede abrir ZIP. Actualízalo o elige los archivos sueltos.");
+        data = await new Response(data.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      } else if (method !== 0) {
+        continue;
+      }
+
+      if (inner) out.push(...(await readZip(data, 1)).map(x => ({ path: path + "/" + x.path, blob: x.blob })));
+      else out.push({ path, blob: new Blob([data], { type: MIME[ext] }) });
+    }
+
+    return out;
+  }
+
+  const KIND_RULES = [
+    ["sticker", /sticker/],
+    ["graphic", /portada|destacada|historia|plantilla/],
+    ["logo", /logo|isotipo|firma|marca[ _-]?(de[ _-]?)?agua|watermark/]
+  ];
+
+  // Manda la carpeta más cercana al archivo. Una carpeta que menciona varias cosas
+  // ("Marca_Logos_Stickers_Plantillas") no decide nada.
+  function classify(path) {
+    const parts = plain(path).split("/").filter(x => !/\.zip$/.test(x));
+    const file = parts.pop();
+    let kind = "";
+
+    [...parts.reverse(), file].forEach(part => {
+      const hits = KIND_RULES.filter(rule => rule[1].test(part));
+      if (!kind && hits.length === 1) kind = hits[0][0];
+    });
+
+    kind = kind || "graphic";
+    return { kind, identity: kind === "logo" && /studio/.test(file) ? "studio" : "playground" };
+  }
+
+  const niceName = path => {
+    const base = path.split("/").pop().replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  };
+
+  // Quita repetidos (si hay PNG y SVG del mismo dibujo se usa el PNG, que es el que acepta Instagram)
+  // y lo que ya está en la biblioteca.
+  function plan(entries) {
+    const best = new Map();
+
+    entries.forEach(entry => {
+      const info = classify(entry.path);
+      const base = entry.path.split("/").pop();
+      const key = info.identity + "|" + info.kind + "|" + plain(base.replace(/\.[^.]+$/, ""));
+      const old = best.get(key);
+
+      if (!old || (extOf(old.path) === "svg" && extOf(entry.path) !== "svg")) {
+        best.set(key, Object.assign({ fileName: base }, info, entry));
+      }
+    });
+
+    const have = new Set(O().list("brand").filter(b => b.driveId).map(b => b.identity + "|" + b.kind + "|" + b.fileName));
+    const all = [...best.values()];
+    const fresh = all.filter(x => !have.has(x.identity + "|" + x.kind + "|" + x.fileName));
+
+    return { fresh, already: all.length - fresh.length };
+  }
+
+  async function savePack(list, line) {
+    const drive = window.WandersDrive;
+    const token = drive.token();
+    const parents = {};
+    let done = 0;
+
+    for (const item of list) {
+      line("Guardando " + (done + 1) + " de " + list.length + "… No cierres esta pantalla.");
+
+      const folder = { sticker: "Stickers", logo: "Logos", graphic: "Portadas e historias" }[item.kind];
+      const key = item.identity + "/" + folder;
+
+      if (!parents[key]) parents[key] = await drive.path(["Wanders Studio", "Marca", identityName(item.identity), folder], token);
+
+      // Si un intento anterior ya lo subió, se reutiliza en vez de duplicarlo.
+      const file = (await drive.findFile(item.fileName, parents[key], token)) ||
+        await drive.upload({ name: item.fileName, mimeType: item.blob.type, parentId: parents[key] }, item.blob, token);
+
+      O().put("brand", {
+        kind: item.kind, identity: item.identity, name: niceName(item.path), driveId: file.id,
+        fileName: item.fileName, mime: item.blob.type, size: item.blob.size, thumb: await pngThumb(item.blob, 96)
+      });
+      done++;
+    }
+
+    return done;
+  }
+
+  const why = error => /failed to fetch|load failed|networkerror/i.test(String(error.message || error))
+    ? "se perdió la conexión."
+    : String(error.message || error);
+
+  function addPack() {
+    const drive = window.WandersDrive;
+    const form = U.el("div", undefined, "pl-form");
+
+    if (!drive || !drive.connected()) { uploadAsset("sticker"); return; }
+
+    const status = U.el("p", "", "pl-note");
+    const file = U.input("file", "");
+    file.multiple = true;
+    file.accept = ".zip,application/zip,image/png,image/svg+xml,image/jpeg,image/webp";
+
+    let ready = [];
+    let busy = false;
+    const line = text => { status.textContent = text; };
+
+    const review = entries => {
+      const { fresh, already } = plan(entries);
+      ready = fresh;
+
+      if (!fresh.length) {
+        line(already ? "Todo esto ya está en tu biblioteca (" + already + " archivos)." : "No encontré imágenes ahí.");
+        return;
+      }
+
+      const parts = Object.keys(KIND_LABEL).map(k => [fresh.filter(x => x.kind === k).length, KIND_LABEL[k]]).filter(x => x[0]).map(x => x[0] + " " + x[1]);
+      line("Encontré " + parts.join(", ") + "." + (already ? " Otros " + already + " ya estaban y se omiten." : "") + " Toca Guardar todo.");
+    };
+
+    const work = async fn => {
+      if (busy) return;
+      busy = true;
+      try { await fn(); } catch (error) { ready = []; line("No se pudo: " + why(error)); } finally { busy = false; }
+    };
+
+    const find = U.button("Buscar el paquete en mi Google Drive", "pl-mini", () => work(async () => {
+      line("Buscando en tu Drive…");
+      const found = await drive.list("trashed = false and name = '" + PACK_NAME + "'", drive.token(), "id,name,size");
+      if (!found.length) { line("No está en esta cuenta de Drive. Descárgalo a tu computadora y elígelo abajo."); return; }
+      line("Descargando el paquete…");
+      review(await readZip(await drive.blob(found[0].id, drive.token())));
+    }));
+
+    file.onchange = () => work(async () => {
+      line("Leyendo archivos…");
+      const entries = [];
+      const picked = [...file.files];
+      file.value = ""; // permite volver a elegir el mismo archivo
+      for (const f of picked) {
+        if (extOf(f.name) === "zip") entries.push(...(await readZip(f)).map(x => ({ path: f.name + "/" + x.path, blob: x.blob })));
+        else if (MIME[extOf(f.name)]) entries.push({ path: f.name, blob: f });
+      }
+      review(entries);
+    });
+
+    form.append(
+      U.el("p", "Agrega todos tus stickers, logos, portadas e historias de una vez. Se guarda una copia en tu Drive, en Wanders Studio / Marca."),
+      find, U.field("O elige el ZIP o varios archivos", file), status
+    );
+
+    window.wandersSimpleModal("Agregar paquete de marca", form, [
+      ["Cerrar", false],
+      ["Guardar todo", true, () => {
+        if (busy) return false;
+        if (!ready.length) { line("Primero busca el paquete o elige los archivos."); return false; }
+
+        const list = ready;
+        ready = [];
+        work(async () => {
+          const before = O().list("brand").length;
+          try {
+            await savePack(list, line);
+            line("Listo: " + list.length + " archivos guardados. Ya puedes cerrar.");
+            U.toast("Paquete guardado: " + list.length + " archivos.");
+          } catch (error) {
+            const saved = O().list("brand").length - before;
+            line("Se guardaron " + saved + " de " + list.length + " y se detuvo: " + why(error) + " Vuelve a elegir el paquete para seguir donde se quedó.");
+          }
+        });
+        return false;
       }]
     ]);
+  }
+
+  // En el teléfono abre el menú de compartir (Instagram, Edits, guardar imagen); en la computadora descarga.
+  async function shareAsset(item, button) {
+    const drive = window.WandersDrive;
+
+    if (!drive || !drive.connected()) { U.toast("Conecta Google Drive en la Galería para usar este archivo."); return; }
+
+    button.disabled = true;
+    try {
+      const blob = await drive.blob(item.driveId, drive.token());
+      const file = new File([blob], item.fileName || item.name, { type: item.mime || blob.type });
+      const touch = matchMedia("(pointer: coarse)").matches;
+
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") return;
+        }
+      }
+
+      downloadBlob(file, file.name);
+    } catch (error) {
+      U.toast("No se pudo abrir: " + (error.message || error));
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function assetCard(item) {
@@ -223,7 +481,10 @@
     a.target = "_blank";
     a.rel = "noopener";
     a.style.cssText = "display:inline-flex;align-items:center;text-decoration:none";
-    row.append(a, U.button("Quitar de la biblioteca", "pl-small", () => {
+    const share = U.button("Usar o guardar", "pl-small pl-primary", () => shareAsset(item, share));
+    a.className = "pl-small";
+    a.style.color = "#183B40";
+    row.append(share, a, U.button("Quitar", "pl-small", () => {
       window.wandersSimpleModal("¿Quitar de la biblioteca?", U.el("p", "Solo se quita de esta lista. El archivo sigue en tu Drive."), [
         ["Cancelar", false], ["Quitar", true, () => O().remove("brand", item.id)]
       ]);
@@ -250,7 +511,7 @@
       U.el("p", "Las palabras entre llaves, como {lugar}, se rellenan solas al usar la plantilla en una publicación.", "pl-note"), U.field("Enlace de diseño", url));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre de la plantilla."); return false; }
       O().put("brand", Object.assign({}, base, { name: name.value.trim(), type: type.value, body: body.value, url: url.value.trim() }));
     }]];
 
@@ -308,12 +569,19 @@
 
   // ---------- pestaña ----------
 
-  function section(body, title, addButtons, cards, emptyText) {
+  function section(body, title, addButtons, cards, emptyText, grid) {
     body.append(U.el("h3", title));
     const row = U.el("div", undefined, "pl-row");
     addButtons.forEach(b => row.append(b));
     body.append(row);
-    cards.forEach(c => body.append(c));
+    if (grid && cards.length) {
+      const box = U.el("div");
+      box.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px;align-items:start";
+      cards.forEach(c => box.append(c));
+      body.append(box);
+    } else {
+      cards.forEach(c => body.append(c));
+    }
     if (!cards.length) body.append(U.el("p", emptyText, "pl-note"));
   }
 
@@ -332,13 +600,19 @@
     if (identity === "studio" && !items("palette").some(p => p.colors.join() === APP_PALETTE.join())) {
       addPalette.push(U.button("Agregar la paleta de la app", "pl-small", () => O().put("brand", { kind: "palette", identity: "studio", name: "Paleta Wanders Studio", colors: APP_PALETTE, notes: "Los cinco colores de la app." })));
     }
+    if (identity === "playground" && !items("palette").some(p => p.colors.join() === PLAYGROUND_PALETTE.join())) {
+      addPalette.push(U.button("Agregar la paleta Ocean Playground", "pl-small", () => O().put("brand", { kind: "palette", identity: "playground", name: "Ocean Playground", colors: PLAYGROUND_PALETTE, notes: "Un acento dominante y máximo dos colores vivos por pieza." })));
+    }
     section(body, "Paletas de color", addPalette, palettes, "Sin paletas todavía.");
 
     section(body, "Tipografías", [U.button("+ Tipografía", "pl-small pl-primary", () => editFont({}))], items("font").map(fontCard), "Sin tipografías todavía.");
 
-    section(body, "Logos", [U.button("+ Logo", "pl-small pl-primary", () => uploadAsset("logo"))], items("logo").map(assetCard), "Sin logos todavía.");
+    section(body, "Logos", [U.button("+ Logo", "pl-small pl-primary", () => uploadAsset("logo"))], items("logo").map(assetCard), "Sin logos todavía.", true);
 
-    section(body, "Stickers", [U.button("+ Sticker", "pl-small pl-primary", () => uploadAsset("sticker"))], items("sticker").map(assetCard), "Sin stickers todavía.");
+    section(body, "Stickers", [U.button("+ Sticker", "pl-small pl-primary", () => uploadAsset("sticker")), U.button("Agregar paquete completo", "pl-small", addPack)], items("sticker").map(assetCard), "Sin stickers todavía.", true);
+
+    const graphics = items("graphic");
+    if (graphics.length) section(body, "Portadas, destacadas e historias", [], graphics.map(assetCard), "", true);
 
     const tplButtons = [U.button("+ Plantilla", "pl-small pl-primary", () => editTemplate({}))];
     if (!items("template").length) {

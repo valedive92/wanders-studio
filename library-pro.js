@@ -1171,7 +1171,9 @@
 
       .wl-download {
         font-size:11px;
-        margin:6px 8px 8px;
+        margin:6px 0 8px;
+        width:100%;
+        box-sizing:border-box;
       }
 
       @media(max-width:767px) {

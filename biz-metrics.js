@@ -402,7 +402,7 @@
     form.append(U.field("Fecha", date), U.field("Seguidores hoy", n), U.el("p", "Anótalo una vez por semana y verás cómo crece tu cuenta.", "pl-note"));
 
     window.wandersSimpleModal("Registrar seguidores", form, [["Cancelar", false], ["Guardar", true, () => {
-      if (!n.value) return;
+      if (!n.value) { U.toast("Escribe cuántos seguidores tienes."); return false; }
       saveMetric({ id: "a-" + date.value, kind: "account", date: date.value, followers: Number(n.value) || 0, source: "manual" });
     }]]);
   }

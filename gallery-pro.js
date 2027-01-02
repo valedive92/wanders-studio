@@ -161,9 +161,14 @@
       b.style.cssText =
         "flex:1;padding:12px;border-radius:12px;font:inherit;" +
         (primary
-          ? "border:0;background:#183B40;color:#F4F3EE;"
+          ? "border:0;background:#183B40!important;color:#F4F3EE!important;"
           : "border:1px solid #A4C3AD;background:#F4F3EE;color:#183B40;");
-      b.onclick = () => { overlay.remove(); fn && fn(); };
+      b.onclick = () => {
+        // Si la acción devuelve false (falta un dato), la ventana sigue abierta
+        // y no se pierde lo escrito.
+        if (fn && fn() === false) return;
+        overlay.remove();
+      };
       actions.appendChild(b);
     });
 
@@ -690,9 +695,9 @@
       }
 
       .sg-place.active {
-        background:#183B40;
-        color:#F4F3EE;
-        border-color:#183B40;
+        background:#183B40 !important;
+        color:#F4F3EE !important;
+        border-color:#183B40 !important;
       }
 
       #sgYear {

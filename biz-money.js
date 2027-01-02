@@ -57,7 +57,7 @@
       U.field("Estado", status), U.field("Fecha (cuándo se cobra o se cobró)", date), U.field("Factura o recibo", invoice), U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!(Number(amount.value) > 0)) return;
+      if (!(Number(amount.value) > 0)) { U.toast("Escribe un monto mayor a cero."); return false; }
       const d = dealsList.find(x => x.id === deal.value);
       O().put("payments", Object.assign({}, base, {
         dealId: deal.value, brandId: d ? d.brandId : base.brandId, concept: concept.value.trim() || "Pago", kind: kind.value,
@@ -87,7 +87,7 @@
     form.append(U.field("Servicio", name), U.field("Precio", price), U.field("Moneda", cur), U.field("Unidad", unit), U.field("Qué incluye", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre de la tarifa."); return false; }
       O().put("rates", Object.assign({}, base, { name: name.value.trim(), price: Number(price.value) || 0, currency: cur.value, unit: unit.value.trim(), notes: notes.value.trim() }));
     }]];
 

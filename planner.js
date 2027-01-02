@@ -164,11 +164,11 @@
       #planner button{font:600 14px Montserrat,sans-serif;cursor:pointer}
       #planner .pl-groups{display:flex;gap:8px;margin-bottom:10px}
       #planner .pl-groups button{flex:1;min-height:44px;border-radius:12px;border:1px solid #183B40;background:#F4F3EE;color:#183B40}
-      #planner .pl-groups button.on{background:#183B40;color:#F4F3EE}
+      #planner .pl-groups button.on{background:#183B40!important;color:#F4F3EE!important}
       #planner .pl-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
       #planner .pl-tabs::-webkit-scrollbar{display:none}
       #planner .pl-tabs button{flex:0 0 auto;min-height:38px;padding:0 12px;font-size:13px;border-radius:12px;border:1px solid #648C76;background:#F4F3EE;color:#183B40}
-      #planner .pl-tabs button.on{background:#183B40;color:#F4F3EE}
+      #planner .pl-tabs button.on{background:#183B40!important;color:#F4F3EE!important}
       #planner .pl-sync{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#648C76;margin:0 0 10px}
       #planner .pl-sync b{color:#183B40}
       #planner .pl-sync.bad{color:#183B40;background:#A4C3AD;border-radius:10px;padding:8px 10px}
@@ -560,6 +560,7 @@
     const lastCaption = button("Usar el último caption de Creator AI", "pl-mini", () => {
       const last = window.wandersLastCaption || localStorage.getItem("wanders-last-caption-v1") || "";
       if (last) caption.value = last;
+      else toast("Todavía no hay un caption guardado. Crea uno en Wanders AI.");
     });
 
     const tpl = button("Usar una plantilla de caption", "pl-mini", () => {

@@ -59,7 +59,7 @@
       U.field("Instagram", ig), U.field("Sitio web", web), U.field("Estado", status), U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!name.value.trim()) return;
+      if (!name.value.trim()) { U.toast("Escribe el nombre de la marca."); return false; }
       const saved = O().put("brands", Object.assign({}, base, { name: name.value.trim(), contact: contact.value.trim(), email: email.value.trim(), phone: phone.value.trim(), instagram: ig.value.trim(), web: web.value.trim(), status: status.value, notes: notes.value.trim() }));
       if (done) done(saved);
     }]];
@@ -120,11 +120,11 @@
       let brandId = brand.value;
 
       if (brandId === "__new" || (!brandId && newBrand.value.trim())) {
-        if (!newBrand.value.trim()) return;
+        if (!newBrand.value.trim()) { U.toast("Escribe el nombre de la marca nueva."); return false; }
         brandId = O().put("brands", { name: newBrand.value.trim(), contact: "", email: "", phone: "", instagram: "", web: "", status: "contactada", notes: "" }).id;
       }
 
-      if (!brandId && !title.value.trim()) return;
+      if (!brandId && !title.value.trim()) { U.toast("Elige una marca o escribe un título."); return false; }
 
       const saved = O().put("deals", Object.assign({}, base, {
         brandId, title: title.value.trim() || (brandOf(brandId) ? "Colaboración con " + brandOf(brandId).name : "Colaboración"),
@@ -209,7 +209,7 @@
     form.append(U.field("Entregable", title), U.field("Tipo", type), U.field("Fecha límite", due), U.field("Estado", status), U.field("Notas", notes));
 
     const buttons = [["Cancelar", false], ["Guardar", true, () => {
-      if (!title.value.trim()) return;
+      if (!title.value.trim()) { U.toast("Escribe qué vas a entregar."); return false; }
       O().put("deliverables", Object.assign({}, base, { title: title.value.trim(), type: type.value, due: due.value, status: status.value, notes: notes.value.trim() }));
     }]];
 

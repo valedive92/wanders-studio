@@ -386,7 +386,7 @@
         }
       });
     } catch (error) {
-      setStatus({ state: "local", error: "Sin sincronización: " + (error.message || error) });
+      setStatus({ state: "local", error: /import|fetch|load/i.test(String(error.message || error)) ? "Sin conexión con Wanders Cloud. Tus cambios se suben cuando vuelva el internet." : "Sin sincronización: " + (error.message || error) });
     } finally {
       booting = false;
     }
